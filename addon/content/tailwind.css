@@ -172,9 +172,6 @@
   }
 }
 @layer utilities {
-  .\@container {
-    container-type: inline-size;
-  }
   .pointer-events-auto {
     pointer-events: auto;
   }
@@ -222,6 +219,9 @@
   .top-0 {
     top: 0px;
   }
+  .top-1 {
+    top: var(--spacing);
+  }
   .top-1\.5 {
     top: calc(var(--spacing) * 1.5);
   }
@@ -239,6 +239,9 @@
   }
   .right-0 {
     right: 0px;
+  }
+  .right-1 {
+    right: var(--spacing);
   }
   .right-full {
     right: 100%;
@@ -1205,6 +1208,16 @@
       );
     }
   }
+  .bg-white\/90 {
+    background-color: color-mix(in srgb, #fff 90%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(
+        in oklab,
+        var(--color-white) 90%,
+        transparent
+      );
+    }
+  }
   .object-contain {
     object-fit: contain;
   }
@@ -1310,6 +1323,9 @@
   .pt-1 {
     padding-top: var(--spacing);
   }
+  .pt-1\.5 {
+    padding-top: calc(var(--spacing) * 1.5);
+  }
   .pt-2 {
     padding-top: calc(var(--spacing) * 2);
   }
@@ -1330,6 +1346,9 @@
   }
   .pr-1\.5 {
     padding-right: calc(var(--spacing) * 1.5);
+  }
+  .pr-3 {
+    padding-right: calc(var(--spacing) * 3);
   }
   .pb-0\! {
     padding-bottom: 0px !important;
@@ -1449,9 +1468,6 @@
   .tracking-wide {
     --tw-tracking: var(--tracking-wide);
     letter-spacing: var(--tracking-wide);
-  }
-  .text-wrap {
-    text-wrap: wrap;
   }
   .break-words {
     overflow-wrap: break-word;
@@ -1584,14 +1600,6 @@
   }
   .opacity-100 {
     opacity: 100%;
-  }
-  .shadow {
-    --tw-shadow:
-      0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)),
-      0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
-    box-shadow:
-      var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
-      var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-lg {
     --tw-shadow:
@@ -2466,6 +2474,22 @@
         background-color: color-mix(
           in oklab,
           var(--color-neutral-900) 50%,
+          transparent
+        );
+      }
+    }
+    .dark\:bg-neutral-900\/90 {
+      background-color: color-mix(
+        in srgb,
+        oklch(20.5% 0 none) 90%,
+        transparent
+      );
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:bg-neutral-900\/90 {
+        background-color: color-mix(
+          in oklab,
+          var(--color-neutral-900) 90%,
           transparent
         );
       }

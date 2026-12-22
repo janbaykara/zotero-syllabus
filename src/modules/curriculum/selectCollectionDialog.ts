@@ -5,12 +5,16 @@
  */
 
 export type AddNodeChoice =
-  { type: "collection"; key: string } | { type: "curriculum"; key: string };
+  | { type: "collection"; key: string }
+  | { type: "item"; key: string }
+  | { type: "curriculum"; key: string };
 
 export type AddNodeDialogOptions = {
   libraryID: number;
   /** Collection keys that cannot be picked (already on the map, managed). */
   disabledCollectionKeys: readonly string[];
+  /** Item keys that cannot be picked (already on the map). */
+  disabledItemKeys?: readonly string[];
   /** Maps offered by the dialog's "Embed curriculum map…" button. */
   curricula: ReadonlyArray<{ key: string; name: string; disabled: boolean }>;
 };
@@ -26,6 +30,7 @@ export async function openAddNodeDialog(
   const io = {
     libraryID: options.libraryID,
     disabledCollectionKeys: [...options.disabledCollectionKeys],
+    disabledItemKeys: [...(options.disabledItemKeys ?? [])],
     curricula: options.curricula.map((c) => ({ ...c })),
     deferred,
     dataOut: null as AddNodeChoice | null,

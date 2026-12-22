@@ -34,6 +34,7 @@ export const COMPACT_NODE_WIDTH = 260;
 export const COMPACT_ROW_H = 32;
 export const COMPACT_PROGRESS_H = 24;
 export const SYLLABUS_META_H = 24;
+export const ITEM_COVER_NODE_WIDTH = 164;
 
 export const CARD_NODE_WIDTH = 420;
 export const CARD_ROW_H = 29;
@@ -106,6 +107,8 @@ export type LayoutContext = {
   getDocument: (curriculumKey: string) => CurriculumDocument | null;
   /** Return item count for a collection key, or `null` if the collection is missing. */
   getCollectionItemCount: (collectionKey: string) => number | null;
+  /** Whether an individual item exists in the library. */
+  hasItem?: (itemKey: string) => boolean;
   /** Return true when the collection is a syllabus (adds a metadata row). */
   isSyllabusCollection?: (collectionKey: string) => boolean;
   /** Return true when a node has been expanded via "Show all". */
@@ -252,7 +255,7 @@ export function collectionNodeSize(
     const progressH = isSyllabus && itemCount > 0 ? COMPACT_PROGRESS_H : 0;
     return {
       width: COMPACT_NODE_WIDTH,
-      height: compactTop + COMPACT_ROW_H + progressH,
+      height: measuredBodyHeight ?? compactTop + COMPACT_ROW_H + progressH,
     };
   }
   const top = COLLECTION_NODE_HEADER_H + (isSyllabus ? SYLLABUS_META_H : 0);
@@ -297,6 +300,20 @@ export function collectionNodeSize(
   return {
     width,
     height: top + (measuredBodyHeight ?? padding + estimatedBody),
+  };
+}
+
+export function itemNodeSize(
+  displayMode: CurriculumDisplayMode = "cover",
+  measuredBodyHeight?: number,
+): { width: number; height: number } {
+  const fallback =
+    displayMode === "cover"
+      ? COLLECTION_NODE_HEADER_H + COVER_RAIL_HEIGHT
+      : COLLECTION_NODE_HEADER_H + 36;
+  return {
+    width: ITEM_COVER_NODE_WIDTH,
+    height: measuredBodyHeight ?? fallback,
   };
 }
 
@@ -460,6 +477,26 @@ export function layoutCurriculum(
           ctx.displayMode,
           ctx.isSyllabusCollection?.(node.collectionKey) ?? false,
           ctx.isNodeExpanded?.(node.id) ?? false,
+          ctx.getMeasuredBodyHeight?.(node.id),
+        );
+        measured.set(node.id, {
+          ...size,
+          childLayout: null,
+          missing: false,
+        });
+      }
+    } else if (node.kind === "item") {
+      const exists = ctx.hasItem ? ctx.hasItem(node.itemKey) : true;
+      if (!exists) {
+        measured.set(node.id, {
+          width: STUB_NODE_WIDTH,
+          height: STUB_NODE_HEIGHT,
+          childLayout: null,
+          missing: true,
+        });
+      } else {
+        const size = itemNodeSize(
+          ctx.displayMode,
           ctx.getMeasuredBodyHeight?.(node.id),
         );
         measured.set(node.id, {

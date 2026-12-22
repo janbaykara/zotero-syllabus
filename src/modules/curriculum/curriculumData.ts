@@ -25,6 +25,21 @@ export function getCollectionByKey(
   }
 }
 
+export function getItemByKey(
+  libraryID: number,
+  itemKey: string,
+): Zotero.Item | null {
+  try {
+    const item = Zotero.Items.getByLibraryAndKey(libraryID, itemKey);
+    if (!item || item.deleted) {
+      return null;
+    }
+    return item;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Live top-level items in a collection, excluding plugin-managed notes,
  * ordered by personal reading order when present, then collection order.

@@ -39,8 +39,25 @@ function isDisabledCollection(collection) {
   return (io.disabledCollectionKeys || []).includes(collection.key);
 }
 
+function selectedItem() {
+  if (!itemsView || !itemsView.selection?.count) {
+    return null;
+  }
+  const items = itemsView.getSelectedItems?.() || [];
+  return items[0] || null;
+}
+
+function isDisabledItem(item) {
+  return (io.disabledItemKeys || []).includes(item.key);
+}
+
 function updateAcceptState() {
   const accept = dialogElement().getButton("accept");
+  const item = selectedItem();
+  if (item) {
+    accept.disabled = isDisabledItem(item);
+    return;
+  }
   const collection = selectedCollection();
   accept.disabled = !collection || isDisabledCollection(collection);
 }
@@ -68,8 +85,14 @@ var doLoad = async function () {
       dragAndDrop: false,
       columnPicker: false,
       multiSelect: false,
-      onSelectionChange: () => {},
-      onActivate: () => {},
+      onSelectionChange: () => updateAcceptState(),
+      onActivate: () => {
+        const item = selectedItem();
+        if (item && !isDisabledItem(item)) {
+          io.dataOut = { type: "item", key: item.key };
+          window.close();
+        }
+      },
       emptyMessage: Zotero.getString("pane.items.loading"),
     },
   );
@@ -142,6 +165,15 @@ var onCollectionSelected = async function () {
 };
 
 function doAccept(event) {
+  const item = selectedItem();
+  if (item) {
+    if (isDisabledItem(item)) {
+      event.preventDefault();
+      return;
+    }
+    io.dataOut = { type: "item", key: item.key };
+    return;
+  }
   const collection = selectedCollection();
   if (!collection || isDisabledCollection(collection)) {
     event.preventDefault();

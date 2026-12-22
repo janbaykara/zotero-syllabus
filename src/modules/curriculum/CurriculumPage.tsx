@@ -37,7 +37,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-preact";
+import { GalleryCover } from "../GalleryCover";
 import { GalleryTile } from "../GalleryTile";
+import {
+  getPrimaryAttachmentProgress,
+  type AttachmentReadingProgress,
+} from "../../utils/readingProgress";
 import { SlimSyllabusItemCard } from "../browsePage";
 import { isItemReadingDone } from "../personalReadingOrder";
 import { ClassReadingBlock } from "../ClassReadingBlock";
@@ -57,6 +62,7 @@ import {
 import { getSyllabusItemProgress } from "../pinned";
 import { openAddNodeDialog } from "./selectCollectionDialog";
 import { useCurriculumDisplayMode } from "./curriculumPrefs";
+import { getItemCreatorLine } from "../../utils/items";
 import { openZoteroItemContextMenu } from "../../utils/itemContextMenu";
 import { getString } from "../../utils/locale";
 import {
@@ -78,7 +84,6 @@ import {
   COLLECTION_NODE_HEADER_H,
   COLLECTION_NODE_PADDING_BOTTOM,
   COLLECTION_NODE_PADDING_TOP,
-  COMPACT_PROGRESS_H,
   COMPACT_ROW_H,
   COVER_GAP,
   COVER_RAIL_HEIGHT,
@@ -99,6 +104,7 @@ import {
 import {
   findMostRecentlyReadItem,
   getCollectionByKey,
+  getItemByKey,
   getOrderedCollectionItems,
   openCollectionInGallery,
   openItemBestAttachment,
@@ -193,6 +199,10 @@ function computeHighlights(
           (item) => item.key === recentItemKey,
         )
       ) {
+        nodeHit = true;
+      }
+    } else if (ln.node.kind === "item" && !ln.missing) {
+      if (ln.node.itemKey === recentItemKey) {
         nodeHit = true;
       }
     } else if (ln.node.kind === "curriculum" && ln.childLayout) {
@@ -334,6 +344,38 @@ function chunkArray<T>(arr: readonly T[], size: number): T[][] {
     out.push(arr.slice(i, i + size));
   }
   return out;
+}
+
+function useMeasureCompactHeight(
+  enabled: boolean,
+  measureKey: string,
+  onMeasure: (key: string, height: number) => void,
+) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const report = () => {
+      const h = Math.ceil(el.offsetHeight);
+      if (h > 0) {
+        onMeasure(measureKey, h);
+      }
+    };
+    report();
+    const Observer = el.ownerDocument.defaultView?.ResizeObserver;
+    if (!Observer) {
+      return;
+    }
+    const observer = new Observer(report);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [enabled, measureKey, onMeasure]);
+  return ref;
 }
 
 /**
@@ -616,6 +658,11 @@ function CollectionNodeCard(props: NodeCardProps) {
   );
   const isExpanded = expandedNodeIds.has(layoutNode.id);
   const isCompact = displayMode === "compact";
+  const compactRef = useMeasureCompactHeight(
+    isCompact,
+    bodyMeasureKey(layoutNode.id, displayMode, isExpanded),
+    onMeasureBody,
+  );
   const headerHeight = isCompact ? COMPACT_ROW_H : COLLECTION_NODE_HEADER_H;
   const metaHeight = isCompact ? COMPACT_ROW_H : SYLLABUS_META_H;
   const proGen = usePersonalReadingOrderGeneration();
@@ -732,247 +779,556 @@ function CollectionNodeCard(props: NodeCardProps) {
       }}
     >
       <div
-        className="flex items-center gap-2 pl-3 pr-1.5"
-        style={{ height: `${headerHeight}px` }}
+        ref={compactRef}
+        className={isCompact ? "flex flex-col gap-2 p-3" : undefined}
       >
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={isCompleted}
-          aria-label={getString(
-            isCompleted
-              ? "curriculum-mark-collection-unread"
-              : "curriculum-mark-collection-read",
-          )}
-          title={getString(
-            isCompleted
-              ? "curriculum-mark-collection-unread"
-              : "curriculum-mark-collection-read",
-          )}
-          className={
-            "appearance-none inline-flex items-center justify-center w-5 h-5 p-0 rounded-full border shrink-0 cursor-pointer transition-colors " +
-            (isCompleted
-              ? "bg-emerald-600 border-emerald-600 text-white"
-              : "bg-transparent border-neutral-400 dark:border-neutral-600 hover:border-emerald-500")
-          }
-          style={{ margin: 0 }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleComplete(hostCurriculumKey, layoutNode.id, !isCompleted);
-          }}
-        >
-          {isCompleted ? <Check size={12} strokeWidth={3} /> : null}
-        </button>
-        {collection ? (
-          <button
-            type="button"
-            className="appearance-none group/title flex items-center gap-2 flex-1 min-w-0 text-left border-0 bg-transparent p-0 text-inherit cursor-pointer"
-            title={name}
-            onClick={(e) => {
-              e.stopPropagation();
-              openCollectionInGallery(collection);
-            }}
-          >
-            <span
-              className={collectionIconClass}
-              style={TITLE_ICON_STYLE}
-              aria-hidden="true"
-            />
-            <span className="truncate text-[17px] font-bold group-hover/title:underline">
-              {name}
-            </span>
-          </button>
-        ) : (
-          <span
-            className="flex items-center gap-2 flex-1 min-w-0 text-[17px] font-bold"
-            title={name}
-          >
-            <span
-              className="icon icon-css icon-collection syllabus-gallery-group-icon shrink-0 opacity-50"
-              style={TITLE_ICON_STYLE}
-              aria-hidden="true"
-            />
-            <span className="truncate">{name}</span>
-          </span>
-        )}
-        {collection ? (
-          <button
-            type="button"
-            className={NODE_ICON_BUTTON}
-            title={getString("curriculum-open-in-gallery")}
-            aria-label={getString("curriculum-open-in-gallery")}
-            onClick={(e) => {
-              e.stopPropagation();
-              openCollectionInGallery(collection);
-            }}
-          >
-            <ExternalLink size={16} />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className={NODE_ICON_BUTTON}
-          title={getString("curriculum-remove-node")}
-          aria-label={getString("curriculum-remove-node")}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDeleteNode(hostCurriculumKey, layoutNode.id);
-          }}
-        >
-          <Trash2 size={16} />
-        </button>
-      </div>
-
-      {isSyllabus ? (
         <div
-          className="flex items-center gap-1.5 px-3 text-[12px] text-neutral-500 dark:text-neutral-400"
-          style={{ height: `${metaHeight}px` }}
-          title={syllabusMetaText || getString("curriculum-syllabus-badge")}
+          className={
+            isCompact
+              ? "flex items-start gap-2"
+              : "flex items-center gap-2 pl-3 pr-1.5"
+          }
+          style={isCompact ? undefined : { height: `${headerHeight}px` }}
         >
-          <span className="px-1.5 py-0.5 rounded text-[12px] font-medium bg-purple-500/15 text-purple-600 dark:text-purple-300 shrink-0">
-            {getString("curriculum-syllabus-badge")}
-          </span>
-          {syllabusMetaText ? (
-            <span className="truncate">{syllabusMetaText}</span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {displayMode === "compact" ? (
-        <>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isCompleted}
+            aria-label={getString(
+              isCompleted
+                ? "curriculum-mark-collection-unread"
+                : "curriculum-mark-collection-read",
+            )}
+            title={getString(
+              isCompleted
+                ? "curriculum-mark-collection-unread"
+                : "curriculum-mark-collection-read",
+            )}
+            className={
+              "appearance-none inline-flex items-center justify-center w-5 h-5 p-0 rounded-full border shrink-0 cursor-pointer transition-colors " +
+              (isCompleted
+                ? "bg-emerald-600 border-emerald-600 text-white"
+                : "bg-transparent border-neutral-400 dark:border-neutral-600 hover:border-emerald-500")
+            }
+            style={{ margin: 0, ...(isCompact ? { marginTop: "2px" } : null) }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleComplete(hostCurriculumKey, layoutNode.id, !isCompleted);
+            }}
+          >
+            {isCompleted ? <Check size={12} strokeWidth={3} /> : null}
+          </button>
+          {collection ? (
+            <button
+              type="button"
+              className={
+                "appearance-none group/title flex gap-2 flex-1 min-w-0 text-left border-0 bg-transparent p-0 text-inherit cursor-pointer " +
+                (isCompact ? "items-start" : "items-center")
+              }
+              style={{ maxHeight: "none", height: "auto", margin: 0 }}
+              title={name}
+              onClick={(e) => {
+                e.stopPropagation();
+                openCollectionInGallery(collection);
+              }}
+            >
+              <span
+                className={collectionIconClass}
+                style={{
+                  ...TITLE_ICON_STYLE,
+                  ...(isCompact ? { marginTop: "3px" } : null),
+                }}
+                aria-hidden="true"
+              />
+              <span
+                className={
+                  "text-[17px] font-bold group-hover/title:underline " +
+                  (isCompact ? "leading-snug break-words" : "truncate")
+                }
+              >
+                {name}
+              </span>
+            </button>
+          ) : (
+            <span
+              className={
+                "flex gap-2 flex-1 min-w-0 text-[17px] font-bold " +
+                (isCompact ? "items-start" : "items-center")
+              }
+              title={name}
+            >
+              <span
+                className="icon icon-css icon-collection syllabus-gallery-group-icon shrink-0 opacity-50"
+                style={{
+                  ...TITLE_ICON_STYLE,
+                  ...(isCompact ? { marginTop: "3px" } : null),
+                }}
+                aria-hidden="true"
+              />
+              <span
+                className={isCompact ? "leading-snug break-words" : "truncate"}
+              >
+                {name}
+              </span>
+            </span>
+          )}
           <div
-            className="flex items-center px-3 text-[15px] text-neutral-500"
-            style={{ height: `${COMPACT_ROW_H}px` }}
+            className={
+              isCompact
+                ? "flex items-center rounded bg-white/90 dark:bg-neutral-900/90 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                : "flex items-center shrink-0"
+            }
+            style={
+              isCompact
+                ? { position: "absolute", right: "4px", top: "4px" }
+                : { flex: "0 0 auto" }
+            }
           >
             {collection ? (
-              <CompactCountText
-                collectionId={collection.id}
-                isSyllabus={isSyllabus}
-                itemCount={items.length}
-              />
-            ) : (
-              getString("curriculum-missing-stub")
-            )}
+              <button
+                type="button"
+                className={NODE_ICON_BUTTON}
+                title={getString("curriculum-open-in-gallery")}
+                aria-label={getString("curriculum-open-in-gallery")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openCollectionInGallery(collection);
+                }}
+              >
+                <ExternalLink size={16} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={NODE_ICON_BUTTON}
+              title={getString("curriculum-remove-node")}
+              aria-label={getString("curriculum-remove-node")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteNode(hostCurriculumKey, layoutNode.id);
+              }}
+            >
+              <Trash2 size={16} />
+            </button>
           </div>
-          {isSyllabus &&
-          collection &&
-          syllabusProgress &&
-          syllabusProgress.total > 0 ? (
-            <div
-              className="flex items-center gap-2 px-3 pb-1"
-              style={{ height: `${COMPACT_PROGRESS_H}px` }}
-              title={getString("pinned-syllabus-progress", {
-                args: {
-                  done: syllabusProgress.done,
-                  total: syllabusProgress.total,
-                },
-              })}
-            >
-              <div className="syllabus-pinned-collection-progress-track">
-                <div
-                  className="syllabus-pinned-collection-progress-fill"
-                  style={{ width: `${syllabusProgress.percent}%` }}
+        </div>
+
+        {isSyllabus ? (
+          <div
+            className={
+              "flex items-center gap-1.5 text-[12px] text-neutral-500 dark:text-neutral-400" +
+              (isCompact ? "" : " px-3")
+            }
+            style={isCompact ? undefined : { height: `${metaHeight}px` }}
+            title={syllabusMetaText || getString("curriculum-syllabus-badge")}
+          >
+            <span className="px-1.5 py-0.5 rounded text-[12px] font-medium bg-purple-500/15 text-purple-600 dark:text-purple-300 shrink-0">
+              {getString("curriculum-syllabus-badge")}
+            </span>
+            {syllabusMetaText ? (
+              <span className="truncate">{syllabusMetaText}</span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {displayMode === "compact" ? (
+          <>
+            <div className="text-[12px] text-neutral-500 dark:text-neutral-400">
+              {collection ? (
+                <CompactCountText
+                  collectionId={collection.id}
+                  isSyllabus={isSyllabus}
+                  itemCount={items.length}
                 />
-              </div>
-              <span className="syllabus-pinned-collection-progress-pct">
-                {syllabusProgress.percent}%
-              </span>
+              ) : (
+                getString("curriculum-missing-stub")
+              )}
             </div>
-          ) : null}
-        </>
-      ) : (
-        <MeasuredBody
-          measureKey={bodyMeasureKey(layoutNode.id, displayMode, isExpanded)}
-          onMeasure={onMeasureBody}
-          padLeftForCheckboxes={displayMode === "card"}
-        >
-          {!collection ? (
-            <span className="text-sm text-neutral-500 leading-[52px]">
-              {getString("curriculum-missing-stub")}
-            </span>
-          ) : items.length === 0 ? (
-            <span className="text-sm text-neutral-500 leading-[52px]">
-              {getString("curriculum-empty-collection")}
-            </span>
-          ) : isSyllabus && (displayMode === "card" || isExpanded) ? (
-            <SyllabusNodeBody
-              collection={collection}
-              layout={displayMode === "cover" ? "cover" : "card"}
-              limit={isExpanded ? undefined : CARD_MAX_VISIBLE_ITEMS}
-              toggle={(total) =>
-                renderExpandToggle(total, CARD_MAX_VISIBLE_ITEMS)
-              }
-            />
-          ) : displayMode === "card" ? (
-            <>
-              <div className="syllabus-gallery-cards flex flex-col gap-2">
-                {(isExpanded
-                  ? items
-                  : items.slice(0, CARD_MAX_VISIBLE_ITEMS)
-                ).map((item) => (
-                  <SlimSyllabusItemCard
-                    key={item.key}
-                    item={item}
-                    collectionId={collection.id}
-                    keyPrefix={`curriculum-${layoutNode.id}`}
-                    density="row"
-                    readerMode={true}
-                    selectedIdentifiers={EMPTY_IDENTIFIERS}
-                    selectedItemIds={
-                      recentItemId == null ? null : [recentItemId]
-                    }
-                    onIdentifierClick={handleCardClick}
-                    onContextMenu={handleTileContextMenu}
+            {isSyllabus &&
+            collection &&
+            syllabusProgress &&
+            syllabusProgress.total > 0 ? (
+              <div
+                className="flex items-center gap-2"
+                title={getString("pinned-syllabus-progress", {
+                  args: {
+                    done: syllabusProgress.done,
+                    total: syllabusProgress.total,
+                  },
+                })}
+              >
+                <div className="syllabus-pinned-collection-progress-track">
+                  <div
+                    className="syllabus-pinned-collection-progress-fill"
+                    style={{ width: `${syllabusProgress.percent}%` }}
                   />
-                ))}
+                </div>
+                <span className="syllabus-pinned-collection-progress-pct">
+                  {syllabusProgress.percent}%
+                </span>
               </div>
-              {renderExpandToggle(items.length, CARD_MAX_VISIBLE_ITEMS)}
-            </>
-          ) : isExpanded ? (
-            <div
-              className="flex flex-col"
-              style={{ gap: `${COVER_ROW_GAP}px` }}
-            >
-              {chunkArray(items, MAX_VISIBLE_COVERS).map((rowItems, rowIdx) => (
+            ) : null}
+          </>
+        ) : (
+          <MeasuredBody
+            measureKey={bodyMeasureKey(layoutNode.id, displayMode, isExpanded)}
+            onMeasure={onMeasureBody}
+            padLeftForCheckboxes={displayMode === "card"}
+          >
+            {!collection ? (
+              <span className="text-sm text-neutral-500 leading-[52px]">
+                {getString("curriculum-missing-stub")}
+              </span>
+            ) : items.length === 0 ? (
+              <span className="text-sm text-neutral-500 leading-[52px]">
+                {getString("curriculum-empty-collection")}
+              </span>
+            ) : isSyllabus && (displayMode === "card" || isExpanded) ? (
+              <SyllabusNodeBody
+                collection={collection}
+                layout={displayMode === "cover" ? "cover" : "card"}
+                limit={isExpanded ? undefined : CARD_MAX_VISIBLE_ITEMS}
+                toggle={(total) =>
+                  renderExpandToggle(total, CARD_MAX_VISIBLE_ITEMS)
+                }
+              />
+            ) : displayMode === "card" ? (
+              <>
+                <div className="syllabus-gallery-cards flex flex-col gap-2">
+                  {(isExpanded
+                    ? items
+                    : items.slice(0, CARD_MAX_VISIBLE_ITEMS)
+                  ).map((item) => (
+                    <SlimSyllabusItemCard
+                      key={item.key}
+                      item={item}
+                      collectionId={collection.id}
+                      keyPrefix={`curriculum-${layoutNode.id}`}
+                      density="row"
+                      readerMode={true}
+                      selectedIdentifiers={EMPTY_IDENTIFIERS}
+                      selectedItemIds={
+                        recentItemId == null ? null : [recentItemId]
+                      }
+                      onIdentifierClick={handleCardClick}
+                      onContextMenu={handleTileContextMenu}
+                    />
+                  ))}
+                </div>
+                {renderExpandToggle(items.length, CARD_MAX_VISIBLE_ITEMS)}
+              </>
+            ) : isExpanded ? (
+              <div
+                className="flex flex-col"
+                style={{ gap: `${COVER_ROW_GAP}px` }}
+              >
+                {chunkArray(items, MAX_VISIBLE_COVERS).map(
+                  (rowItems, rowIdx) => (
+                    <div
+                      key={`row-${rowIdx}`}
+                      className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
+                      style={{ height: `${COVER_RAIL_HEIGHT}px` }}
+                    >
+                      {rowItems.map(renderCoverTile)}
+                    </div>
+                  ),
+                )}
+                {renderExpandToggle(items.length, MAX_VISIBLE_COVERS)}
+              </div>
+            ) : (
+              <div
+                className="flex items-center"
+                style={{ gap: `${COVER_GAP}px` }}
+              >
                 <div
-                  key={`row-${rowIdx}`}
                   className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
                   style={{ height: `${COVER_RAIL_HEIGHT}px` }}
                 >
-                  {rowItems.map(renderCoverTile)}
+                  {visibleItems.map(renderCoverTile)}
                 </div>
-              ))}
-              {renderExpandToggle(items.length, MAX_VISIBLE_COVERS)}
-            </div>
-          ) : (
-            <div
-              className="flex items-center"
-              style={{ gap: `${COVER_GAP}px` }}
-            >
-              <div
-                className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
-                style={{ height: `${COVER_RAIL_HEIGHT}px` }}
-              >
-                {visibleItems.map(renderCoverTile)}
+                {overflowCount > 0 ? (
+                  <button
+                    type="button"
+                    title={getString("curriculum-show-all")}
+                    aria-label={getString("curriculum-show-all")}
+                    className="appearance-none text-sm font-semibold px-2.5 py-1.5 rounded-md border-0 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 shrink-0 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleExpand(layoutNode.id);
+                    }}
+                  >
+                    +{overflowCount}
+                  </button>
+                ) : null}
               </div>
-              {overflowCount > 0 ? (
-                <button
-                  type="button"
-                  title={getString("curriculum-show-all")}
-                  aria-label={getString("curriculum-show-all")}
-                  className="appearance-none text-sm font-semibold px-2.5 py-1.5 rounded-md border-0 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 shrink-0 cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleExpand(layoutNode.id);
-                  }}
-                >
-                  +{overflowCount}
-                </button>
-              ) : null}
+            )}
+          </MeasuredBody>
+        )}
+      </div>
+
+      <NodePort
+        layoutNode={layoutNode}
+        isConnecting={connect?.fromId === layoutNode.id}
+        onPortPointerDown={onPortPointerDown}
+      />
+    </div>
+  );
+}
+
+function ItemNodeCard(props: NodeCardProps) {
+  const {
+    layoutNode,
+    libraryID,
+    hostCurriculumKey,
+    displayMode,
+    onMeasureBody,
+    effectiveScale,
+    recentItemKey,
+    highlights,
+    onDeleteNode,
+    onToggleComplete,
+    connect,
+    isDimmed,
+    isHoverActive,
+    onHoverStart,
+    onHoverEnd,
+    onPortPointerDown,
+  } = props;
+  const isDropTarget = connect?.targetId === layoutNode.id;
+  const itemKey =
+    layoutNode.node.kind === "item" ? layoutNode.node.itemKey : "";
+  const item = useMemo(
+    () => (itemKey ? getItemByKey(libraryID, itemKey) : null),
+    [libraryID, itemKey],
+  );
+  const title = item
+    ? String(item.getField?.("title") || getString("untitled"))
+    : getString("curriculum-missing-collection");
+  const isActive = highlights.activeNodeIds.has(layoutNode.id);
+  const isCompleted =
+    layoutNode.node.kind === "item"
+      ? Boolean(layoutNode.node.completed)
+      : false;
+  const mountCovers = effectiveScale >= 0.45;
+  const measureKey = bodyMeasureKey(layoutNode.id, displayMode, false);
+  const cardRef = useMeasureCompactHeight(true, measureKey, onMeasureBody);
+  const [progress, setProgress] = useState<AttachmentReadingProgress | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!item) {
+      setProgress(null);
+      return;
+    }
+    let cancelled = false;
+    void getPrimaryAttachmentProgress(item).then((resolved) => {
+      if (!cancelled) {
+        setProgress(resolved);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [item]);
+
+  const itemMeta = useMemo(() => {
+    if (!item) {
+      return "";
+    }
+    const creator = getItemCreatorLine(item);
+    let year = "";
+    try {
+      const raw =
+        String(item.getField?.("year") || "") ||
+        String(item.getField?.("date") || "");
+      const m = raw.match(/\b(1[0-9]{3}|2[0-9]{3})\b/);
+      year = m ? m[1] : raw.trim();
+    } catch {
+      // Field may not exist on this item type.
+    }
+    return [creator, year].filter(Boolean).join(" · ");
+  }, [item]);
+
+  return (
+    <div
+      data-curriculum-interactive="true"
+      data-curriculum-node={layoutNode.id}
+      data-curriculum-host={hostCurriculumKey}
+      style={{
+        position: "absolute",
+        left: `${layoutNode.x}px`,
+        top: `${layoutNode.y}px`,
+        width: `${layoutNode.width}px`,
+        height: `${layoutNode.height}px`,
+        ...(isDimmed || (!isHoverActive && isCompleted)
+          ? { opacity: 0.3 }
+          : null),
+      }}
+      onMouseEnter={onHoverStart}
+      onMouseLeave={onHoverEnd}
+      className={
+        "group rounded-lg border bg-white dark:bg-neutral-900 select-none transition-opacity " +
+        (item ? "cursor-pointer " : "") +
+        (isActive
+          ? "border-blue-500 ring-2 ring-blue-500/40"
+          : isDropTarget
+            ? "border-blue-400 ring-2 ring-blue-400/40"
+            : "border-neutral-300 dark:border-neutral-700")
+      }
+      onClick={(e) => {
+        if (!item) {
+          return;
+        }
+        e.stopPropagation();
+        selectItemInZotero(item);
+      }}
+      onDblClick={(e) => {
+        if (!item) {
+          return;
+        }
+        e.stopPropagation();
+        void openItemBestAttachment(item);
+      }}
+      onContextMenu={(e) => {
+        if (!item) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        openZoteroItemContextMenu(item, e as unknown as MouseEvent);
+      }}
+    >
+      <div ref={cardRef} className="flex flex-col gap-2 p-3">
+        <div
+          className="flex items-center justify-between gap-2"
+          style={{ flex: "0 0 auto" }}
+        >
+          <div className="flex items-center gap-2" style={{ flex: "0 0 auto" }}>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={isCompleted}
+              aria-label={getString(
+                isCompleted
+                  ? "curriculum-mark-collection-unread"
+                  : "curriculum-mark-collection-read",
+              )}
+              title={getString(
+                isCompleted
+                  ? "curriculum-mark-collection-unread"
+                  : "curriculum-mark-collection-read",
+              )}
+              className={
+                "appearance-none inline-flex items-center justify-center w-5 h-5 p-0 rounded-full border shrink-0 cursor-pointer transition-colors " +
+                (isCompleted
+                  ? "bg-emerald-600 border-emerald-600 text-white"
+                  : "bg-transparent border-neutral-400 dark:border-neutral-600 hover:border-emerald-500")
+              }
+              style={{ margin: 0 }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleComplete(
+                  hostCurriculumKey,
+                  layoutNode.id,
+                  !isCompleted,
+                );
+              }}
+            >
+              {isCompleted ? <Check size={12} strokeWidth={3} /> : null}
+            </button>
+            <span
+              className="icon icon-css icon-item-type syllabus-gallery-group-icon shrink-0"
+              data-item-type={item?.itemType || "document"}
+              style={TITLE_ICON_STYLE}
+              aria-hidden="true"
+            />
+          </div>
+          <div
+            className="flex items-center shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+            style={{ flex: "0 0 auto" }}
+          >
+            {item ? (
+              <button
+                type="button"
+                className={NODE_ICON_BUTTON}
+                title={title}
+                aria-label={title}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void openItemBestAttachment(item);
+                }}
+              >
+                <ExternalLink size={14} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={NODE_ICON_BUTTON}
+              title={getString("curriculum-remove-node")}
+              aria-label={getString("curriculum-remove-node")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteNode(hostCurriculumKey, layoutNode.id);
+              }}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="text-[15px] font-bold leading-snug break-words"
+          title={title}
+        >
+          {title}
+        </div>
+
+        {displayMode === "cover" && item ? (
+          <div className="w-full">
+            {mountCovers ? (
+              <GalleryCover
+                item={item}
+                selected={recentItemKey === item.key}
+                visible={true}
+              />
+            ) : (
+              <div
+                className="w-full rounded bg-neutral-200 dark:bg-neutral-700"
+                style={{ aspectRatio: "2 / 3" }}
+              />
+            )}
+          </div>
+        ) : null}
+
+        {itemMeta ? (
+          <div
+            className="text-[12px] text-neutral-500 dark:text-neutral-400 truncate"
+            title={itemMeta}
+          >
+            {itemMeta}
+          </div>
+        ) : null}
+
+        {progress ? (
+          <div
+            className="syllabus-gallery-progress"
+            title={getString("gallery-page-of", {
+              args: { page: progress.page, total: progress.total },
+            })}
+          >
+            <div className="syllabus-gallery-progress-track">
+              <div
+                className="syllabus-gallery-progress-fill"
+                style={{ width: `${progress.percent}%` }}
+              />
             </div>
-          )}
-        </MeasuredBody>
-      )}
+            <span className="syllabus-gallery-progress-pct">
+              {progress.percent}%
+            </span>
+          </div>
+        ) : null}
+      </div>
 
       <NodePort
         layoutNode={layoutNode}
@@ -1366,6 +1722,8 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         };
         return ln.node.kind === "collection" ? (
           <CollectionNodeCard key={ln.id} {...nodeProps} />
+        ) : ln.node.kind === "item" ? (
+          <ItemNodeCard key={ln.id} {...nodeProps} />
         ) : (
           <EmbeddedFrameNode key={ln.id} {...nodeProps} />
         );
@@ -1496,6 +1854,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         const col = getCollectionByKey(libraryID, collectionKey);
         return col ? getOrderedCollectionItems(col).length : null;
       },
+      hasItem: (itemKey) => Boolean(getItemByKey(libraryID, itemKey)),
       isSyllabusCollection: (collectionKey) => {
         const col = getCollectionByKey(libraryID, collectionKey);
         return col ? collectionHasSyllabusNote(col.id) : false;
@@ -1558,24 +1917,19 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     });
   }, []);
 
-  // Reset the camera when switching maps: top-left at 1:1, or fit if too large.
+  // Reset / auto-fit the camera when switching maps or display modes.
   const lastFittedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!layout || lastFittedKeyRef.current === layout.curriculumKey) {
+    if (!layout) {
       return;
     }
-    lastFittedKeyRef.current = layout.curriculumKey;
-    const vp = viewportRef.current;
-    if (
-      vp &&
-      (layout.width > vp.clientWidth - INITIAL_OFFSET * 2 ||
-        layout.height > vp.clientHeight - INITIAL_OFFSET * 2)
-    ) {
-      fitRect({ x: 0, y: 0, width: layout.width, height: layout.height }, 1);
-    } else {
-      setCamera({ x: INITIAL_OFFSET, y: INITIAL_OFFSET, scale: 1 });
+    const fitKey = `${layout.curriculumKey}:${displayMode}`;
+    if (lastFittedKeyRef.current === fitKey) {
+      return;
     }
-  }, [layout, fitRect]);
+    lastFittedKeyRef.current = fitKey;
+    fitRect({ x: 0, y: 0, width: layout.width, height: layout.height }, 1);
+  }, [layout, displayMode, fitRect]);
 
   const handleZoomToFrame = useCallback(
     (key: string) => {
@@ -1655,10 +2009,13 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         return;
       }
       const onMapCollections = new Set<string>();
+      const onMapItems = new Set<string>();
       const onMapCurricula = new Set<string>();
       for (const node of host.document.nodes) {
         if (node.kind === "collection") {
           onMapCollections.add(node.collectionKey);
+        } else if (node.kind === "item") {
+          onMapItems.add(node.itemKey);
         } else {
           onMapCurricula.add(node.curriculumKey);
         }
@@ -1678,6 +2035,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
       const choice = await openAddNodeDialog({
         libraryID,
         disabledCollectionKeys: [...onMapCollections],
+        disabledItemKeys: [...onMapItems],
         curricula: all
           .filter((c) => c.noteKey !== target.hostKey)
           .map((c) => ({
@@ -1695,6 +2053,14 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
           id: newCurriculumNodeId(),
           kind: "collection",
           collectionKey: choice.key,
+        });
+        return;
+      }
+      if (choice.type === "item") {
+        addNode(target, {
+          id: newCurriculumNodeId(),
+          kind: "item",
+          itemKey: choice.key,
         });
         return;
       }
@@ -1786,7 +2152,8 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         document: {
           ...rec.document,
           nodes: rec.document.nodes.map((node) =>
-            node.id === nodeId && node.kind === "collection"
+            node.id === nodeId &&
+            (node.kind === "collection" || node.kind === "item")
               ? { ...node, completed }
               : node,
           ),

@@ -42,6 +42,14 @@ export const CurriculumCollectionNodeSchema = z.object({
   completed: z.boolean().optional(),
 });
 
+export const CurriculumItemNodeSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("item"),
+  itemKey: z.string().min(1),
+  rankOrder: z.number().finite().optional(),
+  completed: z.boolean().optional(),
+});
+
 export const CurriculumEmbedNodeSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("curriculum"),
@@ -51,6 +59,7 @@ export const CurriculumEmbedNodeSchema = z.object({
 
 export const CurriculumNodeSchema = z.discriminatedUnion("kind", [
   CurriculumCollectionNodeSchema,
+  CurriculumItemNodeSchema,
   CurriculumEmbedNodeSchema,
 ]);
 
@@ -71,6 +80,7 @@ export const CurriculumDocumentSchema = z.object({
 export type CurriculumCollectionNode = z.infer<
   typeof CurriculumCollectionNodeSchema
 >;
+export type CurriculumItemNode = z.infer<typeof CurriculumItemNodeSchema>;
 export type CurriculumEmbedNode = z.infer<typeof CurriculumEmbedNodeSchema>;
 export type CurriculumNode = z.infer<typeof CurriculumNodeSchema>;
 export type CurriculumEdge = z.infer<typeof CurriculumEdgeSchema>;
@@ -193,14 +203,26 @@ export function normalizeCurriculumDocument(
               ? { completed: node.completed }
               : {}),
           }
-        : {
-            id: node.id,
-            kind: "curriculum",
-            curriculumKey: node.curriculumKey,
-            ...(typeof node.rankOrder === "number"
-              ? { rankOrder: node.rankOrder }
-              : {}),
-          },
+        : node.kind === "item"
+          ? {
+              id: node.id,
+              kind: "item",
+              itemKey: node.itemKey,
+              ...(typeof node.rankOrder === "number"
+                ? { rankOrder: node.rankOrder }
+                : {}),
+              ...(typeof node.completed === "boolean"
+                ? { completed: node.completed }
+                : {}),
+            }
+          : {
+              id: node.id,
+              kind: "curriculum",
+              curriculumKey: node.curriculumKey,
+              ...(typeof node.rankOrder === "number"
+                ? { rankOrder: node.rankOrder }
+                : {}),
+            },
     );
   }
   const seenEdges = new Set<string>();
@@ -244,7 +266,9 @@ function resolveNodeDisplayName(
   if (typeof libraryID !== "number") {
     return node.kind === "collection"
       ? `Collection ${node.collectionKey}`
-      : `Curriculum ${node.curriculumKey}`;
+      : node.kind === "item"
+        ? `Item ${node.itemKey}`
+        : `Curriculum ${node.curriculumKey}`;
   }
   if (node.kind === "collection") {
     try {
@@ -259,6 +283,20 @@ function resolveNodeDisplayName(
       // Fall through to key label.
     }
     return `Collection ${node.collectionKey}`;
+  }
+  if (node.kind === "item") {
+    try {
+      const item = Zotero.Items.getByLibraryAndKey(libraryID, node.itemKey);
+      if (item && !item.deleted) {
+        const title = item.getField?.("title");
+        if (title) {
+          return String(title);
+        }
+      }
+    } catch {
+      // Fall through to key label.
+    }
+    return `Item ${node.itemKey}`;
   }
   const embedded = libraryCache.get(libraryID)?.records.get(node.curriculumKey);
   return embedded
