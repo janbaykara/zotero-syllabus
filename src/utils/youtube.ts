@@ -1,4 +1,5 @@
 import { getCachedItem } from "@janbaykara/zotero-cache";
+import { getViewableAttachmentIds } from "./items";
 
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
@@ -125,7 +126,7 @@ export function youtubeUrlFromItem(item: Zotero.Item): string | null {
     // Item fields may not be loaded.
   }
   try {
-    for (const attId of item.getAttachments()) {
+    for (const attId of getViewableAttachmentIds(item)) {
       const att = getCachedItem(attId);
       if (!att || !att.isAttachment()) {
         continue;

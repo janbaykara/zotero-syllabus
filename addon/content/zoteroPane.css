@@ -3630,12 +3630,30 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   padding-inline: 0;
 }
 
+.syllabus-curriculum-page .syllabus-gallery-grid.is-centered,
+.syllabus-curriculum-page .syllabus-magazine-grid.is-centered,
 .syllabus-explorer-deadlines .syllabus-gallery-grid.is-centered,
 .syllabus-explorer-deadlines .syllabus-magazine-grid.is-centered,
 [data-tour="explorer-shelf-pinned"] .syllabus-gallery-grid.is-centered,
 [data-tour="explorer-shelf-pinned"] .syllabus-magazine-grid.is-centered {
   margin-inline: 0;
   justify-content: start;
+}
+
+/* Curriculum nodes: grids start under the class title and keep the node's
+   cover size (layout.ts COVER_WIDTH / COVER_GAP), not the syllabus page's. */
+.syllabus-curriculum-page [data-reading-pack-root] .container-padded,
+.syllabus-curriculum-page [data-reading-pack-root] .container-padded-wide {
+  max-width: none;
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+  box-sizing: border-box;
+}
+
+.syllabus-curriculum-page [data-reading-pack-root] .syllabus-gallery-grid {
+  --reading-tile-width: 112px !important;
+  --reading-tile-gap: 16px !important;
 }
 
 .syllabus-explorer-deadline-session {

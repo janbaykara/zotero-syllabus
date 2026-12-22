@@ -10,7 +10,7 @@ A calendar of class due dates across your syllabi, so you can see what is due th
 ## Open Reading Schedule
 
 1. Enable it in **Preferences → Zotero Syllabus → Views**.
-2. Open the **Reading Schedule** tab (toolbar button, or **Go to Reading Schedule** from the Home deadlines shelf).
+2. Open the **Schedule** tab (toolbar button, or **Go to Reading Schedule** from the Home deadlines shelf).
 
 ## Set dates on classes
 

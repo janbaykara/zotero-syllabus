@@ -6,7 +6,7 @@ import {
   type ItemSyllabusData,
 } from "../utils/schemas";
 import { getCachedCollectionByKey } from "@janbaykara/zotero-cache";
-import { isSyllabusMemberItem } from "../utils/items";
+import { isSyllabusMemberItem, getViewableAttachmentIds } from "../utils/items";
 import {
   collectionLibraryIsEditable,
   itemBelongsInCollection,
@@ -208,7 +208,7 @@ function isReadingListCatalogItem(item: Zotero.Item): boolean {
 }
 
 function itemAlreadyHasFile(item: Zotero.Item): boolean {
-  for (const attId of item.getAttachments()) {
+  for (const attId of getViewableAttachmentIds(item)) {
     const att = Zotero.Items.get(attId);
     if (!att) {
       continue;

@@ -1,5 +1,6 @@
 import { getCachedItem } from "@janbaykara/zotero-cache";
 import { getPageCount } from "./readingTime";
+import { getViewableAttachmentIds } from "./items";
 
 export type AttachmentReadingProgress = {
   percent: number;
@@ -80,7 +81,7 @@ async function getPrimaryPdfAttachment(
 }
 
 function findPdfAttachment(item: Zotero.Item): Zotero.Item | null {
-  for (const attId of item.getAttachments()) {
+  for (const attId of getViewableAttachmentIds(item)) {
     const att = getCachedItem(attId);
     if (att?.isPDFAttachment?.()) {
       return att;

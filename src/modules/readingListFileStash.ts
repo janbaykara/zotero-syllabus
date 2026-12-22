@@ -3,6 +3,8 @@
  * session) and imported onto items after Extra absorb.
  */
 
+import { getChildAttachmentIds } from "../utils/items";
+
 const STASH_TTL_MS = 15 * 60 * 1000;
 const MAX_STASH_BYTES = 40 * 1024 * 1024;
 
@@ -185,7 +187,7 @@ async function removePlaceholderUrlAttachments(
   item: Zotero.Item,
 ): Promise<void> {
   const linked = Zotero.Attachments.LINK_MODE_LINKED_URL;
-  for (const attId of item.getAttachments()) {
+  for (const attId of getChildAttachmentIds(item)) {
     const att = Zotero.Items.get(attId);
     if (!att || !att.isAttachment()) {
       continue;

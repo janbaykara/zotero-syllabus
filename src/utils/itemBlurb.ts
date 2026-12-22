@@ -1,5 +1,9 @@
 import { getCachedItem } from "@janbaykara/zotero-cache";
-import { getItemAbstractSnippet, snippetFromAbstractNote } from "./items";
+import {
+  getItemAbstractSnippet,
+  snippetFromAbstractNote,
+  getViewableAttachmentIds,
+} from "./items";
 import {
   firstPdfContentPick,
   pageIndexOfSnippet,
@@ -120,7 +124,7 @@ export function blurbFromAttachmentText(
 function itemStamp(item: Zotero.Item): string {
   let attachments = "";
   try {
-    for (const id of item.getAttachments()) {
+    for (const id of getViewableAttachmentIds(item)) {
       const att = getCachedItem(id);
       attachments += att ? `${att.key}:${att.dateModified || ""};` : `${id};`;
     }
@@ -180,7 +184,7 @@ async function readAttachmentBlurbLocation(
 ): Promise<ItemBlurbLocation> {
   let ids: number[];
   try {
-    ids = item.getAttachments();
+    ids = getViewableAttachmentIds(item);
   } catch {
     return { text: "" };
   }
@@ -204,7 +208,7 @@ async function locateSnippetInAttachments(
 ): Promise<{ attachmentID?: number; pageIndex?: number }> {
   let ids: number[];
   try {
-    ids = item.getAttachments();
+    ids = getViewableAttachmentIds(item);
   } catch {
     return {};
   }

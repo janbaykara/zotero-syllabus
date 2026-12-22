@@ -29,7 +29,7 @@ Pin the collection and the few items you are mid-way through. They appear on **H
 
 ## 4. Review highlights in Annotation Feed
 
-Open the **Annotation Feed** tab for a chronological timeline of quotes and notes across sources. Search annotations or full text from the header. Copy options can prefix Markdown blockquotes and append Pandoc cite keys when Better BibTeX (or a Citation Key field) is available.
+Open the **Annotations** tab for a chronological timeline of quotes and notes across sources. Search annotations or full text from the header. Copy options can prefix Markdown blockquotes and append Pandoc cite keys when Better BibTeX (or a Citation Key field) is available.
 
 ![Annotation Feed showing recent highlights beside source covers](../../../assets/images/annotation-feed.png)
 

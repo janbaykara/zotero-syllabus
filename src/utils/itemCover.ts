@@ -1,5 +1,9 @@
 import { getCachedItem } from "@janbaykara/zotero-cache";
-import { getItemCreatorLine, getItemTitle } from "./items";
+import {
+  getItemCreatorLine,
+  getItemTitle,
+  getViewableAttachmentIds,
+} from "./items";
 import { getString } from "./locale";
 import {
   youtubeThumbnailUrl,
@@ -134,7 +138,7 @@ function joinPath(...parts: string[]): string {
 function itemStamp(item: Zotero.Item): string {
   let attachments = "";
   try {
-    for (const id of item.getAttachments()) {
+    for (const id of getViewableAttachmentIds(item)) {
       const att = getCachedItem(id);
       attachments += att
         ? `${att.key}:${att.attachmentContentType || ""};`
@@ -189,7 +193,7 @@ export function getItemPageUrl(item: Zotero.Item): string | null {
     // Field may be missing for this item type.
   }
   try {
-    for (const attId of item.getAttachments()) {
+    for (const attId of getViewableAttachmentIds(item)) {
       const att = getCachedItem(attId);
       if (!att || !att.isAttachment()) {
         continue;
@@ -335,7 +339,7 @@ export function itemFeaturesLikelyHaveCover(
 export function itemLikelyHasCover(item: Zotero.Item): boolean {
   const attachments: CoverHeuristicAttachment[] = [];
   try {
-    for (const attId of item.getAttachments()) {
+    for (const attId of getViewableAttachmentIds(item)) {
       const att = getCachedItem(attId);
       if (
         !att ||
@@ -476,7 +480,7 @@ function findYoutubeThumb(item: Zotero.Item): string | null {
 async function findImageAttachmentSrc(
   item: Zotero.Item,
 ): Promise<string | null> {
-  for (const attId of item.getAttachments()) {
+  for (const attId of getViewableAttachmentIds(item)) {
     const att = getCachedItem(attId);
     if (!att || !att.isAttachment()) {
       continue;
@@ -1069,7 +1073,7 @@ async function readWebHtml(
 }
 
 async function readSnapshotHtml(item: Zotero.Item): Promise<string | null> {
-  for (const attId of item.getAttachments()) {
+  for (const attId of getViewableAttachmentIds(item)) {
     const att = getCachedItem(attId);
     if (!att || !att.isAttachment()) {
       continue;
@@ -1318,7 +1322,7 @@ function listIsbns(item: Zotero.Item): string[] {
 
 async function extractEpubCover(item: Zotero.Item): Promise<string | null> {
   let attachment: Zotero.Item | null = null;
-  for (const attId of item.getAttachments()) {
+  for (const attId of getViewableAttachmentIds(item)) {
     const att = getCachedItem(attId);
     if (!att || !att.isAttachment()) {
       continue;

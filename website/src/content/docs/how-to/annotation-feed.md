@@ -10,7 +10,7 @@ A timeline of your highlights, notes, and area-annotation images across sources,
 ## Open the feed
 
 1. Enable **Annotation Feed** in **Preferences → Zotero Syllabus → Views**.
-2. Open the **Annotation Feed** tab (toolbar, or **Go to Annotation Feed** from Home).
+2. Open the **Annotations** tab (toolbar, or **Go to Annotation Feed** from Home).
 3. Or right-click an item (or its cover in Gallery) → **Open annotation feed** to open the feed already isolated to that work.
 
 ## Timeline

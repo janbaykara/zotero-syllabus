@@ -39,6 +39,7 @@ import {
   getItemCreatorLine,
   getItemTitle,
   openItemBestAttachment,
+  getViewableAttachmentIds,
 } from "../utils/items";
 import { getCachedItem } from "@janbaykara/zotero-cache";
 import { libraryDisplayName, selectZoteroCollection } from "../utils/zotero";
@@ -68,7 +69,7 @@ import { useScheduleStickyTop } from "./scheduleSticky";
 import { useBooleanPref } from "./react-zotero-sync/booleanPref";
 
 function itemHasViewableAttachment(item: Zotero.Item): boolean {
-  return item.getAttachments().some((attId) => {
+  return getViewableAttachmentIds(item).some((attId) => {
     const att = getCachedItem(attId);
     return !!(att && att.isAttachment());
   });

@@ -39,6 +39,7 @@ import { getRDFStringForCollection } from "./rdf";
 import { buildSyllabusExportPayload } from "../modules/syllabusNote";
 import { absoluteItemFileHref } from "./publishTarget";
 import type { PublishTarget } from "./publishTarget";
+import { getViewableAttachmentIds } from "./items";
 
 export const PUBLISH_ITEM_KEYS_JSON = "itemKeys.json";
 
@@ -126,7 +127,7 @@ export async function attachmentHasLocalPublishFile(
 export function pickBestPublishAttachment(
   item: Zotero.Item,
 ): Zotero.Item | null {
-  const ids = item.getAttachments();
+  const ids = getViewableAttachmentIds(item);
   const attachments = ids
     .map((id) => getCachedItem(id) || Zotero.Items.get(id))
     .filter((att): att is Zotero.Item => !!att && att.isAttachment());
