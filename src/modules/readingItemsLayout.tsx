@@ -100,9 +100,11 @@ export function useReadingItemsPack(
     if (!el) {
       return;
     }
+    const packRoot = el.closest(
+      "[data-reading-pack-root], .syllabus-page",
+    ) as HTMLElement | null;
     const measure = () => {
-      const page = el.closest(".syllabus-page") as HTMLElement | null;
-      const width = page?.clientWidth || el.parentElement?.clientWidth || 0;
+      const width = packRoot?.clientWidth || el.parentElement?.clientWidth || 0;
       // rem size is effectively 16px in Zotero chrome; avoid fragile DOM null typing.
       setFitCount(readingTilesFitCount(width, 16));
     };
@@ -115,8 +117,7 @@ export function useReadingItemsPack(
     let observer: ResizeObserver | null = null;
     if (typeof win.ResizeObserver === "function") {
       observer = new win.ResizeObserver(measure);
-      const page = el.closest(".syllabus-page");
-      observer.observe(page || el);
+      observer.observe(packRoot || el);
     }
     return () => {
       win.removeEventListener("resize", measure);

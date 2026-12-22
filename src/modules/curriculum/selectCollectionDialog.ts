@@ -1,0 +1,41 @@
+/**
+ * Opens the add-node dialog (`addon/content/selectCollectionDialog.xhtml`), a
+ * collection selector modelled on Zotero's Select Items dialog, and resolves
+ * with the picked collection or curriculum map.
+ */
+
+export type AddNodeChoice =
+  { type: "collection"; key: string } | { type: "curriculum"; key: string };
+
+export type AddNodeDialogOptions = {
+  libraryID: number;
+  /** Collection keys that cannot be picked (already on the map, managed). */
+  disabledCollectionKeys: readonly string[];
+  /** Maps offered by the dialog's "Embed curriculum map…" button. */
+  curricula: ReadonlyArray<{ key: string; name: string; disabled: boolean }>;
+};
+
+export async function openAddNodeDialog(
+  options: AddNodeDialogOptions,
+): Promise<AddNodeChoice | null> {
+  const win = Zotero.getMainWindow();
+  if (!win) {
+    return null;
+  }
+  const deferred = Zotero.Promise.defer();
+  const io = {
+    libraryID: options.libraryID,
+    disabledCollectionKeys: [...options.disabledCollectionKeys],
+    curricula: options.curricula.map((c) => ({ ...c })),
+    deferred,
+    dataOut: null as AddNodeChoice | null,
+  };
+  win.openDialog(
+    `chrome://${addon.data.config.addonRef}/content/selectCollectionDialog.xhtml`,
+    "",
+    "chrome,dialog=no,centerscreen,resizable=yes",
+    io,
+  );
+  await deferred.promise;
+  return io.dataOut;
+}

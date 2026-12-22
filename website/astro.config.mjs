@@ -133,6 +133,7 @@ export default defineConfig({
             { label: "Reading Schedule", slug: "how-to/reading-schedule" },
             { label: "Gallery", slug: "how-to/gallery" },
             { label: "Home", slug: "how-to/home" },
+            { label: "Curriculum maps", slug: "how-to/curriculum" },
             { label: "Annotation Feed", slug: "how-to/annotation-feed" },
             { label: "Pinning", slug: "how-to/pinning" },
             {

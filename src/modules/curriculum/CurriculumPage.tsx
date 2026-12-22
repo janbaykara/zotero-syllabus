@@ -1,0 +1,2218 @@
+/**
+ * Interactive curriculum canvas (rendered in its own Zotero tab):
+ * - Pan/zoom camera (background pointer-down pans, wheel zooms, fit-to-frame
+ *   zooms into a nested map, breadcrumbs zoom back out).
+ * - Collection nodes show their items with the Home shelf / Gallery
+ *   `GalleryTile` inside `.syllabus-explorer-cover-rail`, in personal reading
+ *   order, with click-to-select, double-click-to-open, and Open-in-Gallery.
+ * - Embedded curriculum nodes draw their laid-out DAG inside the parent frame;
+ *   below a scale threshold they show placeholders, mounting covers once
+ *   zoomed in enough to read.
+ * - Adding: the toolbar "Add to map" button opens a Select Collection dialog
+ *   modelled on Zotero's Select Items dialog (`selectCollectionDialog.ts`).
+ *   Clicking a node's out-port opens the same dialog
+ *   and connects the new node from it; press-dragging the port draws a live
+ *   arrow onto an existing node (plain pointer events, cycle-checked).
+ * - "You are here": highlights every collection node containing the most
+ *   recently read item, that item's cover, outgoing edges, and ancestor frames.
+ */
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+import { h, Fragment } from "preact";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+import type { JSX } from "preact";
+import {
+  Check,
+  ExternalLink,
+  Maximize2,
+  Pencil,
+  Plus,
+  Trash2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-preact";
+import { GalleryTile } from "../GalleryTile";
+import { SlimSyllabusItemCard } from "../browsePage";
+import { isItemReadingDone } from "../personalReadingOrder";
+import { ClassReadingBlock } from "../ClassReadingBlock";
+import {
+  useSyllabusClassGroups,
+  visibleSyllabusClassGroups,
+} from "../classGroups";
+import { ReadingItemsLayout } from "../readingItemsLayout";
+import { useZoteroCollectionItems } from "../react-zotero-sync/collectionItems";
+import { useZoteroSyllabusMetadata } from "../react-zotero-sync/syllabusMetadata";
+import { SyllabusManager, type ItemSyllabusAssignment } from "../syllabus";
+import { classByNumber } from "../../utils/schemas";
+import {
+  collectionHasSyllabusNote,
+  getCollectionDocument,
+} from "../syllabusNote";
+import { getSyllabusItemProgress } from "../pinned";
+import { openAddNodeDialog } from "./selectCollectionDialog";
+import { useCurriculumDisplayMode } from "./curriculumPrefs";
+import { openZoteroItemContextMenu } from "../../utils/itemContextMenu";
+import { getString } from "../../utils/locale";
+import {
+  createCurriculum,
+  deleteCurriculum,
+  findCurriculaCollection,
+  listCurricula,
+  mutateCurriculumOptimistic,
+  newCurriculumNodeId,
+  renameCurriculum,
+  type CurriculumDocument,
+  type CurriculumNode,
+  type CurriculumRecord,
+} from "./curriculumNote";
+import {
+  canAddEdge,
+  canEmbedCurriculum,
+  CARD_MAX_VISIBLE_ITEMS,
+  COLLECTION_NODE_HEADER_H,
+  COLLECTION_NODE_PADDING_BOTTOM,
+  COLLECTION_NODE_PADDING_TOP,
+  COMPACT_PROGRESS_H,
+  COMPACT_ROW_H,
+  COVER_GAP,
+  COVER_RAIL_HEIGHT,
+  COVER_ROW_GAP,
+  disallowedEmbedTargets,
+  edgeBezierPath,
+  FRAME_HEADER_H,
+  FRAME_PADDING,
+  layoutCurriculum,
+  MAX_VISIBLE_COVERS,
+  nodeAnchorOffsetY,
+  SYLLABUS_META_H,
+  type CurriculumDisplayMode,
+  type CurriculumLayout,
+  type LayoutNode,
+  type Rect,
+} from "./layout";
+import {
+  findMostRecentlyReadItem,
+  getCollectionByKey,
+  getOrderedCollectionItems,
+  openCollectionInGallery,
+  openItemBestAttachment,
+  selectItemInZotero,
+} from "./curriculumData";
+import { useCurriculaForLibrary } from "../react-zotero-sync/curriculum";
+import { usePersonalReadingOrderGeneration } from "../react-zotero-sync/personalReadingOrder";
+
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 2.5;
+/** Below this effective screen scale, covers render as placeholders. */
+const COVER_MOUNT_SCALE_THRESHOLD = 0.2;
+const INITIAL_OFFSET = 24;
+
+const TOOLBAR_BUTTON =
+  "appearance-none inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium border-0 bg-transparent text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 cursor-pointer transition-colors";
+const TOOLBAR_ICON_BUTTON =
+  "appearance-none inline-flex items-center justify-center w-7 h-7 rounded-md border-0 bg-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 cursor-pointer transition-colors";
+const NODE_ICON_BUTTON =
+  "appearance-none inline-flex items-center justify-center w-7 h-7 rounded border-0 bg-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer";
+
+const TITLE_ICON_STYLE = { width: "18px", height: "18px" };
+
+const EMPTY_IDENTIFIERS: Set<string> = new Set();
+
+const DISPLAY_MODES: ReadonlyArray<{
+  mode: CurriculumDisplayMode;
+  labelKey:
+    | "curriculum-view-compact"
+    | "curriculum-view-card"
+    | "curriculum-view-cover";
+}> = [
+  { mode: "compact", labelKey: "curriculum-view-compact" },
+  { mode: "card", labelKey: "curriculum-view-card" },
+  { mode: "cover", labelKey: "curriculum-view-cover" },
+];
+
+type Camera = {
+  x: number;
+  y: number;
+  scale: number;
+};
+
+type BreadcrumbItem = {
+  curriculumKey: string;
+  name: string;
+  rect: Rect;
+};
+
+type HighlightInfo = {
+  activeNodeIds: Set<string>;
+  activeEdgeIds: Set<string>;
+  activeFrameKeys: Set<string>;
+};
+
+/** Where the add-node menu inserts: a curriculum, optionally after a node. */
+type PickerTarget = {
+  hostKey: string;
+  afterNodeId?: string;
+};
+
+type NodeActions = {
+  onDeleteNode: (hostKey: string, nodeId: string) => void;
+  onDeleteEdge: (hostKey: string, edgeId: string) => void;
+  onAddEdge: (hostKey: string, fromId: string, toId: string) => void;
+  onZoomToFrame: (curriculumKey: string) => void;
+  onAddAfter: (hostKey: string, nodeId: string) => void;
+  onToggleComplete: (
+    hostKey: string,
+    nodeId: string,
+    completed: boolean,
+  ) => void;
+};
+
+function computeHighlights(
+  layout: CurriculumLayout,
+  libraryID: number,
+  recentItemKey: string | null,
+  out: HighlightInfo,
+): boolean {
+  if (!recentItemKey) {
+    return false;
+  }
+  let containsInThisFrame = false;
+  for (const ln of layout.nodes) {
+    let nodeHit = false;
+    if (ln.node.kind === "collection" && !ln.missing) {
+      const col = getCollectionByKey(libraryID, ln.node.collectionKey);
+      if (
+        col &&
+        getOrderedCollectionItems(col).some(
+          (item) => item.key === recentItemKey,
+        )
+      ) {
+        nodeHit = true;
+      }
+    } else if (ln.node.kind === "curriculum" && ln.childLayout) {
+      if (computeHighlights(ln.childLayout, libraryID, recentItemKey, out)) {
+        nodeHit = true;
+        out.activeFrameKeys.add(ln.node.curriculumKey);
+      }
+    }
+    if (nodeHit) {
+      containsInThisFrame = true;
+      out.activeNodeIds.add(ln.id);
+      for (const edge of layout.edges) {
+        if (edge.from === ln.id) {
+          out.activeEdgeIds.add(edge.id);
+        }
+      }
+    }
+  }
+  return containsInThisFrame;
+}
+
+function collectFrameRects(
+  layout: CurriculumLayout,
+  offsetX: number,
+  offsetY: number,
+  recordsByKey: Map<string, CurriculumRecord>,
+  path: BreadcrumbItem[],
+  out: Map<string, BreadcrumbItem[]>,
+): void {
+  const rec = recordsByKey.get(layout.curriculumKey);
+  const current: BreadcrumbItem = {
+    curriculumKey: layout.curriculumKey,
+    name: rec?.name ?? layout.curriculumKey,
+    rect: {
+      x: offsetX,
+      y: offsetY,
+      width: layout.width,
+      height: layout.height,
+    },
+  };
+  const nextPath = [...path, current];
+  out.set(layout.curriculumKey, nextPath);
+  for (const ln of layout.nodes) {
+    if (ln.childLayout) {
+      collectFrameRects(
+        ln.childLayout,
+        offsetX + ln.x + FRAME_PADDING,
+        offsetY + ln.y + FRAME_HEADER_H + FRAME_PADDING,
+        recordsByKey,
+        nextPath,
+        out,
+      );
+    }
+  }
+}
+
+/** Pointer travel (screen px) before a port press becomes an edge drag. */
+const PORT_DRAG_THRESHOLD = 4;
+
+type Point = { x: number; y: number };
+
+type ConnectState = {
+  fromId: string;
+  start: Point;
+  end: Point;
+  targetId: string | null;
+};
+
+/**
+ * Out-port: a click opens the add-node menu after this node; press and drag
+ * draws a live arrow that connects to the node it is released over.
+ */
+function NodePort({
+  layoutNode,
+  isConnecting,
+  onPortPointerDown,
+}: {
+  layoutNode: LayoutNode;
+  isConnecting: boolean;
+  onPortPointerDown: (ln: LayoutNode, event: PointerEvent) => void;
+}) {
+  const label = getString("curriculum-port-tooltip");
+  return (
+    <button
+      type="button"
+      data-curriculum-interactive="true"
+      title={label}
+      aria-label={label}
+      className={
+        "group/port appearance-none absolute -right-2.5 -translate-y-1/2 w-5 h-5 p-0 rounded-full border bg-white dark:bg-neutral-800 flex items-center justify-center cursor-pointer shadow-sm " +
+        (isConnecting
+          ? "border-blue-500 ring-2 ring-blue-500"
+          : "border-neutral-400 hover:border-blue-500 hover:bg-blue-600")
+      }
+      style={{ top: `${nodeAnchorOffsetY(layoutNode.height)}px` }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) {
+          return;
+        }
+        e.stopPropagation();
+        e.preventDefault();
+        onPortPointerDown(layoutNode, e as unknown as PointerEvent);
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span className="w-2 h-2 rounded-full bg-blue-500 pointer-events-none group-hover/port:hidden" />
+      <Plus
+        size={12}
+        className="hidden text-white pointer-events-none group-hover/port:block"
+      />
+    </button>
+  );
+}
+
+type NodeCardProps = NodeActions & {
+  layoutNode: LayoutNode;
+  libraryID: number;
+  hostCurriculumKey: string;
+  displayMode: CurriculumDisplayMode;
+  expandedNodeIds: Set<string>;
+  onToggleExpand: (nodeId: string) => void;
+  onMeasureBody: (key: string, height: number) => void;
+  effectiveScale: number;
+  recentItemKey: string | null;
+  highlights: HighlightInfo;
+  recordsByKey: Map<string, CurriculumRecord>;
+  connect: ConnectState | null;
+  isDimmed: boolean;
+  isHoverActive: boolean;
+  onHoverStart: () => void;
+  onHoverEnd: () => void;
+  onPortPointerDown: (ln: LayoutNode, event: PointerEvent) => void;
+};
+
+function chunkArray<T>(arr: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    out.push(arr.slice(i, i + size));
+  }
+  return out;
+}
+
+/**
+ * Body below a collection node's header. Its rendered height feeds back into
+ * the layout, because class descriptions and sections vary in length.
+ */
+function MeasuredBody({
+  measureKey,
+  onMeasure,
+  padLeftForCheckboxes = false,
+  children,
+}: {
+  measureKey: string;
+  onMeasure: (key: string, height: number) => void;
+  padLeftForCheckboxes?: boolean;
+  children: preact.ComponentChildren;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const report = () => onMeasure(measureKey, Math.ceil(el.offsetHeight));
+    report();
+    const Observer = el.ownerDocument.defaultView?.ResizeObserver;
+    if (!Observer) {
+      return;
+    }
+    const observer = new Observer(report);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [measureKey, onMeasure]);
+  return (
+    <div
+      ref={ref}
+      data-reading-pack-root
+      className="flex flex-col"
+      style={{
+        paddingTop: `${COLLECTION_NODE_PADDING_TOP}px`,
+        paddingBottom: `${COLLECTION_NODE_PADDING_BOTTOM}px`,
+        paddingLeft: padLeftForCheckboxes ? "34px" : "14px",
+        paddingRight: "14px",
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Syllabus collection rendered like the syllabus page: the same class
+ * grouping, then `ClassReadingBlock` per class (title, description, sections,
+ * done checkbox), then Further reading. `limit` caps the item count across
+ * classes for the collapsed node.
+ */
+function SyllabusNodeBody({
+  collection,
+  layout,
+  limit,
+  toggle,
+}: {
+  collection: Zotero.Collection;
+  layout: "card" | "cover";
+  limit: number | undefined;
+  toggle: (total: number) => JSX.Element | null;
+}) {
+  const syllabusItems = useZoteroCollectionItems(collection.id);
+  const [syllabusMetadata] = useZoteroSyllabusMetadata(collection.id);
+  const { classGroups, furtherReadingItems } = useSyllabusClassGroups(
+    collection.id,
+    syllabusItems,
+    syllabusMetadata,
+    0,
+  );
+  const groups = visibleSyllabusClassGroups(classGroups, { hideEmpty: true });
+  const total =
+    groups.reduce((sum, group) => sum + group.itemAssignments.length, 0) +
+    furtherReadingItems.length;
+  const onItemClick = (item: Zotero.Item) => selectItemInZotero(item);
+  const rowsFor = (
+    rows: Array<{ item: Zotero.Item; assignment?: ItemSyllabusAssignment }>,
+  ) =>
+    rows.map(({ item, assignment }) => ({
+      key: `${item.id}-${assignment?.id ?? "further"}`,
+      item,
+      collectionId: collection.id,
+      assignment: assignment || { id: `further-${item.id}` },
+      slim: true,
+    }));
+
+  let remaining = limit ?? Number.POSITIVE_INFINITY;
+  const blocks: JSX.Element[] = [];
+  for (const group of groups) {
+    if (remaining <= 0) {
+      break;
+    }
+    const shown = group.itemAssignments.slice(0, remaining);
+    remaining -= shown.length;
+    if (group.classNumber == null) {
+      blocks.push(
+        <ReadingItemsLayout
+          key="unnumbered"
+          layout={layout}
+          density="row"
+          readerMode
+          isLocked
+          rows={rowsFor(shown)}
+          onItemClick={onItemClick}
+        />,
+      );
+      continue;
+    }
+    const classMeta = classByNumber(syllabusMetadata, group.classNumber);
+    blocks.push(
+      <ClassReadingBlock
+        key={`class-${group.classNumber}`}
+        inset
+        layout={layout}
+        density="row"
+        showCollectionLink={false}
+        classReading={{
+          collectionId: collection.id,
+          collectionName: collection.name,
+          libraryID: collection.libraryID,
+          classNumber: group.classNumber,
+          classTitle: classMeta?.title || "",
+          classDescription: classMeta?.description || "",
+          readingDate: classMeta?.readingDate || undefined,
+          items: shown,
+        }}
+        onItemClick={onItemClick}
+      />,
+    );
+  }
+  if (remaining > 0 && furtherReadingItems.length > 0) {
+    blocks.push(
+      <div key="further-reading" className="flex flex-col gap-2">
+        <div className="text-base font-semibold">
+          {getString("further-reading-heading")}
+        </div>
+        <ReadingItemsLayout
+          layout={layout}
+          density="row"
+          readerMode
+          isLocked
+          rows={rowsFor(furtherReadingItems.slice(0, remaining))}
+          onItemClick={onItemClick}
+        />
+      </div>,
+    );
+  }
+  return (
+    <div className="flex flex-col" style={{ gap: "20px" }}>
+      {blocks}
+      {toggle(total)}
+    </div>
+  );
+}
+
+function bodyMeasureKey(
+  nodeId: string,
+  displayMode: CurriculumDisplayMode,
+  expanded: boolean,
+): string {
+  return `${nodeId}:${displayMode}:${expanded ? "all" : "some"}`;
+}
+
+/**
+ * Compact count line. Syllabi use their own nomenclature ("class", "week", …)
+ * for the group count; the metadata hook re-renders this when it changes.
+ */
+function CompactCountText({
+  collectionId,
+  isSyllabus,
+  itemCount,
+}: {
+  collectionId: number;
+  isSyllabus: boolean;
+  itemCount: number;
+}) {
+  const [syllabusMetadata] = useZoteroSyllabusMetadata(collectionId);
+  const groupCount = isSyllabus
+    ? Object.keys(syllabusMetadata.classes ?? {}).length
+    : 0;
+  const parts: string[] = [];
+  if (groupCount > 0) {
+    const { singular, plural } =
+      SyllabusManager.getNomenclatureFormatted(collectionId);
+    parts.push(
+      getString("curriculum-class-count", {
+        args: { count: groupCount, singular, plural },
+      }),
+    );
+  }
+  parts.push(
+    itemCount === 0
+      ? getString("curriculum-empty-collection")
+      : getString("curriculum-item-count", { args: { count: itemCount } }),
+  );
+  return parts.join(" · ");
+}
+
+function CollectionNodeCard(props: NodeCardProps) {
+  const {
+    layoutNode,
+    libraryID,
+    hostCurriculumKey,
+    displayMode,
+    expandedNodeIds,
+    onToggleExpand,
+    onMeasureBody,
+    effectiveScale,
+    recentItemKey,
+    highlights,
+    onDeleteNode,
+    onToggleComplete,
+    connect,
+    isDimmed,
+    isHoverActive,
+    onHoverStart,
+    onHoverEnd,
+    onPortPointerDown,
+  } = props;
+  const isDropTarget = connect?.targetId === layoutNode.id;
+
+  const collectionKey =
+    layoutNode.node.kind === "collection" ? layoutNode.node.collectionKey : "";
+  const collection = useMemo(
+    () => (collectionKey ? getCollectionByKey(libraryID, collectionKey) : null),
+    [libraryID, collectionKey],
+  );
+  const items = useMemo(
+    () => (collection ? getOrderedCollectionItems(collection) : []),
+    [collection],
+  );
+  const visibleItems = items.slice(0, MAX_VISIBLE_COVERS);
+  const overflowCount = Math.max(0, items.length - MAX_VISIBLE_COVERS);
+  const isActive = highlights.activeNodeIds.has(layoutNode.id);
+  const mountCovers = effectiveScale >= COVER_MOUNT_SCALE_THRESHOLD;
+  const handleTileClick = useCallback(
+    (item: Zotero.Item, e: JSX.TargetedMouseEvent<HTMLElement>) => {
+      e.stopPropagation();
+      selectItemInZotero(item);
+    },
+    [],
+  );
+  const handleTileDoubleClick = useCallback((item: Zotero.Item) => {
+    void openItemBestAttachment(item);
+  }, []);
+  const handleTileContextMenu = useCallback(
+    (item: Zotero.Item, e: JSX.TargetedMouseEvent<HTMLElement>) => {
+      e.stopPropagation();
+      void openZoteroItemContextMenu(item, e);
+    },
+    [],
+  );
+  const handleCardClick = useCallback(
+    (
+      item: Zotero.Item,
+      _assignmentId: string | undefined,
+      e?: JSX.TargetedMouseEvent<HTMLElement>,
+    ) => {
+      e?.stopPropagation();
+      selectItemInZotero(item);
+    },
+    [],
+  );
+  const recentItemId = useMemo(
+    () => items.find((item) => item.key === recentItemKey)?.id ?? null,
+    [items, recentItemKey],
+  );
+  const name = collection
+    ? collection.name
+    : getString("curriculum-missing-collection");
+  const isSyllabus = useMemo(
+    () => (collection ? collectionHasSyllabusNote(collection.id) : false),
+    [collection],
+  );
+  const isExpanded = expandedNodeIds.has(layoutNode.id);
+  const isCompact = displayMode === "compact";
+  const headerHeight = isCompact ? COMPACT_ROW_H : COLLECTION_NODE_HEADER_H;
+  const metaHeight = isCompact ? COMPACT_ROW_H : SYLLABUS_META_H;
+  const proGen = usePersonalReadingOrderGeneration();
+  const syllabusProgress = useMemo(() => {
+    void proGen;
+    if (!isSyllabus || !collection) {
+      return null;
+    }
+    return getSyllabusItemProgress(collection);
+  }, [isSyllabus, collection, proGen]);
+  const allItemsRead = useMemo(() => {
+    void proGen;
+    if (!collection || items.length === 0) {
+      return false;
+    }
+    if (syllabusProgress) {
+      return (
+        syllabusProgress.total > 0 &&
+        syllabusProgress.done === syllabusProgress.total
+      );
+    }
+    return items.every((item) => isItemReadingDone(collection, item.key));
+  }, [collection, items, proGen, syllabusProgress]);
+  const manualCompleted =
+    layoutNode.node.kind === "collection"
+      ? layoutNode.node.completed
+      : undefined;
+  const isCompleted = manualCompleted ?? allItemsRead;
+  const syllabusMetaText = useMemo(() => {
+    if (!isSyllabus || !collection) {
+      return "";
+    }
+    const doc = getCollectionDocument(collection.id);
+    return [doc.courseCode?.trim(), doc.institution?.trim()]
+      .filter(Boolean)
+      .join(" · ");
+  }, [isSyllabus, collection]);
+  const renderCoverTile = (item: Zotero.Item) =>
+    mountCovers && collection ? (
+      <GalleryTile
+        key={item.key}
+        item={item}
+        collectionId={collection.id}
+        selected={recentItemKey === item.key}
+        chrome={{ collectionId: collection.id, readerMode: true }}
+        onClick={handleTileClick}
+        onDoubleClick={handleTileDoubleClick}
+        onContextMenu={handleTileContextMenu}
+      />
+    ) : (
+      <div
+        key={item.key}
+        className="self-end rounded bg-neutral-200 dark:bg-neutral-700"
+        style={{ gridRow: "1 / -1", aspectRatio: "2 / 3" }}
+      />
+    );
+  const renderExpandToggle = (total: number, collapsedLimit: number) => {
+    if (!isExpanded && total <= collapsedLimit) {
+      return null;
+    }
+    return (
+      <button
+        type="button"
+        className="appearance-none self-start flex items-center h-[28px] px-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline border-0 bg-transparent cursor-pointer"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleExpand(layoutNode.id);
+        }}
+      >
+        {isExpanded
+          ? getString("curriculum-show-less")
+          : getString("curriculum-show-all-more", {
+              args: { count: total - collapsedLimit },
+            })}
+      </button>
+    );
+  };
+  const collectionIconClass = isSyllabus
+    ? "icon icon-css icon-syllabus-collection syllabus-gallery-group-icon shrink-0"
+    : "icon icon-css icon-collection syllabus-gallery-group-icon shrink-0";
+
+  return (
+    <div
+      data-curriculum-interactive="true"
+      data-curriculum-node={layoutNode.id}
+      data-curriculum-host={hostCurriculumKey}
+      style={{
+        position: "absolute",
+        left: `${layoutNode.x}px`,
+        top: `${layoutNode.y}px`,
+        width: `${layoutNode.width}px`,
+        height: `${layoutNode.height}px`,
+        ...(isDimmed || (!isHoverActive && isCompleted)
+          ? { opacity: 0.3 }
+          : null),
+      }}
+      onMouseEnter={onHoverStart}
+      onMouseLeave={onHoverEnd}
+      className={
+        "group rounded-lg border bg-white dark:bg-neutral-900 select-none transition-opacity " +
+        (collection ? "cursor-pointer " : "") +
+        (isActive
+          ? "border-blue-500 ring-2 ring-blue-500/40"
+          : isDropTarget
+            ? "border-blue-400 ring-2 ring-blue-400/40"
+            : "border-neutral-300 dark:border-neutral-700")
+      }
+      onClick={(e) => {
+        if (!collection) {
+          return;
+        }
+        e.stopPropagation();
+        openCollectionInGallery(collection);
+      }}
+    >
+      <div
+        className="flex items-center gap-2 pl-3 pr-1.5"
+        style={{ height: `${headerHeight}px` }}
+      >
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isCompleted}
+          aria-label={getString(
+            isCompleted
+              ? "curriculum-mark-collection-unread"
+              : "curriculum-mark-collection-read",
+          )}
+          title={getString(
+            isCompleted
+              ? "curriculum-mark-collection-unread"
+              : "curriculum-mark-collection-read",
+          )}
+          className={
+            "appearance-none inline-flex items-center justify-center w-5 h-5 p-0 rounded-full border shrink-0 cursor-pointer transition-colors " +
+            (isCompleted
+              ? "bg-emerald-600 border-emerald-600 text-white"
+              : "bg-transparent border-neutral-400 dark:border-neutral-600 hover:border-emerald-500")
+          }
+          style={{ margin: 0 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleComplete(hostCurriculumKey, layoutNode.id, !isCompleted);
+          }}
+        >
+          {isCompleted ? <Check size={12} strokeWidth={3} /> : null}
+        </button>
+        {collection ? (
+          <button
+            type="button"
+            className="appearance-none group/title flex items-center gap-2 flex-1 min-w-0 text-left border-0 bg-transparent p-0 text-inherit cursor-pointer"
+            title={name}
+            onClick={(e) => {
+              e.stopPropagation();
+              openCollectionInGallery(collection);
+            }}
+          >
+            <span
+              className={collectionIconClass}
+              style={TITLE_ICON_STYLE}
+              aria-hidden="true"
+            />
+            <span className="truncate text-[17px] font-bold group-hover/title:underline">
+              {name}
+            </span>
+          </button>
+        ) : (
+          <span
+            className="flex items-center gap-2 flex-1 min-w-0 text-[17px] font-bold"
+            title={name}
+          >
+            <span
+              className="icon icon-css icon-collection syllabus-gallery-group-icon shrink-0 opacity-50"
+              style={TITLE_ICON_STYLE}
+              aria-hidden="true"
+            />
+            <span className="truncate">{name}</span>
+          </span>
+        )}
+        {collection ? (
+          <button
+            type="button"
+            className={NODE_ICON_BUTTON}
+            title={getString("curriculum-open-in-gallery")}
+            aria-label={getString("curriculum-open-in-gallery")}
+            onClick={(e) => {
+              e.stopPropagation();
+              openCollectionInGallery(collection);
+            }}
+          >
+            <ExternalLink size={16} />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={NODE_ICON_BUTTON}
+          title={getString("curriculum-remove-node")}
+          aria-label={getString("curriculum-remove-node")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeleteNode(hostCurriculumKey, layoutNode.id);
+          }}
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+
+      {isSyllabus ? (
+        <div
+          className="flex items-center gap-1.5 px-3 text-[12px] text-neutral-500 dark:text-neutral-400"
+          style={{ height: `${metaHeight}px` }}
+          title={syllabusMetaText || getString("curriculum-syllabus-badge")}
+        >
+          <span className="px-1.5 py-0.5 rounded text-[12px] font-medium bg-purple-500/15 text-purple-600 dark:text-purple-300 shrink-0">
+            {getString("curriculum-syllabus-badge")}
+          </span>
+          {syllabusMetaText ? (
+            <span className="truncate">{syllabusMetaText}</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {displayMode === "compact" ? (
+        <>
+          <div
+            className="flex items-center px-3 text-[15px] text-neutral-500"
+            style={{ height: `${COMPACT_ROW_H}px` }}
+          >
+            {collection ? (
+              <CompactCountText
+                collectionId={collection.id}
+                isSyllabus={isSyllabus}
+                itemCount={items.length}
+              />
+            ) : (
+              getString("curriculum-missing-stub")
+            )}
+          </div>
+          {isSyllabus &&
+          collection &&
+          syllabusProgress &&
+          syllabusProgress.total > 0 ? (
+            <div
+              className="flex items-center gap-2 px-3 pb-1"
+              style={{ height: `${COMPACT_PROGRESS_H}px` }}
+              title={getString("pinned-syllabus-progress", {
+                args: {
+                  done: syllabusProgress.done,
+                  total: syllabusProgress.total,
+                },
+              })}
+            >
+              <div className="syllabus-pinned-collection-progress-track">
+                <div
+                  className="syllabus-pinned-collection-progress-fill"
+                  style={{ width: `${syllabusProgress.percent}%` }}
+                />
+              </div>
+              <span className="syllabus-pinned-collection-progress-pct">
+                {syllabusProgress.percent}%
+              </span>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <MeasuredBody
+          measureKey={bodyMeasureKey(layoutNode.id, displayMode, isExpanded)}
+          onMeasure={onMeasureBody}
+          padLeftForCheckboxes={displayMode === "card"}
+        >
+          {!collection ? (
+            <span className="text-sm text-neutral-500 leading-[52px]">
+              {getString("curriculum-missing-stub")}
+            </span>
+          ) : items.length === 0 ? (
+            <span className="text-sm text-neutral-500 leading-[52px]">
+              {getString("curriculum-empty-collection")}
+            </span>
+          ) : isSyllabus && (displayMode === "card" || isExpanded) ? (
+            <SyllabusNodeBody
+              collection={collection}
+              layout={displayMode === "cover" ? "cover" : "card"}
+              limit={isExpanded ? undefined : CARD_MAX_VISIBLE_ITEMS}
+              toggle={(total) =>
+                renderExpandToggle(total, CARD_MAX_VISIBLE_ITEMS)
+              }
+            />
+          ) : displayMode === "card" ? (
+            <>
+              <div className="syllabus-gallery-cards flex flex-col gap-2">
+                {(isExpanded
+                  ? items
+                  : items.slice(0, CARD_MAX_VISIBLE_ITEMS)
+                ).map((item) => (
+                  <SlimSyllabusItemCard
+                    key={item.key}
+                    item={item}
+                    collectionId={collection.id}
+                    keyPrefix={`curriculum-${layoutNode.id}`}
+                    density="row"
+                    readerMode={true}
+                    selectedIdentifiers={EMPTY_IDENTIFIERS}
+                    selectedItemIds={
+                      recentItemId == null ? null : [recentItemId]
+                    }
+                    onIdentifierClick={handleCardClick}
+                    onContextMenu={handleTileContextMenu}
+                  />
+                ))}
+              </div>
+              {renderExpandToggle(items.length, CARD_MAX_VISIBLE_ITEMS)}
+            </>
+          ) : isExpanded ? (
+            <div
+              className="flex flex-col"
+              style={{ gap: `${COVER_ROW_GAP}px` }}
+            >
+              {chunkArray(items, MAX_VISIBLE_COVERS).map((rowItems, rowIdx) => (
+                <div
+                  key={`row-${rowIdx}`}
+                  className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
+                  style={{ height: `${COVER_RAIL_HEIGHT}px` }}
+                >
+                  {rowItems.map(renderCoverTile)}
+                </div>
+              ))}
+              {renderExpandToggle(items.length, MAX_VISIBLE_COVERS)}
+            </div>
+          ) : (
+            <div
+              className="flex items-center"
+              style={{ gap: `${COVER_GAP}px` }}
+            >
+              <div
+                className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
+                style={{ height: `${COVER_RAIL_HEIGHT}px` }}
+              >
+                {visibleItems.map(renderCoverTile)}
+              </div>
+              {overflowCount > 0 ? (
+                <button
+                  type="button"
+                  title={getString("curriculum-show-all")}
+                  aria-label={getString("curriculum-show-all")}
+                  className="appearance-none text-sm font-semibold px-2.5 py-1.5 rounded-md border-0 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 shrink-0 cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleExpand(layoutNode.id);
+                  }}
+                >
+                  +{overflowCount}
+                </button>
+              ) : null}
+            </div>
+          )}
+        </MeasuredBody>
+      )}
+
+      <NodePort
+        layoutNode={layoutNode}
+        isConnecting={connect?.fromId === layoutNode.id}
+        onPortPointerDown={onPortPointerDown}
+      />
+    </div>
+  );
+}
+
+function EmbeddedFrameNode(props: NodeCardProps) {
+  const {
+    layoutNode,
+    hostCurriculumKey,
+    highlights,
+    recordsByKey,
+    onDeleteNode,
+    onZoomToFrame,
+    connect,
+    isDimmed,
+    onHoverStart,
+    onHoverEnd,
+    onPortPointerDown,
+  } = props;
+  const isDropTarget = connect?.targetId === layoutNode.id;
+
+  const targetKey =
+    layoutNode.node.kind === "curriculum" ? layoutNode.node.curriculumKey : "";
+  const targetRecord = targetKey ? recordsByKey.get(targetKey) : undefined;
+  const isActive =
+    highlights.activeNodeIds.has(layoutNode.id) ||
+    (targetKey ? highlights.activeFrameKeys.has(targetKey) : false);
+  const name = targetRecord
+    ? targetRecord.name
+    : getString("curriculum-missing-map");
+
+  return (
+    <div
+      data-curriculum-interactive="true"
+      data-curriculum-node={layoutNode.id}
+      data-curriculum-host={hostCurriculumKey}
+      style={{
+        position: "absolute",
+        left: `${layoutNode.x}px`,
+        top: `${layoutNode.y}px`,
+        width: `${layoutNode.width}px`,
+        height: `${layoutNode.height}px`,
+        ...(isDimmed ? { opacity: 0.3 } : null),
+      }}
+      onMouseEnter={onHoverStart}
+      onMouseLeave={onHoverEnd}
+      className={
+        "rounded-xl border-2 border-dashed bg-neutral-50/70 dark:bg-neutral-900/50 select-none transition-opacity " +
+        (isActive
+          ? "border-blue-500 ring-2 ring-blue-500/30"
+          : isDropTarget
+            ? "border-blue-400"
+            : "border-neutral-400/70 dark:border-neutral-600")
+      }
+    >
+      <div
+        className="flex items-center gap-1 pl-3 pr-1 border-b border-neutral-200 dark:border-neutral-800"
+        style={{ height: `${FRAME_HEADER_H}px` }}
+      >
+        <span
+          className="flex-1 min-w-0 text-xs font-semibold truncate"
+          title={name}
+        >
+          {name}
+        </span>
+        {targetRecord ? (
+          <button
+            type="button"
+            className={NODE_ICON_BUTTON}
+            title={getString("curriculum-zoom-to-frame")}
+            aria-label={getString("curriculum-zoom-to-frame")}
+            onClick={() => onZoomToFrame(targetKey)}
+          >
+            <Maximize2 size={12} />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className={NODE_ICON_BUTTON}
+          title={getString("curriculum-remove-node")}
+          aria-label={getString("curriculum-remove-node")}
+          onClick={() => onDeleteNode(hostCurriculumKey, layoutNode.id)}
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+
+      {layoutNode.childLayout ? (
+        <div
+          style={{
+            position: "absolute",
+            left: `${FRAME_PADDING}px`,
+            top: `${FRAME_HEADER_H + FRAME_PADDING}px`,
+            width: `${layoutNode.childLayout.width}px`,
+            height: `${layoutNode.childLayout.height}px`,
+          }}
+        >
+          <CurriculumFrame {...props} layout={layoutNode.childLayout} />
+        </div>
+      ) : (
+        <div className="p-3 text-xs text-neutral-500">
+          {getString("curriculum-missing-stub")}
+        </div>
+      )}
+
+      <NodePort
+        layoutNode={layoutNode}
+        isConnecting={connect?.fromId === layoutNode.id}
+        onPortPointerDown={onPortPointerDown}
+      />
+    </div>
+  );
+}
+
+type CurriculumFrameProps = NodeActions & {
+  layout: CurriculumLayout;
+  libraryID: number;
+  displayMode: CurriculumDisplayMode;
+  expandedNodeIds: Set<string>;
+  onToggleExpand: (nodeId: string) => void;
+  onMeasureBody: (key: string, height: number) => void;
+  effectiveScale: number;
+  recentItemKey: string | null;
+  highlights: HighlightInfo;
+  recordsByKey: Map<string, CurriculumRecord>;
+};
+
+/** Innermost node element under the pointer that belongs to `hostKey`. */
+function nodeIdAtPoint(
+  doc: Document,
+  x: number,
+  y: number,
+  hostKey: string,
+): string | null {
+  let el = doc.elementFromPoint(x, y);
+  while (el) {
+    const nodeEl = el.closest?.("[data-curriculum-node]") as Element | null;
+    if (!nodeEl) {
+      return null;
+    }
+    if (nodeEl.getAttribute("data-curriculum-host") === hostKey) {
+      return nodeEl.getAttribute("data-curriculum-node");
+    }
+    el = nodeEl.parentElement;
+  }
+  return null;
+}
+
+function CurriculumFrame(props: CurriculumFrameProps) {
+  const {
+    layout,
+    highlights,
+    recordsByKey,
+    onAddEdge,
+    onAddAfter,
+    onDeleteEdge,
+  } = props;
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [connect, setConnect] = useState<ConnectState | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const gestureCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => gestureCleanupRef.current?.(), []);
+
+  const hoverReach = useMemo(() => {
+    if (!hoveredNodeId || connect) {
+      return null;
+    }
+    const doc = recordsByKey.get(layout.curriculumKey)?.document;
+    if (!doc) {
+      return null;
+    }
+    const incoming = new Map<string, string[]>();
+    const outgoing = new Map<string, string[]>();
+    for (const edge of doc.edges) {
+      let inc = incoming.get(edge.to);
+      if (!inc) {
+        inc = [];
+        incoming.set(edge.to, inc);
+      }
+      inc.push(edge.from);
+      let out = outgoing.get(edge.from);
+      if (!out) {
+        out = [];
+        outgoing.set(edge.from, out);
+      }
+      out.push(edge.to);
+    }
+    const ancestors = new Set<string>([hoveredNodeId]);
+    const aQueue = [hoveredNodeId];
+    while (aQueue.length > 0) {
+      const cur = aQueue.pop()!;
+      for (const prev of incoming.get(cur) ?? []) {
+        if (!ancestors.has(prev)) {
+          ancestors.add(prev);
+          aQueue.push(prev);
+        }
+      }
+    }
+    const descendants = new Set<string>([hoveredNodeId]);
+    const dQueue = [hoveredNodeId];
+    while (dQueue.length > 0) {
+      const cur = dQueue.pop()!;
+      for (const next of outgoing.get(cur) ?? []) {
+        if (!descendants.has(next)) {
+          descendants.add(next);
+          dQueue.push(next);
+        }
+      }
+    }
+    const nodeIds = new Set<string>([...ancestors, ...descendants]);
+    return { ancestors, descendants, nodeIds };
+  }, [hoveredNodeId, connect, recordsByKey, layout.curriculumKey]);
+
+  const handlePortPointerDown = useCallback(
+    (ln: LayoutNode, down: PointerEvent) => {
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
+      gestureCleanupRef.current?.();
+      const doc = container.ownerDocument;
+      const hostKey = layout.curriculumKey;
+      const hostDoc = recordsByKey.get(hostKey)?.document;
+      const start: Point = {
+        x: ln.x + ln.width,
+        y: ln.y + nodeAnchorOffsetY(ln.height),
+      };
+      const origin = { x: down.clientX, y: down.clientY };
+      let dragging = false;
+      let targetId: string | null = null;
+
+      const toLocal = (clientX: number, clientY: number): Point => {
+        const rect = container.getBoundingClientRect();
+        const scale = rect.width / layout.width || 1;
+        return {
+          x: (clientX - rect.left) / scale,
+          y: (clientY - rect.top) / scale,
+        };
+      };
+
+      const onMove = (e: PointerEvent) => {
+        if (
+          !dragging &&
+          Math.hypot(e.clientX - origin.x, e.clientY - origin.y) <
+            PORT_DRAG_THRESHOLD
+        ) {
+          return;
+        }
+        dragging = true;
+        const hit = nodeIdAtPoint(doc, e.clientX, e.clientY, hostKey);
+        targetId =
+          hit && hit !== ln.id && (!hostDoc || canAddEdge(hostDoc, ln.id, hit))
+            ? hit
+            : null;
+        const target = targetId
+          ? layout.nodes.find((n) => n.id === targetId)
+          : undefined;
+        setConnect({
+          fromId: ln.id,
+          start,
+          end: target
+            ? { x: target.x, y: target.y + nodeAnchorOffsetY(target.height) }
+            : toLocal(e.clientX, e.clientY),
+          targetId,
+        });
+      };
+
+      const finish = () => {
+        doc.removeEventListener("pointermove", onMove, true);
+        doc.removeEventListener("pointerup", onUp, true);
+        doc.removeEventListener("keydown", onKey, true);
+        gestureCleanupRef.current = null;
+        setConnect(null);
+      };
+
+      const onUp = (e: PointerEvent) => {
+        e.stopPropagation();
+        const wasDragging = dragging;
+        const to = targetId;
+        finish();
+        if (!wasDragging) {
+          onAddAfter(hostKey, ln.id);
+        } else if (to) {
+          onAddEdge(hostKey, ln.id, to);
+        }
+      };
+
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          finish();
+        }
+      };
+
+      doc.addEventListener("pointermove", onMove, true);
+      doc.addEventListener("pointerup", onUp, true);
+      doc.addEventListener("keydown", onKey, true);
+      gestureCleanupRef.current = finish;
+    },
+    [layout, recordsByKey, onAddEdge, onAddAfter],
+  );
+
+  const markerId = `curriculum-arrow-${layout.curriculumKey}`;
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: "relative",
+        width: `${layout.width}px`,
+        height: `${layout.height}px`,
+      }}
+    >
+      <svg
+        width={layout.width}
+        height={layout.height}
+        className="absolute inset-0 pointer-events-none overflow-visible"
+      >
+        <defs>
+          <marker
+            id={markerId}
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+          </marker>
+        </defs>
+        {layout.edges.map((edge) => {
+          const isHighlighted = highlights.activeEdgeIds.has(edge.id);
+          const isDimmed = hoverReach
+            ? !(
+                (hoverReach.ancestors.has(edge.from) &&
+                  hoverReach.ancestors.has(edge.to)) ||
+                (hoverReach.descendants.has(edge.from) &&
+                  hoverReach.descendants.has(edge.to))
+              )
+            : false;
+          return (
+            <g
+              key={edge.id}
+              className={
+                "transition-opacity " +
+                (isHighlighted
+                  ? "text-blue-500"
+                  : "text-neutral-400 dark:text-neutral-500")
+              }
+              style={isDimmed ? { opacity: 0.25 } : undefined}
+            >
+              <path
+                d={edgeBezierPath(edge.start, edge.end)}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={isHighlighted ? 2.5 : 1.75}
+                markerEnd={`url(#${markerId})`}
+                className="pointer-events-auto cursor-pointer hover:text-red-500"
+                data-curriculum-interactive="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteEdge(layout.curriculumKey, edge.id);
+                }}
+              >
+                <title>{getString("curriculum-remove-edge-tooltip")}</title>
+              </path>
+            </g>
+          );
+        })}
+      </svg>
+
+      {layout.nodes.map((ln) => {
+        const nodeProps: NodeCardProps = {
+          ...props,
+          layoutNode: ln,
+          hostCurriculumKey: layout.curriculumKey,
+          connect,
+          isDimmed: hoverReach ? !hoverReach.nodeIds.has(ln.id) : false,
+          isHoverActive: hoverReach !== null,
+          onHoverStart: () => setHoveredNodeId(ln.id),
+          onHoverEnd: () =>
+            setHoveredNodeId((cur) => (cur === ln.id ? null : cur)),
+          onPortPointerDown: handlePortPointerDown,
+        };
+        return ln.node.kind === "collection" ? (
+          <CollectionNodeCard key={ln.id} {...nodeProps} />
+        ) : (
+          <EmbeddedFrameNode key={ln.id} {...nodeProps} />
+        );
+      })}
+
+      {connect ? (
+        <svg
+          width={layout.width}
+          height={layout.height}
+          className="absolute inset-0 pointer-events-none overflow-visible text-blue-500"
+          style={{ zIndex: 10 }}
+        >
+          <path
+            d={edgeBezierPath(connect.start, connect.end)}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeDasharray={connect.targetId ? undefined : "6 4"}
+            markerEnd={`url(#${markerId})`}
+          />
+        </svg>
+      ) : null}
+    </div>
+  );
+}
+
+export function CurriculumPage({ libraryID }: { libraryID: number }) {
+  const curricula = useCurriculaForLibrary(libraryID);
+  // Subscribe to PRO changes so cover ordering updates live.
+  usePersonalReadingOrderGeneration();
+
+  const [activeKey, setActiveKey] = useState<string | null>(
+    () => curricula[0]?.noteKey ?? null,
+  );
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [camera, setCamera] = useState<Camera>({
+    x: INITIAL_OFFSET,
+    y: INITIAL_OFFSET,
+    scale: 1,
+  });
+  const [recentItem, setRecentItem] = useState<{
+    key: string;
+    title: string;
+  } | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const panStateRef = useRef<{
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (curricula.length === 0) {
+      setActiveKey(null);
+      return;
+    }
+    if (!activeKey || !curricula.some((c) => c.noteKey === activeKey)) {
+      setActiveKey(curricula[0].noteKey);
+    }
+  }, [curricula, activeKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void findMostRecentlyReadItem(libraryID).then((found) => {
+      if (!cancelled) {
+        setRecentItem(
+          found ? { key: found.item.key, title: found.title } : null,
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [libraryID]);
+
+  const recordsByKey = useMemo(() => {
+    const map = new Map<string, CurriculumRecord>();
+    for (const c of curricula) {
+      map.set(c.noteKey, c);
+    }
+    return map;
+  }, [curricula]);
+
+  const activeRecord = activeKey ? (recordsByKey.get(activeKey) ?? null) : null;
+
+  const getDocument = useCallback(
+    (key: string): CurriculumDocument | null =>
+      recordsByKey.get(key)?.document ?? null,
+    [recordsByKey],
+  );
+
+  const [displayMode, setDisplayMode] = useCurriculumDisplayMode();
+  const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const handleToggleExpand = useCallback((nodeId: string) => {
+    setExpandedNodeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) {
+        next.delete(nodeId);
+      } else {
+        next.add(nodeId);
+      }
+      return next;
+    });
+  }, []);
+
+  const [measuredBodies, setMeasuredBodies] = useState<Map<string, number>>(
+    () => new Map(),
+  );
+  const handleMeasureBody = useCallback((key: string, height: number) => {
+    setMeasuredBodies((prev) =>
+      prev.get(key) === height ? prev : new Map(prev).set(key, height),
+    );
+  }, []);
+
+  const layout = useMemo(() => {
+    if (!activeRecord) {
+      return null;
+    }
+    return layoutCurriculum(activeRecord.noteKey, {
+      getDocument,
+      getCollectionItemCount: (collectionKey) => {
+        const col = getCollectionByKey(libraryID, collectionKey);
+        return col ? getOrderedCollectionItems(col).length : null;
+      },
+      isSyllabusCollection: (collectionKey) => {
+        const col = getCollectionByKey(libraryID, collectionKey);
+        return col ? collectionHasSyllabusNote(col.id) : false;
+      },
+      isNodeExpanded: (nodeId) => expandedNodeIds.has(nodeId),
+      getMeasuredBodyHeight: (nodeId) =>
+        measuredBodies.get(
+          bodyMeasureKey(nodeId, displayMode, expandedNodeIds.has(nodeId)),
+        ),
+      displayMode,
+    });
+  }, [
+    activeRecord,
+    getDocument,
+    libraryID,
+    displayMode,
+    expandedNodeIds,
+    measuredBodies,
+  ]);
+
+  const highlights = useMemo<HighlightInfo>(() => {
+    const info: HighlightInfo = {
+      activeNodeIds: new Set(),
+      activeEdgeIds: new Set(),
+      activeFrameKeys: new Set(),
+    };
+    if (layout && recentItem) {
+      computeHighlights(layout, libraryID, recentItem.key, info);
+    }
+    return info;
+  }, [layout, libraryID, recentItem]);
+
+  const framePaths = useMemo(() => {
+    const map = new Map<string, BreadcrumbItem[]>();
+    if (layout) {
+      collectFrameRects(layout, 0, 0, recordsByKey, [], map);
+    }
+    return map;
+  }, [layout, recordsByKey]);
+
+  const fitRect = useCallback((rect: Rect, maxScale = MAX_SCALE) => {
+    const vp = viewportRef.current;
+    if (!vp) {
+      return;
+    }
+    const vw = vp.clientWidth || 800;
+    const vh = vp.clientHeight || 500;
+    const pad = 32;
+    const scale = Math.min(
+      maxScale,
+      Math.max(
+        MIN_SCALE,
+        Math.min((vw - pad * 2) / rect.width, (vh - pad * 2) / rect.height),
+      ),
+    );
+    setCamera({
+      x: (vw - rect.width * scale) / 2 - rect.x * scale,
+      y: (vh - rect.height * scale) / 2 - rect.y * scale,
+      scale,
+    });
+  }, []);
+
+  // Reset the camera when switching maps: top-left at 1:1, or fit if too large.
+  const lastFittedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!layout || lastFittedKeyRef.current === layout.curriculumKey) {
+      return;
+    }
+    lastFittedKeyRef.current = layout.curriculumKey;
+    const vp = viewportRef.current;
+    if (
+      vp &&
+      (layout.width > vp.clientWidth - INITIAL_OFFSET * 2 ||
+        layout.height > vp.clientHeight - INITIAL_OFFSET * 2)
+    ) {
+      fitRect({ x: 0, y: 0, width: layout.width, height: layout.height }, 1);
+    } else {
+      setCamera({ x: INITIAL_OFFSET, y: INITIAL_OFFSET, scale: 1 });
+    }
+  }, [layout, fitRect]);
+
+  const handleZoomToFrame = useCallback(
+    (key: string) => {
+      const path = framePaths.get(key);
+      const target = path?.[path.length - 1];
+      if (target) {
+        setFocusedKey(key);
+        fitRect(target.rect);
+      }
+    },
+    [framePaths, fitRect],
+  );
+
+  const handleFitRoot = useCallback(() => {
+    if (!layout) {
+      return;
+    }
+    setFocusedKey(layout.curriculumKey);
+    fitRect({ x: 0, y: 0, width: layout.width, height: layout.height });
+  }, [layout, fitRect]);
+
+  const handleDeleteMap = useCallback(async () => {
+    if (!activeRecord) {
+      return;
+    }
+    const win = Zotero.getMainWindow();
+    const ok = win.confirm(
+      getString("curriculum-delete-confirm", {
+        args: { name: activeRecord.name },
+      }),
+    );
+    if (!ok) {
+      return;
+    }
+    await deleteCurriculum(libraryID, activeRecord.noteKey);
+  }, [libraryID, activeRecord]);
+
+  const handleCommitRename = useCallback(async () => {
+    if (!activeRecord) {
+      setRenaming(false);
+      return;
+    }
+    const trimmed = renameDraft.trim();
+    if (trimmed && trimmed !== activeRecord.name) {
+      await renameCurriculum(libraryID, activeRecord.noteKey, trimmed);
+    }
+    setRenaming(false);
+  }, [libraryID, activeRecord, renameDraft]);
+
+  const addNode = useCallback(
+    (target: PickerTarget, node: CurriculumNode) => {
+      void mutateCurriculumOptimistic(libraryID, target.hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          nodes: [...rec.document.nodes, node],
+          edges: target.afterNodeId
+            ? [
+                ...rec.document.edges,
+                {
+                  id: newCurriculumNodeId(),
+                  from: target.afterNodeId,
+                  to: node.id,
+                },
+              ]
+            : rec.document.edges,
+        },
+      }));
+    },
+    [libraryID],
+  );
+
+  const openPicker = useCallback(
+    async (target: PickerTarget) => {
+      const all = listCurricula(libraryID);
+      const host = all.find((c) => c.noteKey === target.hostKey);
+      if (!host) {
+        return;
+      }
+      const onMapCollections = new Set<string>();
+      const onMapCurricula = new Set<string>();
+      for (const node of host.document.nodes) {
+        if (node.kind === "collection") {
+          onMapCollections.add(node.collectionKey);
+        } else {
+          onMapCurricula.add(node.curriculumKey);
+        }
+      }
+      const curriculaFolder = findCurriculaCollection(libraryID);
+      if (curriculaFolder) {
+        onMapCollections.add(curriculaFolder.key);
+      }
+      const documentFor = (key: string) =>
+        listCurricula(libraryID).find((c) => c.noteKey === key)?.document ??
+        null;
+      const disallowed = disallowedEmbedTargets(
+        target.hostKey,
+        all.map((c) => c.noteKey),
+        documentFor,
+      );
+      const choice = await openAddNodeDialog({
+        libraryID,
+        disabledCollectionKeys: [...onMapCollections],
+        curricula: all
+          .filter((c) => c.noteKey !== target.hostKey)
+          .map((c) => ({
+            key: c.noteKey,
+            name: c.name,
+            disabled:
+              disallowed.has(c.noteKey) || onMapCurricula.has(c.noteKey),
+          })),
+      });
+      if (!choice) {
+        return;
+      }
+      if (choice.type === "collection") {
+        addNode(target, {
+          id: newCurriculumNodeId(),
+          kind: "collection",
+          collectionKey: choice.key,
+        });
+        return;
+      }
+      if (!canEmbedCurriculum(target.hostKey, choice.key, documentFor)) {
+        setErrorBanner(getString("curriculum-cycle-rejected"));
+        return;
+      }
+      setErrorBanner(null);
+      addNode(target, {
+        id: newCurriculumNodeId(),
+        kind: "curriculum",
+        curriculumKey: choice.key,
+      });
+    },
+    [libraryID, addNode],
+  );
+
+  const handleCreateMap = useCallback(async () => {
+    const name = `${getString("curriculum-default-name")} ${curricula.length + 1}`;
+    const created = await createCurriculum(libraryID, name);
+    if (created) {
+      setActiveKey(created.noteKey);
+      setFocusedKey(created.noteKey);
+      void openPicker({ hostKey: created.noteKey });
+    }
+  }, [libraryID, curricula.length, openPicker]);
+
+  const handleDeleteNode = useCallback(
+    (hostKey: string, nodeId: string) => {
+      void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          nodes: rec.document.nodes.filter((n) => n.id !== nodeId),
+          edges: rec.document.edges.filter(
+            (e) => e.from !== nodeId && e.to !== nodeId,
+          ),
+        },
+      }));
+    },
+    [libraryID],
+  );
+
+  const handleDeleteEdge = useCallback(
+    (hostKey: string, edgeId: string) => {
+      void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          edges: rec.document.edges.filter((e) => e.id !== edgeId),
+        },
+      }));
+    },
+    [libraryID],
+  );
+
+  const handleAddEdge = useCallback(
+    (hostKey: string, fromId: string, toId: string) => {
+      const host = recordsByKey.get(hostKey);
+      if (!host) {
+        return;
+      }
+      if (!canAddEdge(host.document, fromId, toId)) {
+        setErrorBanner(getString("curriculum-cycle-rejected"));
+        return;
+      }
+      setErrorBanner(null);
+      void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          edges: [
+            ...rec.document.edges,
+            { id: newCurriculumNodeId(), from: fromId, to: toId },
+          ],
+        },
+      }));
+    },
+    [libraryID, recordsByKey],
+  );
+
+  const handleAddAfter = useCallback(
+    (hostKey: string, nodeId: string) => {
+      void openPicker({ hostKey, afterNodeId: nodeId });
+    },
+    [openPicker],
+  );
+
+  const handleToggleComplete = useCallback(
+    (hostKey: string, nodeId: string, completed: boolean) => {
+      void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          nodes: rec.document.nodes.map((node) =>
+            node.id === nodeId && node.kind === "collection"
+              ? { ...node, completed }
+              : node,
+          ),
+        },
+      }));
+    },
+    [libraryID],
+  );
+
+  const handleBackgroundPointerDown = useCallback(
+    (e: JSX.TargetedPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) {
+        return;
+      }
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-curriculum-interactive="true"]')) {
+        return;
+      }
+      panStateRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        originX: camera.x,
+        originY: camera.y,
+      };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    [camera.x, camera.y],
+  );
+
+  const handleBackgroundPointerMove = useCallback(
+    (e: JSX.TargetedPointerEvent<HTMLDivElement>) => {
+      const pan = panStateRef.current;
+      if (!pan) {
+        return;
+      }
+      setCamera((prev) => ({
+        ...prev,
+        x: pan.originX + (e.clientX - pan.startX),
+        y: pan.originY + (e.clientY - pan.startY),
+      }));
+    },
+    [],
+  );
+
+  const handleBackgroundPointerUp = useCallback(() => {
+    panStateRef.current = null;
+  }, []);
+
+  const handleBackgroundDoubleClick = useCallback(
+    (e: JSX.TargetedMouseEvent<HTMLDivElement>) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-curriculum-interactive="true"]')) {
+        return;
+      }
+      const vp = viewportRef.current;
+      if (!vp) {
+        return;
+      }
+      const rect = vp.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      setCamera((prev) => {
+        const nextScale = Math.min(
+          MAX_SCALE,
+          Math.max(MIN_SCALE, prev.scale * 1.5),
+        );
+        const ratio = nextScale / prev.scale;
+        return {
+          scale: nextScale,
+          x: px - (px - prev.x) * ratio,
+          y: py - (py - prev.y) * ratio,
+        };
+      });
+    },
+    [],
+  );
+
+  const handleWheel = useCallback(
+    (e: JSX.TargetedWheelEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const vp = viewportRef.current;
+      if (!vp) {
+        return;
+      }
+      const rect = vp.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      setCamera((prev) => {
+        const nextScale = Math.min(
+          MAX_SCALE,
+          Math.max(MIN_SCALE, prev.scale * factor),
+        );
+        const ratio = nextScale / prev.scale;
+        return {
+          scale: nextScale,
+          x: px - (px - prev.x) * ratio,
+          y: py - (py - prev.y) * ratio,
+        };
+      });
+    },
+    [],
+  );
+
+  const zoomBy = useCallback((factor: number) => {
+    setCamera((c) => ({
+      ...c,
+      scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, c.scale * factor)),
+    }));
+  }, []);
+
+  const breadcrumbs =
+    (focusedKey && framePaths.get(focusedKey)) ||
+    (activeRecord && framePaths.get(activeRecord.noteKey)) ||
+    [];
+
+  return (
+    <div
+      className="syllabus-page syllabus-curriculum-page bg-background text-neutral-900 dark:text-neutral-100"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        width: "100%",
+        height: "100%",
+        minHeight: 0,
+        overflow: "hidden",
+      }}
+    >
+      <div
+        className="flex flex-col border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40"
+        style={{ flex: "0 0 auto" }}
+      >
+        <div
+          className="flex items-center"
+          style={{
+            flex: "0 0 auto",
+            height: "48px",
+            padding: "0 12px 0 16px",
+            gap: "16px",
+            justifyContent: "space-between",
+          }}
+        >
+          <div
+            className="flex items-center gap-1 min-w-0"
+            style={{ flex: "0 1 auto" }}
+          >
+            {activeRecord && renaming ? (
+              <input
+                type="text"
+                value={renameDraft}
+                autoFocus
+                aria-label={getString("curriculum-rename-map")}
+                onInput={(e) =>
+                  setRenameDraft((e.target as HTMLInputElement).value)
+                }
+                onBlur={() => void handleCommitRename()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    void handleCommitRename();
+                  } else if (e.key === "Escape") {
+                    setRenaming(false);
+                  }
+                }}
+                className="text-[13px] font-semibold px-2.5 h-7 rounded-md border border-blue-500 bg-transparent w-56"
+              />
+            ) : curricula.length > 0 ? (
+              <select
+                aria-label={getString("curriculum-select-map")}
+                value={activeKey ?? ""}
+                onChange={(e) => {
+                  const next = (e.target as HTMLSelectElement).value;
+                  setActiveKey(next);
+                  setFocusedKey(next);
+                }}
+                className="text-[13px] font-semibold h-7 max-w-[16rem] rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800/80 px-2.5 cursor-pointer"
+                style={{
+                  paddingTop: 0,
+                  paddingBottom: 0,
+                  lineHeight: "normal",
+                }}
+              >
+                {curricula.map((c) => (
+                  <option key={c.noteKey} value={c.noteKey}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            {activeRecord && !renaming ? (
+              <>
+                <button
+                  type="button"
+                  className={TOOLBAR_ICON_BUTTON}
+                  title={getString("curriculum-rename-map")}
+                  aria-label={getString("curriculum-rename-map")}
+                  onClick={() => {
+                    setRenameDraft(activeRecord.name);
+                    setRenaming(true);
+                  }}
+                >
+                  <Pencil size={13} />
+                </button>
+                <button
+                  type="button"
+                  className={TOOLBAR_ICON_BUTTON}
+                  title={getString("curriculum-delete-map")}
+                  aria-label={getString("curriculum-delete-map")}
+                  onClick={() => void handleDeleteMap()}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </>
+            ) : null}
+
+            <div className="w-px h-4 mx-1 bg-neutral-200 dark:bg-neutral-800" />
+
+            <button
+              type="button"
+              className={TOOLBAR_BUTTON}
+              onClick={() => void handleCreateMap()}
+            >
+              <Plus size={13} />
+              {getString("curriculum-new-map")}
+            </button>
+          </div>
+
+          <div
+            className="flex items-center gap-2.5"
+            style={{ flex: "0 0 auto" }}
+          >
+            {activeRecord ? (
+              <div
+                role="radiogroup"
+                aria-label={getString("curriculum-display-mode")}
+                className="inline-flex items-center h-7 p-0.5 rounded-md bg-neutral-200/70 dark:bg-neutral-800/90 border border-neutral-300/60 dark:border-neutral-700/60"
+              >
+                {DISPLAY_MODES.map(({ mode, labelKey }) => {
+                  const active = displayMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={
+                        "appearance-none h-6 px-2.5 rounded text-xs border-0 cursor-pointer transition-colors " +
+                        (active
+                          ? "bg-white dark:bg-neutral-700 font-medium text-neutral-900 dark:text-neutral-100 shadow-xs"
+                          : "bg-transparent text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200")
+                      }
+                      style={{ margin: 0 }}
+                      onClick={() => setDisplayMode(mode)}
+                    >
+                      {getString(labelKey)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {layout && layout.nodes.length > 0 ? (
+              <div className="inline-flex items-center h-7 rounded-md border border-neutral-300/80 dark:border-neutral-700/80 bg-white/60 dark:bg-neutral-800/50 overflow-hidden divide-x divide-neutral-200 dark:divide-neutral-700/80">
+                <button
+                  type="button"
+                  className="appearance-none inline-flex items-center justify-center w-7 h-full border-0 bg-transparent text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-700/60 cursor-pointer"
+                  style={{ margin: 0 }}
+                  title={getString("curriculum-zoom-out")}
+                  aria-label={getString("curriculum-zoom-out")}
+                  onClick={() => zoomBy(0.85)}
+                >
+                  <ZoomOut size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="appearance-none inline-flex items-center justify-center w-7 h-full border-0 bg-transparent text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-700/60 cursor-pointer"
+                  style={{ margin: 0 }}
+                  title={getString("curriculum-zoom-in")}
+                  aria-label={getString("curriculum-zoom-in")}
+                  onClick={() => zoomBy(1.15)}
+                >
+                  <ZoomIn size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="appearance-none inline-flex items-center justify-center h-full px-2.5 text-xs font-medium border-0 bg-transparent text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-neutral-700/60 cursor-pointer"
+                  style={{ margin: 0 }}
+                  onClick={handleFitRoot}
+                >
+                  {getString("curriculum-fit-view")}
+                </button>
+              </div>
+            ) : null}
+
+            {activeRecord ? (
+              <button
+                type="button"
+                className="appearance-none inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-medium border-0 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition-colors"
+                style={{ margin: 0 }}
+                onClick={() =>
+                  void openPicker({ hostKey: activeRecord.noteKey })
+                }
+              >
+                <Plus size={13} />
+                {getString("curriculum-add-to-map")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {breadcrumbs.length > 1 ? (
+        <div
+          className="flex items-center gap-1 px-3 text-xs border-b border-neutral-200 dark:border-neutral-800"
+          style={{ flex: "0 0 auto", height: "26px" }}
+        >
+          {breadcrumbs.map((crumb, idx) => (
+            <Fragment key={crumb.curriculumKey}>
+              {idx > 0 ? <span className="text-neutral-400">/</span> : null}
+              <button
+                type="button"
+                className="appearance-none border-0 bg-transparent p-0 text-xs hover:underline cursor-pointer"
+                onClick={() => handleZoomToFrame(crumb.curriculumKey)}
+              >
+                {crumb.name}
+              </button>
+            </Fragment>
+          ))}
+        </div>
+      ) : null}
+
+      {errorBanner ? (
+        <div
+          className="flex items-center justify-between px-3 py-1 text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-b border-amber-200 dark:border-amber-800"
+          style={{ flex: "0 0 auto" }}
+        >
+          <span>{errorBanner}</span>
+          <button
+            type="button"
+            className="appearance-none border-0 bg-transparent underline text-xs cursor-pointer"
+            onClick={() => setErrorBanner(null)}
+          >
+            {getString("curriculum-dismiss")}
+          </button>
+        </div>
+      ) : null}
+
+      <div
+        ref={viewportRef}
+        className="relative overflow-hidden"
+        style={{ flex: "1 1 auto", minHeight: 0 }}
+        onPointerDown={
+          layout && layout.nodes.length > 0
+            ? handleBackgroundPointerDown
+            : undefined
+        }
+        onPointerMove={handleBackgroundPointerMove}
+        onPointerUp={handleBackgroundPointerUp}
+        onPointerCancel={handleBackgroundPointerUp}
+        onWheel={layout && layout.nodes.length > 0 ? handleWheel : undefined}
+        onDblClick={
+          layout && layout.nodes.length > 0
+            ? handleBackgroundDoubleClick
+            : undefined
+        }
+      >
+        {!activeRecord || !layout ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center">
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-md">
+              {getString("curriculum-empty-state")}
+            </p>
+            <button
+              type="button"
+              className="appearance-none inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded border-0 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+              onClick={() => void handleCreateMap()}
+            >
+              <Plus size={14} />
+              {getString("curriculum-new-map")}
+            </button>
+          </div>
+        ) : layout.nodes.length === 0 ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center">
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-md">
+              {getString("curriculum-empty-map-hint")}
+            </p>
+            <button
+              type="button"
+              className="appearance-none inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded border-0 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+              onClick={() => void openPicker({ hostKey: activeRecord.noteKey })}
+            >
+              <Plus size={14} />
+              {getString("curriculum-add-to-map")}
+            </button>
+          </div>
+        ) : (
+          <div
+            className="cursor-grab active:cursor-grabbing"
+            style={{
+              transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
+              transformOrigin: "0 0",
+              position: "absolute",
+              left: 0,
+              top: 0,
+            }}
+          >
+            <CurriculumFrame
+              layout={layout}
+              libraryID={libraryID}
+              displayMode={displayMode}
+              expandedNodeIds={expandedNodeIds}
+              onToggleExpand={handleToggleExpand}
+              onMeasureBody={handleMeasureBody}
+              effectiveScale={camera.scale}
+              recentItemKey={recentItem?.key ?? null}
+              highlights={highlights}
+              recordsByKey={recordsByKey}
+              onDeleteNode={handleDeleteNode}
+              onDeleteEdge={handleDeleteEdge}
+              onAddEdge={handleAddEdge}
+              onZoomToFrame={handleZoomToFrame}
+              onAddAfter={handleAddAfter}
+              onToggleComplete={handleToggleComplete}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

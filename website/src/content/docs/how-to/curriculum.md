@@ -1,0 +1,51 @@
+---
+title: Curriculum maps
+description: Connect collections and nested curricula into a branching reading graph.
+---
+
+A curriculum map is a graph of your Zotero collections. Each node is a collection (or another map), and arrows say what to read next. Use one to lay out a self-directed course of study with branches: Fink leading on to both Lacan and other psychoanalysis, or Buddhism leading on to Liberation Theology. You can keep several maps and nest one map inside another.
+
+Turn on **Curriculum maps** in Preferences, then click **Curriculum** in the top bar (next to Annotation Feed) to open the map in its own tab.
+
+## Building a map
+
+1. Click **New map**. The **Select Collection** window opens straight away. It works like Zotero's **Add Item** window: your collection tree is on the left, and the items in the highlighted collection are previewed on the right.
+2. Highlight a collection and click **Select**. **Select** stays disabled for collections already on the map. The collection appears as a row of covers with titles and authors, in your personal reading order.
+3. Click the blue dot on a node's right edge to add what comes next. The new node is connected to it automatically.
+4. To connect two nodes that are already on the map, press and hold the blue dot and drag. An arrow follows the pointer and snaps to whichever node you are over; release to connect. Press Escape or release over empty space to cancel. Connections that would create a loop are refused.
+5. Use **Add to map** in the toolbar to add a node that does not follow from anything yet, such as a second starting point.
+
+Click an arrow to remove it. The trash icon on a node removes it from the map; the collection itself is untouched. Nodes are placed automatically from the arrows, so you don't drag them around.
+
+## Renaming a map
+
+Use the pencil icon next to the map menu to rename a map.
+
+## Nesting maps
+
+Click **Embed curriculum map…** at the bottom of the **Select Collection** window to list your other maps. Picking one places that whole map inside the current one as a frame. Arrows into the frame land on its first node; arrows out leave from its last column. A map cannot contain itself, directly or through another map.
+
+## Navigating
+
+- Switch node detail in the toolbar between **Compact** (title, plus class and item counts for syllabi), **Card** (title and item list), and **Cover** (shelf covers). Your choice is remembered for every map.
+- In Card and Cover modes, click **Show all** (or the **+N** chip) to expand a node to every item, and **Show less** to collapse it.
+- Drag the background to pan, scroll to zoom, and double-click the background to zoom in.
+- Click the expand icon on a nested frame to zoom into it. Use the breadcrumbs or **Fit** to zoom back out.
+- Click a collection node's title (or its background) to open that collection in the library.
+- Click a cover to select the item in Zotero, double-click to open it, or right-click for Zotero's item menu.
+
+## Syllabi on the map
+
+A collection with a syllabus is marked **Syllabus**, with its course code and institution. In Card mode, or when expanded, its items are grouped by class just like on the syllabus page: class titles, descriptions, and sections, followed by further reading.
+
+## Tracking progress
+
+Tick items as read straight from the map, or tick a whole class. A collection's round tick turns green once every item in it is read. You can also click the tick to mark a collection read or unread yourself; completed collections are dimmed. That choice is saved in the map, so you can follow your progress across a whole course.
+
+## Currently reading
+
+Your most recently read item is highlighted on the map. Every node that contains it, its cover, the arrows leading on from it, and any frames around it are highlighted, so you can see where you are and which branches come next.
+
+## Where maps are stored
+
+Each map is a note inside a `Curricula` collection in your library, so it syncs like any other note. Opening the note shows a readable list of its steps and connections. Don't edit the "Plugin data" block at the bottom.

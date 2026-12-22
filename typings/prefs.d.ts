@@ -16,6 +16,7 @@ declare namespace _ZoteroTypes {
       "enableSyllabus": boolean;
       "enableGallery": boolean;
       "enableExplorer": boolean;
+      "enableCurriculum": boolean;
       "enableReadingSchedule": boolean;
       "enableAnnotations": boolean;
       "myAnnotationsCopyBlockquote": boolean;
@@ -31,6 +32,7 @@ declare namespace _ZoteroTypes {
       "defaultAnnotationColorFilter": string;
       "defaultAnnotationTagFilter": string;
       "myAnnotationsLayout": string;
+      "curriculumDisplayMode": string;
       "myAnnotationsSort": string;
       "myAnnotationsGroupBy": string;
       "myAnnotationsOrder": string;

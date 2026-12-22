@@ -18,11 +18,18 @@ export const PERSONAL_READING_ORDER_NOTE_TAG =
 /** Pin marker for a non-syllabus collection (no syllabus document note). */
 export const PINNED_COLLECTION_NOTE_TAG = "zotero-syllabus-pinned-collection";
 
+/** Curriculum map note (DAG of collections and nested curricula). */
+export const CURRICULUM_NOTE_TAG = "zotero-syllabus-curriculum";
+
+/** Attribute on the curriculum note's `<pre>` JSON envelope. */
+export const CURRICULUM_PRE_ATTR = "data-zotero-syllabus-curriculum";
+
 /** Exact tags that mark a top-level note as plugin-managed collection chrome. */
 export const PLUGIN_MANAGED_COLLECTION_NOTE_TAGS = [
   SYLLABUS_NOTE_TAG,
   PERSONAL_READING_ORDER_NOTE_TAG,
   PINNED_COLLECTION_NOTE_TAG,
+  CURRICULUM_NOTE_TAG,
 ] as const;
 
 export type PluginManagedCollectionNoteTag =

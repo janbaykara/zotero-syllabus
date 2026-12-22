@@ -3125,6 +3125,15 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   -moz-context-properties: fill, fill-opacity;
 }
 
+#tab-bar-container
+  .tab[data-id^="syllabus-curriculum-tab-"]
+  .icon-item-type[data-item-type="curriculum"] {
+  background: url("chrome://syllabus/content/icons/curriculum.svg") no-repeat
+    center / contain !important;
+  fill: #7b4ddb;
+  -moz-context-properties: fill, fill-opacity;
+}
+
 /* Annotation Feed: Zotero reader sidebar Annotations stack (attachment-annotations). */
 #tab-bar-container
   .tab[data-id^="syllabus-my-annotations-tab-"]
@@ -3189,6 +3198,11 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
 
 #zotero-tabs-toolbar > #syllabus-my-annotations-tab-button {
   list-style-image: url("chrome://zotero/skin/16/universal/attachment-annotations.svg");
+}
+
+#zotero-tabs-toolbar > #syllabus-curriculum-tab-button,
+#zotero-tabs-toolbar > #syllabus-curriculum-tab-button .toolbarbutton-icon {
+  list-style-image: url("chrome://syllabus/content/icons/curriculum.svg");
 }
 
 #zotero-tabs-toolbar > .syllabus-tab-bar-button .toolbarbutton-text {
@@ -4389,6 +4403,24 @@ button.syllabus-explorer-class-segment-header:focus-visible {
 .syllabus-explorer-cover-rail .syllabus-gallery-web-caption,
 .syllabus-explorer-class-segment-covers .syllabus-gallery-web-caption {
   display: none;
+}
+
+/* Curriculum map nodes reuse the Home shelf rail at a fixed height (the DAG
+   layout sizes nodes up front). Tiles stay bottom-aligned; anything taller
+   than the rail clips at the top instead of pushing metadata out. */
+.syllabus-explorer-cover-rail.syllabus-curriculum-cover-rail {
+  --syllabus-explorer-cover-width: 112px;
+  --explorer-rail-edge-pad: 0px;
+  grid-template-rows: minmax(0, 1fr) max-content;
+  column-gap: 16px;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  scroll-snap-type: none;
+}
+
+.syllabus-curriculum-cover-rail .syllabus-gallery-title {
+  font-size: 12px;
 }
 
 [data-explorer-shelf="watch-now"]

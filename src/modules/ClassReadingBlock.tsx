@@ -33,6 +33,7 @@ import type { MagazinePacking } from "./magazinePacking";
 import { ReadingItemsLayout } from "./readingItemsLayout";
 import { useScheduleStickyTop } from "./scheduleSticky";
 import { useClassReadingDone } from "./react-zotero-sync/personalReadingOrder";
+import { partitionClassAssignmentsBySection } from "./classSections";
 
 export type ClassReading = {
   collectionId: number;
@@ -240,6 +241,7 @@ export function ClassReadingBlock({
   showPriority = true,
   magazineRail = false,
   magazinePacking = "packed",
+  inset = false,
   onCollectionClick,
   onItemClick,
 }: {
@@ -264,10 +266,29 @@ export function ClassReadingBlock({
   magazineRail?: boolean;
   /** Reading Schedule Magazine packing (ignored when magazineRail). */
   magazinePacking?: MagazinePacking;
+  /**
+   * Embedded in another surface's box (curriculum map node): smaller
+   * headings, inline checkbox, full width instead of the reading column.
+   */
+  inset?: boolean;
   onCollectionClick?: () => void;
   onItemClick?: (item: Zotero.Item) => void;
 }) {
   const stickyTop = useScheduleStickyTop("class");
+  const [syllabusMetadata] = useZoteroSyllabusMetadata(
+    classReading.collectionId,
+  );
+  const { root: rootRows, sections } = useMemo(
+    () =>
+      partitionClassAssignmentsBySection(
+        classReading.items.filter(({ assignment }) => !!assignment.id),
+        classByNumber(syllabusMetadata, classReading.classNumber),
+      ),
+    [classReading.items, classReading.classNumber, syllabusMetadata],
+  );
+  const columnClass = inset
+    ? "w-full min-w-0"
+    : readingContentWidthClass("card");
   const classIsDone = useClassReadingDone(
     classReading.collectionId,
     classReading.classNumber,
@@ -289,13 +310,37 @@ export function ClassReadingBlock({
     }
   };
 
+  const renderRows = (rows: ClassReading["items"]) => (
+    <ReadingItemsLayout
+      layout={layout}
+      density={density}
+      readerMode
+      isLocked
+      template="strip"
+      showPriority={showPriority}
+      coverRail={coverRail && layout === "cover"}
+      magazineRail={magazineRail && layout === "magazine"}
+      magazinePacking={magazinePacking}
+      colorFilterScope="reading-schedule"
+      rows={rows.map(({ item, assignment }) => ({
+        key: `${item.id}-assignment-${assignment.id}`,
+        item,
+        collectionId: classReading.collectionId,
+        assignment,
+        classNumber: classReading.classNumber,
+        slim: true,
+      }))}
+      onItemClick={onItemClick ? (item) => onItemClick(item) : undefined}
+    />
+  );
+
   return (
     <div className={twMerge(classIsDone ? "opacity-40" : "")}>
       <div
         className={twMerge(
           stickyHeading
             ? "syllabus-schedule-sticky-class"
-            : twMerge(readingContentWidthClass("card"), "relative mb-2"),
+            : twMerge(columnClass, "relative mb-2"),
         )}
         style={stickyHeading ? stickyTop : undefined}
       >
@@ -305,8 +350,10 @@ export function ClassReadingBlock({
             // Cover stays full-bleed below; Preview (magazine) shares this
             // padded column so covers/blurbs align with the class header.
             stickyHeading
-              ? twMerge(readingContentWidthClass("card"), "relative")
-              : undefined,
+              ? twMerge(columnClass, "relative")
+              : inset
+                ? "flex items-center gap-2"
+                : undefined,
           )}
         >
           <input
@@ -314,8 +361,13 @@ export function ClassReadingBlock({
             checked={classIsDone}
             onChange={handleClassStatusToggle}
             className={twMerge(
-              "absolute right-full mr-1 w-4 h-4 cursor-pointer shrink-0 self-center in-[.print]:hidden accent-accent-green!",
-              isZotero8OrLater() ? "md:mr-2!" : "mr-2!",
+              "w-4 h-4 cursor-pointer shrink-0 self-center in-[.print]:hidden accent-accent-green!",
+              inset && layout !== "card"
+                ? "m-0!"
+                : twMerge(
+                    "absolute right-full mr-1",
+                    isZotero8OrLater() ? "md:mr-2!" : "mr-2!",
+                  ),
             )}
             title={
               classIsDone ? getString("mark-not-done") : getString("mark-done")
@@ -327,7 +379,11 @@ export function ClassReadingBlock({
           <div
             className={twMerge(
               "flex-1 syllabus-class-reading-heading",
-              showCollectionLink || compactHeading ? "text-xl" : "text-3xl",
+              inset
+                ? "text-base"
+                : showCollectionLink || compactHeading
+                  ? "text-xl"
+                  : "text-3xl",
               classIsDone ? "line-through" : "",
               onCollectionClick
                 ? "hover:cursor-pointer hover:bg-quinary active:bg-quarternary rounded-md px-1 -mx-1 inline-block"
@@ -363,8 +419,8 @@ export function ClassReadingBlock({
       {classReading.classDescription ? (
         <div
           className={twMerge(
-            readingContentWidthClass("card"),
-            "text-base mb-2",
+            columnClass,
+            inset ? "text-sm text-secondary mb-2" : "text-base mb-2",
             stickyHeading ? "mt-1" : undefined,
           )}
         >
@@ -373,37 +429,55 @@ export function ClassReadingBlock({
       ) : null}
       <div
         className={
-          (layout === "card" ||
-            layout === "annotations" ||
-            layout === "magazine") &&
-          !fullWidthItems
-            ? readingContentWidthClass("card")
-            : "w-full min-w-0 max-w-full"
+          inset
+            ? "w-full min-w-0 max-w-full"
+            : (layout === "card" ||
+                  layout === "annotations" ||
+                  layout === "magazine") &&
+                !fullWidthItems
+              ? readingContentWidthClass("card")
+              : "w-full min-w-0 max-w-full"
         }
       >
-        <ReadingItemsLayout
-          layout={layout}
-          density={density}
-          readerMode
-          isLocked
-          template="strip"
-          showPriority={showPriority}
-          coverRail={coverRail && layout === "cover"}
-          magazineRail={magazineRail && layout === "magazine"}
-          magazinePacking={magazinePacking}
-          colorFilterScope="reading-schedule"
-          rows={classReading.items
-            .filter(({ assignment }) => !!assignment.id)
-            .map(({ item, assignment }) => ({
-              key: `${item.id}-assignment-${assignment.id}`,
-              item,
-              collectionId: classReading.collectionId,
-              assignment,
-              classNumber: classReading.classNumber,
-              slim: true,
-            }))}
-          onItemClick={onItemClick ? (item) => onItemClick(item) : undefined}
-        />
+        {rootRows.length > 0 ? renderRows(rootRows) : null}
+        {sections.map((section) => (
+          <div
+            key={section.sectionId}
+            className="syllabus-class-section flex flex-col gap-2 pt-3 w-full min-w-0"
+            data-section-id={section.sectionId}
+          >
+            <div className="w-full min-w-0">
+              <div
+                className={twMerge(
+                  "w-full font-semibold text-primary",
+                  inset
+                    ? "text-sm"
+                    : density !== "expanded"
+                      ? "text-lg"
+                      : "text-xl",
+                )}
+              >
+                {section.meta.title?.trim() ||
+                  getString("class-section-title-placeholder")}
+              </div>
+              {section.meta.description?.trim() ? (
+                <div
+                  className={twMerge(
+                    "w-full text-primary",
+                    inset
+                      ? "text-xs text-secondary mt-0.5"
+                      : density !== "expanded"
+                        ? "text-base mt-1"
+                        : "text-lg mt-2",
+                  )}
+                >
+                  {section.meta.description}
+                </div>
+              ) : null}
+            </div>
+            {section.rows.length > 0 ? renderRows(section.rows) : null}
+          </div>
+        ))}
       </div>
     </div>
   );

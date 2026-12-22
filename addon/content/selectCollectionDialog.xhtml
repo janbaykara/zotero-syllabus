@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<?xml-stylesheet href="chrome://global/skin/" type="text/css"?> <?xml-stylesheet
+href="chrome://zotero/skin/zotero.css" type="text/css"?> <?xml-stylesheet
+href="chrome://zotero/skin/overlay.css" type="text/css"?> <?xml-stylesheet
+href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/zotero.css"?>
+<!DOCTYPE window>
+
+<!-- Collection selector modelled on Zotero's selectItemsDialog.xhtml. The
+     window/dialog ids match it so Zotero's own stylesheet lays it out. -->
+<window
+  id="zotero-select-items-dialog"
+  windowtype="__addonRef__:collection-selector"
+  xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  onload="doLoad()"
+  onunload="doUnload()"
+  persist="screenX screenY width height"
+  class="zotero-dialog"
+  data-l10n-id="select-collection-window"
+  drawintitlebar-platforms="mac,win"
+>
+  <dialog
+    id="select-items-dialog"
+    orient="vertical"
+    buttons="cancel,accept,extra1"
+    data-l10n-id="select-collection-dialog"
+    data-l10n-attrs="buttonlabelaccept,buttonlabelextra1"
+  >
+    <script>
+      Services.scriptloader.loadSubScript(
+        "chrome://zotero/content/include.js",
+        this,
+      );
+      Services.scriptloader.loadSubScript(
+        "chrome://zotero/content/customElements.js",
+        this,
+      );
+      Services.scriptloader.loadSubScript(
+        "chrome://__addonRef__/content/selectCollectionDialog.js",
+        this,
+      );
+      Services.scriptloader.loadSubScript(
+        "chrome://zotero/content/titlebar.js",
+        this,
+      );
+    </script>
+
+    <linkset>
+      <html:link rel="localization" href="zotero.ftl" />
+      <html:link rel="localization" href="__addonRef__-addon.ftl" />
+    </linkset>
+
+    <vbox id="zotero-select-items-container" flex="1">
+      <hbox id="collections-items-container">
+        <vbox
+          id="zotero-collections-tree-container"
+          class="virtualized-table-container"
+        >
+          <html:div id="zotero-collections-tree" />
+        </vbox>
+        <vbox id="zotero-items-tree-container" flex="1">
+          <hbox
+            id="zotero-items-pane-content"
+            class="virtualized-table-container"
+          >
+            <html:div id="zotero-items-tree" />
+          </hbox>
+        </vbox>
+      </hbox>
+    </vbox>
+
+    <menupopup id="syllabus-embed-curriculum-popup" />
+  </dialog>
+</window>

@@ -8,7 +8,12 @@ import { zoteroCache } from "@janbaykara/zotero-cache";
 import { FEATURE_FLAG } from "./featureFlags";
 
 export type OptionalFeatureId =
-  "syllabus" | "gallery" | "explorer" | "readingSchedule" | "annotations";
+  | "syllabus"
+  | "gallery"
+  | "explorer"
+  | "curriculum"
+  | "readingSchedule"
+  | "annotations";
 
 export type OptionalFeatureChoices = Record<OptionalFeatureId, boolean>;
 
@@ -17,12 +22,14 @@ const ENABLE_PREF: Record<
   | "enableSyllabus"
   | "enableGallery"
   | "enableExplorer"
+  | "enableCurriculum"
   | "enableReadingSchedule"
   | "enableAnnotations"
 > = {
   syllabus: "enableSyllabus",
   gallery: "enableGallery",
   explorer: "enableExplorer",
+  curriculum: "enableCurriculum",
   readingSchedule: "enableReadingSchedule",
   annotations: "enableAnnotations",
 };
@@ -31,6 +38,7 @@ const ENABLE_PREF_KEYS = [
   "enableSyllabus",
   "enableGallery",
   "enableExplorer",
+  "enableCurriculum",
   "enableReadingSchedule",
   "enableAnnotations",
 ] as const;
@@ -54,6 +62,7 @@ export function getOptionalFeatureChoices(): OptionalFeatureChoices {
     syllabus: isOptionalFeatureEnabled("syllabus"),
     gallery: isOptionalFeatureEnabled("gallery"),
     explorer: isOptionalFeatureEnabled("explorer"),
+    curriculum: isOptionalFeatureEnabled("curriculum"),
     readingSchedule: isOptionalFeatureEnabled("readingSchedule"),
     annotations: isOptionalFeatureEnabled("annotations"),
   };
@@ -65,6 +74,7 @@ export function getDefaultOptionalFeatureChoices(): OptionalFeatureChoices {
     syllabus: true,
     gallery: false,
     explorer: false,
+    curriculum: false,
     readingSchedule: false,
     annotations: false,
   };
@@ -105,6 +115,7 @@ export function migrateOptionalFeatures(): void {
     syllabus: true,
     gallery: true,
     explorer: true,
+    curriculum: false,
     readingSchedule: true,
     annotations: true,
   });

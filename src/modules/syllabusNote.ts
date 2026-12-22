@@ -103,7 +103,11 @@ import {
   isClassReadingDone,
   isPersonalReadingOrderNote,
 } from "./personalReadingOrder";
-import { SYLLABUS_NOTE_TAG } from "../utils/pluginManagedNotes";
+import {
+  CURRICULUM_NOTE_TAG,
+  CURRICULUM_PRE_ATTR,
+  SYLLABUS_NOTE_TAG,
+} from "../utils/pluginManagedNotes";
 
 export { absorbSyllabusExtraFromItems } from "./syllabusExtra";
 export {
@@ -1644,6 +1648,10 @@ function looksLikeSyllabusNote(item: Zotero.Item): boolean {
     if (isPersonalReadingOrderNote(item)) {
       return false;
     }
+    // Curriculum maps share the heading too; claiming one overwrites the map.
+    if (isCurriculumNote(item)) {
+      return false;
+    }
     const tagged = itemHasSyllabusTag(item);
     if (tagged === true) {
       return true;
@@ -1660,10 +1668,21 @@ function looksLikeSyllabusNote(item: Zotero.Item): boolean {
       // Title isn't required if the tag already matched.
     }
     const html = readItemNote(item);
+    if (html.includes(CURRICULUM_PRE_ATTR)) {
+      return false;
+    }
     return (
       html.includes(SYLLABUS_NOTE_PRE_ATTR) ||
       html.includes(PLUGIN_JSON_HEADING)
     );
+  } catch {
+    return false;
+  }
+}
+
+function isCurriculumNote(item: Zotero.Item): boolean {
+  try {
+    return item.hasTag(CURRICULUM_NOTE_TAG);
   } catch {
     return false;
   }

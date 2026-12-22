@@ -7,8 +7,8 @@ import {
   ItemSyllabusAssignment,
 } from "../syllabus";
 import {
-  isAssignedStandaloneAttachment,
   isClassNoteItem,
+  isStandaloneAttachment,
   isSyllabusMemberItem,
 } from "../../utils/items";
 import {
@@ -78,13 +78,9 @@ function assignedDocumentItemKeys(collection: Zotero.Collection): Set<string> {
 
 function isSyllabusViewItem(
   item: Zotero.Item,
-  assignedKeys: ReadonlySet<string>,
   includeAssignedClassNotes: boolean,
 ): boolean {
-  if (
-    isSyllabusMemberItem(item) ||
-    isAssignedStandaloneAttachment(item, assignedKeys)
-  ) {
+  if (isSyllabusMemberItem(item) || isStandaloneAttachment(item)) {
     return true;
   }
   // Syllabus / Gallery list all top-level class notes (Personal + assigned).
@@ -96,13 +92,10 @@ function collectRegularItems(
   recursive: boolean,
   includeAssignedClassNotes: boolean,
 ): Zotero.Item[] {
-  const assignedKeys = assignedDocumentItemKeys(collection);
   if (!recursive) {
     return collection
       .getChildItems()
-      .filter((item) =>
-        isSyllabusViewItem(item, assignedKeys, includeAssignedClassNotes),
-      );
+      .filter((item) => isSyllabusViewItem(item, includeAssignedClassNotes));
   }
 
   const seen = new Set<number>();
@@ -110,7 +103,7 @@ function collectRegularItems(
   const walk = (col: Zotero.Collection) => {
     for (const item of col.getChildItems()) {
       if (
-        !isSyllabusViewItem(item, assignedKeys, includeAssignedClassNotes) ||
+        !isSyllabusViewItem(item, includeAssignedClassNotes) ||
         seen.has(item.id)
       ) {
         continue;
@@ -265,6 +258,7 @@ export function createCollectionItemsStore(
               const isMember =
                 item &&
                 (isSyllabusMemberItem(item) ||
+                  isStandaloneAttachment(item) ||
                   (includeAssignedClassNotes && isClassNoteItem(item)));
               if (isMember) {
                 const collections = item.getCollections();

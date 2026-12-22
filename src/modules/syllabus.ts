@@ -6,6 +6,11 @@ import slugify from "slugify";
 import { getLocaleID, getString, compareLocale } from "../utils/locale";
 import { renderSyllabusPage } from "./SyllabusPage";
 import { renderGalleryPage } from "./GalleryPage";
+import { CurriculumPage } from "./curriculum/CurriculumPage";
+import {
+  registerCurriculumNotifier,
+  unregisterCurriculumNotifier,
+} from "./curriculum/curriculumNote";
 import { renderExplorerPage } from "./ExplorerPage";
 import { ItemSharePane } from "./ItemSharePane";
 import { setGalleryGroupBy } from "./galleryGroupBy";
@@ -486,6 +491,15 @@ const tabManager = FEATURE_FLAG.READING_SCHEDULE
     })
   : null;
 
+const curriculumTabManager = new TabManager<{ libraryID: number }>({
+  type: "curriculum",
+  title: () => getString("view-tab-curriculum"),
+  rootElementIdFactory: (p) => `curriculum-tab-root-${p?.libraryID ?? 0}`,
+  data: () => ({ icon: "curriculum" }),
+  componentFactory: (p) => h(CurriculumPage, { libraryID: p!.libraryID }),
+  getTabId: (p) => `syllabus-curriculum-tab-${p?.libraryID ?? 0}`,
+});
+
 const myAnnotationsTabManager = new TabManager<{ libraryID: number }>({
   type: "my-annotations",
   title: () => getString("view-tab-my-annotations"),
@@ -504,6 +518,7 @@ export class SyllabusManager {
 
   static readingScheduleTab = tabManager;
   static myAnnotationsTab = myAnnotationsTabManager;
+  static curriculumTab = curriculumTabManager;
 
   static settingsKeys = SyllabusSettingsKey;
   static getPreferenceKey(key: SyllabusSettingsKey): string {
@@ -646,6 +661,7 @@ export class SyllabusManager {
       }
     });
     this.registerNotifier();
+    registerCurriculumNotifier();
     this.registerSyllabusInfoColumn();
     this.registerSyllabusPriorityColumn();
     this.registerSyllabusClassInstructionColumn();
@@ -691,6 +707,22 @@ export class SyllabusManager {
           // Tabs may not exist
         }
         this.removeMyAnnotationsTabBarButton(win);
+      }
+      if (!isOptionalFeatureEnabled("curriculum")) {
+        try {
+          const tabs = win.Zotero_Tabs?._tabs || [];
+          for (const tab of [...tabs]) {
+            if (
+              typeof tab?.id === "string" &&
+              tab.id.startsWith("syllabus-curriculum-tab-")
+            ) {
+              win.Zotero_Tabs.close(tab.id);
+            }
+          }
+        } catch {
+          // Tabs may not exist
+        }
+        this.removeCurriculumTabBarButton(win);
       }
     }
     const mode = this.getCollectionViewMode();
@@ -774,6 +806,7 @@ export class SyllabusManager {
           "SyllabusManager.onMainWindowLoad: rerendering My Annotations tabs",
         );
         this.myAnnotationsTab.renderAllTabs(win);
+        this.curriculumTab.renderAllTabs(win);
       } catch (error) {
         ztoolkit.log("Error in delayed window-load chrome:", error);
       }
@@ -1093,6 +1126,7 @@ export class SyllabusManager {
     shutdownSyllabusNotes();
     shutdownGalleryNotes();
     shutdownPersonalReadingOrder();
+    unregisterCurriculumNotifier();
   }
 
   static registerNotifier() {
@@ -1200,6 +1234,7 @@ export class SyllabusManager {
 
         SyllabusManager.updateReadingScheduleTabBarButton();
         SyllabusManager.updateMyAnnotationsTabBarButton();
+        SyllabusManager.updateCurriculumTabBarButton();
 
         const collectionChanged = currentViewKey !== selectedViewKey;
         const tabChanged = newTabId !== currentTabId;
@@ -1515,6 +1550,82 @@ export class SyllabusManager {
     }
   }
 
+  static removeCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
+    win = win || Zotero.getMainWindow();
+    const doc = win?.document;
+    if (!doc) return;
+    for (const el of Array.from(
+      doc.querySelectorAll("#syllabus-curriculum-tab-button"),
+    ) as Element[]) {
+      el.remove();
+    }
+  }
+
+  static setupCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
+    win = win || Zotero.getMainWindow();
+    const doc = win.document;
+    SyllabusManager.removeCurriculumTabBarButton(win);
+    if (!isOptionalFeatureEnabled("curriculum")) {
+      return;
+    }
+
+    const tabsToolbar = doc.getElementById("zotero-tabs-toolbar");
+    if (!tabsToolbar) return;
+    const anchor =
+      doc.getElementById("syllabus-my-annotations-tab-button") ||
+      doc.getElementById("syllabus-reading-schedule-tab-button") ||
+      doc.getElementById("zotero-tb-tabs-menu");
+
+    const tooltip = getString("toolbar-curriculum-open");
+    const button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
+      id: "syllabus-curriculum-tab-button",
+      classList: ["zotero-tb-button", "syllabus-tab-bar-button"],
+      attributes: {
+        crop: "none",
+        tooltiptext: tooltip,
+        image: "chrome://syllabus/content/icons/curriculum.svg",
+      },
+      properties: {
+        label: getString("view-tab-curriculum"),
+        tooltiptext: tooltip,
+      },
+      listeners: [
+        {
+          type: "command",
+          listener: () => {
+            SyllabusManager.openCurriculumTabForCurrentLibrary();
+          },
+        },
+      ],
+    });
+
+    if (anchor && anchor.parentNode === tabsToolbar) {
+      tabsToolbar.insertBefore(button, anchor);
+    } else {
+      tabsToolbar.insertBefore(button, tabsToolbar.firstChild);
+    }
+    SyllabusManager.updateCurriculumTabBarButton(win);
+  }
+
+  static updateCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
+    win = win || Zotero.getMainWindow();
+    const button = win?.document.getElementById(
+      "syllabus-curriculum-tab-button",
+    );
+    if (!button) return;
+    let tabOpen = false;
+    try {
+      const libraryID =
+        getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
+      tabOpen = !!win.Zotero_Tabs?._getTab(
+        `syllabus-curriculum-tab-${libraryID}`,
+      )?.tab;
+    } catch {
+      // Keep false when the tab lookup fails.
+    }
+    button.setAttribute("data-tab-open", tabOpen ? "true" : "false");
+  }
+
   static setupMyAnnotationsTabBarButton(win?: _ZoteroTypes.MainWindow): void {
     win = win || Zotero.getMainWindow();
     const doc = win.document;
@@ -1670,6 +1781,7 @@ export class SyllabusManager {
 
     SyllabusManager.setupReadingScheduleTabBarButton(w);
     SyllabusManager.setupMyAnnotationsTabBarButton(w);
+    SyllabusManager.setupCurriculumTabBarButton(w);
 
     // Find the items toolbar
     const itemsToolbar = doc.getElementById("zotero-items-toolbar");
@@ -5028,6 +5140,16 @@ export class SyllabusManager {
     this.myAnnotationsTab.open(win, { libraryID });
     this.syncMyAnnotationsTabIcon(win);
     this.updateMyAnnotationsTabBarButton(win);
+  }
+
+  static openCurriculumTabForCurrentLibrary() {
+    if (!isOptionalFeatureEnabled("curriculum")) {
+      return;
+    }
+    const libraryID = getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
+    const win = Zotero.getMainWindow();
+    this.curriculumTab.open(win, { libraryID });
+    this.updateCurriculumTabBarButton(win);
   }
 
   static openMyAnnotationsTabForCurrentLibrary() {

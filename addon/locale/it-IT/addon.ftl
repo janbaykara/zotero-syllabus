@@ -947,3 +947,54 @@ tree-tooltip-syllabus = Programma
 tour-sample-reading-1 = Lettura di esempio: Iniziare con le liste del corso
 tour-sample-reading-2 = Lettura di esempio: Annotare durante la lettura
 tour-sample-reading-3 = Lettura di esempio: Pianificare la settimana
+
+view-tab-curriculum = Curriculum
+curriculum-default-name = Curriculum
+curriculum-select-map = Select curriculum map
+curriculum-new-map = New map
+curriculum-rename-map = Rename map
+curriculum-delete-map = Delete map
+curriculum-pick-map = Curriculum maps
+curriculum-open-in-gallery = Open in Gallery
+curriculum-remove-node = Remove node
+curriculum-remove-edge-tooltip = Click to remove edge
+curriculum-port-tooltip = Click to add the next step, or drag to another node to connect
+curriculum-zoom-to-frame = Zoom to frame
+curriculum-zoom-in = Zoom in
+curriculum-zoom-out = Zoom out
+curriculum-fit-view = Fit
+curriculum-missing-collection = Missing collection
+curriculum-missing-map = Missing curriculum
+curriculum-missing-stub = Target no longer exists
+curriculum-empty-collection = No items
+curriculum-empty-state = Create a curriculum map to connect collections and nested maps into a reading graph.
+curriculum-empty-map-hint = Add a collection to start. Use + on a node to add what comes next, or drag its blue dot onto another node to connect them.
+curriculum-cycle-rejected = That connection would create a cycle.
+curriculum-dismiss = Dismiss
+toolbar-curriculum-open = Open curriculum maps
+curriculum-delete-confirm = Delete the curriculum map “{ $name }”? Collections and items are not affected.
+curriculum-add-to-map = Add to map
+select-collection-window =
+    .title = Select Collection
+select-collection-dialog =
+    .buttonlabelaccept = Select
+    .buttonlabelextra1 = Embed curriculum map…
+curriculum-display-mode = Node view
+curriculum-view-compact = Compact
+curriculum-view-card = Card
+curriculum-view-cover = Cover
+curriculum-item-count = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+curriculum-more-items = +{ $count } more
+curriculum-syllabus-badge = Syllabus
+curriculum-show-all = Show all
+curriculum-show-all-more = +{ $count } more — Show all
+curriculum-show-less = Show less
+curriculum-mark-collection-read = Mark collection as read
+curriculum-mark-collection-unread = Mark collection as unread
+curriculum-class-count = { $count ->
+    [one] { $count } { $singular }
+   *[other] { $count } { $plural }
+}

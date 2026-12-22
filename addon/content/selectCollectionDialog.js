@@ -1,0 +1,157 @@
+/* global Zotero, require, document, window */
+/* eslint-disable no-unused-vars */
+
+/*
+ * Collection selector modelled on Zotero's selectItemsDialog.js: Zotero's own
+ * collection tree on the left, a read-only preview of the selected collection's
+ * items on the right.
+ *
+ * window.arguments[0] (io):
+ *   libraryID: number
+ *   disabledCollectionKeys: string[]   collections that cannot be picked
+ *   curricula: { key, name, disabled }[] maps offered by "Embed curriculum map…"
+ *   deferred: Zotero.Promise deferred, resolved on unload
+ *   dataOut: set to { type: "collection" | "curriculum", key } on success
+ */
+
+var collectionsView;
+var itemsView;
+var io;
+
+function loadTreeModule(name) {
+  const mod = require(name);
+  return mod && mod.default ? mod.default : mod;
+}
+
+function dialogElement() {
+  return document.querySelector("dialog");
+}
+
+function selectedCollection() {
+  if (!collectionsView || !collectionsView.selection.count) {
+    return null;
+  }
+  const row = collectionsView.getRow(collectionsView.selection.focused);
+  return row && row.isCollection() ? row.ref : null;
+}
+
+function isDisabledCollection(collection) {
+  return (io.disabledCollectionKeys || []).includes(collection.key);
+}
+
+function updateAcceptState() {
+  const accept = dialogElement().getButton("accept");
+  const collection = selectedCollection();
+  accept.disabled = !collection || isDisabledCollection(collection);
+}
+
+var doLoad = async function () {
+  io = window.arguments[0];
+  if (io.wrappedJSObject) {
+    io = io.wrappedJSObject;
+  }
+
+  const dialog = dialogElement();
+  const itemsContainer = document.getElementById("zotero-items-tree-container");
+  itemsContainer.append(dialog.shadowRoot.querySelector(".dialog-button-box"));
+  Zotero.UIProperties.registerRoot(
+    document.getElementById("zotero-select-items-container"),
+  );
+
+  const CollectionViewItemTree = loadTreeModule(
+    "zotero/collectionViewItemTree",
+  );
+  itemsView = await CollectionViewItemTree.init(
+    document.getElementById("zotero-items-tree"),
+    {
+      id: "syllabus-select-collection-dialog",
+      dragAndDrop: false,
+      columnPicker: false,
+      multiSelect: false,
+      onSelectionChange: () => {},
+      onActivate: () => {},
+      emptyMessage: Zotero.getString("pane.items.loading"),
+    },
+  );
+
+  const CollectionTree = loadTreeModule("zotero/collectionTree");
+  collectionsView = await CollectionTree.init(
+    document.getElementById("zotero-collections-tree"),
+    {
+      onSelectionChange: () => void onCollectionSelected(),
+      filterLibraryIDs: [io.libraryID],
+      hideSources: [
+        "duplicates",
+        "trash",
+        "feeds",
+        "unfiled",
+        "retracted",
+        "publications",
+      ],
+    },
+  );
+  await collectionsView.makeVisible();
+
+  setupEmbedButton();
+  updateAcceptState();
+  document.addEventListener("dialogaccept", doAccept);
+};
+
+function setupEmbedButton() {
+  const button = dialogElement().getButton("extra1");
+  const curricula = io.curricula || [];
+  if (curricula.length === 0) {
+    button.hidden = true;
+    return;
+  }
+  const popup = document.getElementById("syllabus-embed-curriculum-popup");
+  for (const curriculum of curricula) {
+    const menuitem = document.createXULElement("menuitem");
+    menuitem.setAttribute("label", curriculum.name);
+    if (curriculum.disabled) {
+      menuitem.setAttribute("disabled", "true");
+    }
+    menuitem.addEventListener("command", () => {
+      io.dataOut = { type: "curriculum", key: curriculum.key };
+      window.close();
+    });
+    popup.append(menuitem);
+  }
+  document.addEventListener("dialogextra1", () => {
+    popup.openPopup(button, "before_start");
+  });
+}
+
+var onCollectionSelected = async function () {
+  updateAcceptState();
+  if (!collectionsView.selection.count) {
+    return;
+  }
+  const row = collectionsView.getRow(collectionsView.selection.focused);
+  if (!row || itemsView.collectionTreeRows?.[0]?.id == row.id) {
+    return;
+  }
+  row.setSearch("");
+  itemsView.setItemsPaneMessage(Zotero.getString("pane.items.loading"));
+  const library = Zotero.Libraries.get(row.ref.libraryID);
+  if (!library.getDataLoaded("item")) {
+    await library.waitForDataLoad("item");
+  }
+  await itemsView.changeCollectionTreeRows([row]);
+  itemsView.clearItemsPaneMessage();
+};
+
+function doAccept(event) {
+  const collection = selectedCollection();
+  if (!collection || isDisabledCollection(collection)) {
+    event.preventDefault();
+    return;
+  }
+  io.dataOut = { type: "collection", key: collection.key };
+}
+
+function doUnload() {
+  collectionsView?.unregister();
+  itemsView?.unregister();
+  io?.deferred?.resolve();
+}
