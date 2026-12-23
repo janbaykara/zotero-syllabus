@@ -989,8 +989,16 @@ select-collection-title = Add collections / items
 select-collection-dialog =
     .buttonlabelaccept = Select
     .buttonlabelextra1 = Sematkan kurikulum lain
-select-collection-accept-collection = Add collection
-select-collection-accept-item = Add item
+select-collection-accept-collection =
+    { $count ->
+        [one] Add collection
+       *[other] Add { $count } collections
+    }
+select-collection-accept-item =
+    { $count ->
+        [one] Add item
+       *[other] Add { $count } items
+    }
 select-collection-accept-already-on-map = Already on map
 curriculum-display-mode = Node view
 curriculum-view-compact = Compact

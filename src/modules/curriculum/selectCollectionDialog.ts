@@ -1,11 +1,11 @@
 /**
  * Opens the add-node dialog (`addon/content/selectCollectionDialog.xhtml`), a
  * collection selector modelled on Zotero's Select Items dialog, and resolves
- * with the picked collection or curriculum map.
+ * with the picked collections, items, or curriculum map.
  */
 export type AddNodeChoice =
-  | { type: "collection"; key: string }
-  | { type: "item"; key: string }
+  | { type: "collections"; keys: string[] }
+  | { type: "items"; keys: string[] }
   | { type: "curriculum"; key: string };
 
 export type AddNodeDialogOptions = {
@@ -21,8 +21,8 @@ export type AddNodeDialogOptions = {
    * "Select" label.
    */
   acceptLabels?: {
-    collection: string;
-    item: string;
+    collection: (count: number) => string;
+    item: (count: number) => string;
     disabled?: string;
   };
 };

@@ -8,9 +8,15 @@
  * window.arguments[0] (io):
  *   libraryID: number
  *   disabledCollectionKeys: string[]   collections that cannot be picked
+ *   disabledItemKeys: string[]         items that cannot be picked
  *   curricula: { key, name, disabled }[] maps offered by "Embed another curriculum"
+ *   acceptLabels: { collection(count), item(count), disabled } | null
  *   deferred: Zotero.Promise deferred, resolved on unload
- *   dataOut: set to { type: "collection" | "curriculum", key } on success
+ *   dataOut: set on success to { type: "collections" | "items", keys } or
+ *            { type: "curriculum", key }
+ *
+ * Both trees are multi-select. A non-empty item selection wins over the
+ * collection selection; disabled entries in a mixed selection are skipped.
  */
 
 var collectionsView;
@@ -26,28 +32,48 @@ function dialogElement() {
   return document.querySelector("dialog");
 }
 
-function selectedCollection() {
+function selectedCollections() {
   if (!collectionsView || !collectionsView.selection.count) {
-    return null;
+    return [];
   }
-  const row = collectionsView.getRow(collectionsView.selection.focused);
-  return row && row.isCollection() ? row.ref : null;
+  return collectionsView.getSelectedCollections?.() || [];
 }
 
-function isDisabledCollection(collection) {
-  return (io.disabledCollectionKeys || []).includes(collection.key);
-}
-
-function selectedItem() {
+function selectedItems() {
   if (!itemsView || !itemsView.selection?.count) {
-    return null;
+    return [];
   }
-  const items = itemsView.getSelectedItems?.() || [];
-  return items[0] || null;
+  return itemsView.getSelectedItems?.() || [];
 }
 
-function isDisabledItem(item) {
-  return (io.disabledItemKeys || []).includes(item.key);
+function uniqueKeys(objects, disabledKeys) {
+  const disabled = new Set(disabledKeys || []);
+  const keys = [];
+  for (const obj of objects) {
+    if (!disabled.has(obj.key) && !keys.includes(obj.key)) {
+      keys.push(obj.key);
+    }
+  }
+  return keys;
+}
+
+/** What Accept would add right now, or null when nothing is selected. */
+function currentPick() {
+  const items = selectedItems();
+  if (items.length) {
+    return {
+      type: "items",
+      keys: uniqueKeys(items, io.disabledItemKeys),
+    };
+  }
+  const collections = selectedCollections();
+  if (collections.length) {
+    return {
+      type: "collections",
+      keys: uniqueKeys(collections, io.disabledCollectionKeys),
+    };
+  }
+  return null;
 }
 
 var defaultAcceptLabel;
@@ -58,26 +84,29 @@ function updateAcceptState() {
   if (labels && defaultAcceptLabel === undefined) {
     defaultAcceptLabel = accept.label;
   }
-  const item = selectedItem();
-  if (item) {
-    const disabled = isDisabledItem(item);
-    accept.disabled = disabled;
-    if (labels) {
-      accept.label =
-        disabled && labels.disabled ? labels.disabled : labels.item;
-    }
+  const pick = currentPick();
+  const count = pick ? pick.keys.length : 0;
+  accept.disabled = count === 0;
+  if (!labels) {
     return;
   }
-  const collection = selectedCollection();
-  const disabled = !collection || isDisabledCollection(collection);
-  accept.disabled = disabled;
-  if (labels) {
-    accept.label = !collection
-      ? defaultAcceptLabel
-      : disabled && labels.disabled
-        ? labels.disabled
-        : labels.collection;
+  if (!pick) {
+    accept.label = defaultAcceptLabel;
+  } else if (count === 0) {
+    accept.label = labels.disabled || defaultAcceptLabel;
+  } else {
+    accept.label =
+      pick.type === "items" ? labels.item(count) : labels.collection(count);
   }
+}
+
+function acceptPick() {
+  const pick = currentPick();
+  if (!pick || pick.keys.length === 0) {
+    return false;
+  }
+  io.dataOut = pick;
+  return true;
 }
 
 var doLoad = async function () {
@@ -109,12 +138,10 @@ var doLoad = async function () {
       columns,
       dragAndDrop: false,
       columnPicker: true,
-      multiSelect: false,
+      multiSelect: true,
       onSelectionChange: () => updateAcceptState(),
       onActivate: () => {
-        const item = selectedItem();
-        if (item && !isDisabledItem(item)) {
-          io.dataOut = { type: "item", key: item.key };
+        if (acceptPick()) {
           window.close();
         }
       },
@@ -127,6 +154,7 @@ var doLoad = async function () {
     document.getElementById("zotero-collections-tree"),
     {
       onSelectionChange: () => void onCollectionSelected(),
+      multiSelect: true,
       filterLibraryIDs: [io.libraryID],
       hideSources: [
         "duplicates",
@@ -195,24 +223,13 @@ var onCollectionSelected = async function () {
   }
   await itemsView.changeCollectionTreeRows([row]);
   itemsView.clearItemsPaneMessage();
+  updateAcceptState();
 };
 
 function doAccept(event) {
-  const item = selectedItem();
-  if (item) {
-    if (isDisabledItem(item)) {
-      event.preventDefault();
-      return;
-    }
-    io.dataOut = { type: "item", key: item.key };
-    return;
-  }
-  const collection = selectedCollection();
-  if (!collection || isDisabledCollection(collection)) {
+  if (!acceptPick()) {
     event.preventDefault();
-    return;
   }
-  io.dataOut = { type: "collection", key: collection.key };
 }
 
 function doUnload() {

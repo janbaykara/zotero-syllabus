@@ -11,8 +11,8 @@ Turn on **Curriculum maps** in Preferences (or click **Turn on** in the popup th
 
 ## Building a map
 
-1. Click **New map**. The **Select Collection** window opens straight away. It works like Zotero's **Add Item** window: your collection tree is on the left, and the items in the highlighted collection are previewed on the right.
-2. Highlight a collection on the left (or click an individual item on the right) and click **Add collection** or **Add item** (or double-click an item). The button names what will be added, or reads **Already on map** (disabled) for collections or items already on the map. Collections appear as a row of covers with titles and authors, in your personal reading order; individual items appear as single-item nodes.
+1. Click **New map**. The **Add collections / items** window opens straight away. It works like Zotero's **Add Item** window: your collection tree is on the left, and the items in the highlighted collection are listed on the right with a search box and a **Date Added** column (right-click the column headers to show other columns).
+2. Highlight one or more collections on the left, or one or more items on the right (Shift- or Cmd/Ctrl-click to select several), and click **Add collection** / **Add 3 collections** or **Add item** / **Add 3 items** (or double-click an item). If items are selected they are added; otherwise the selected collections are. Anything already on the map is skipped, and the button reads **Already on map** (disabled) when every selected entry is already there. Collections appear as a row of covers with titles and authors, in your personal reading order; individual items appear as single-item nodes.
 3. Click the blue dot on a node's right edge to add what comes next. The new node is connected to it automatically.
 4. To connect two nodes that are already on the map, press and hold the blue dot and drag. An arrow follows the pointer and snaps to whichever node you are over; release to connect. Press Escape or release over empty space to cancel. Connections that would create a loop are refused.
 5. Arrows can also start or end at a specific class or item inside a collection node. See [Connecting classes and items](#connecting-classes-and-items).
@@ -36,7 +36,7 @@ Use the pencil icon next to the map menu to rename a map.
 
 ## Nesting maps
 
-Click **Embed another curriculum** at the bottom of the **Select Collection** window to list your other maps. Picking one places that whole map inside the current one as a frame. Arrows into the frame land on its first node; arrows out leave from its last column. A map cannot contain itself, directly or through another map.
+Click **Embed another curriculum** at the bottom of the **Add collections / items** window to list your other maps. Picking one places that whole map inside the current one as a frame. Arrows into the frame land on its first node; arrows out leave from its last column. A map cannot contain itself, directly or through another map.
 
 ## Navigating
 

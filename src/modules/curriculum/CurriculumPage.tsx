@@ -2812,23 +2812,27 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     setRenaming(false);
   }, [libraryID, activeRecord, renameDraft]);
 
-  const addNode = useCallback(
-    (target: PickerTarget, node: CurriculumNode) => {
+  const addNodes = useCallback(
+    (target: PickerTarget, nodes: CurriculumNode[]) => {
+      if (nodes.length === 0) {
+        return;
+      }
+      const afterNodeId = target.afterNodeId;
       void mutateCurriculumOptimistic(libraryID, target.hostKey, (rec) => ({
         document: {
           ...rec.document,
-          nodes: [...rec.document.nodes, node],
-          edges: target.afterNodeId
+          nodes: [...rec.document.nodes, ...nodes],
+          edges: afterNodeId
             ? [
                 ...rec.document.edges,
-                {
+                ...nodes.map((node) => ({
                   id: newCurriculumNodeId(),
-                  from: target.afterNodeId,
+                  from: afterNodeId,
                   to: node.id,
                   ...(target.afterAnchor
                     ? { fromAnchor: target.afterAnchor }
                     : {}),
-                },
+                })),
               ]
             : rec.document.edges,
         },
@@ -2881,28 +2885,42 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               disallowed.has(c.noteKey) || onMapCurricula.has(c.noteKey),
           })),
         acceptLabels: {
-          collection: getString("select-collection-accept-collection"),
-          item: getString("select-collection-accept-item"),
+          collection: (count) =>
+            getString("select-collection-accept-collection", {
+              args: { count },
+            }),
+          item: (count) =>
+            getString("select-collection-accept-item", { args: { count } }),
           disabled: getString("select-collection-accept-already-on-map"),
         },
       });
       if (!choice) {
         return;
       }
-      if (choice.type === "collection") {
-        addNode(target, {
-          id: newCurriculumNodeId(),
-          kind: "collection",
-          collectionKey: choice.key,
-        });
+      if (choice.type === "collections") {
+        addNodes(
+          target,
+          choice.keys
+            .filter((key) => !onMapCollections.has(key))
+            .map((collectionKey) => ({
+              id: newCurriculumNodeId(),
+              kind: "collection",
+              collectionKey,
+            })),
+        );
         return;
       }
-      if (choice.type === "item") {
-        addNode(target, {
-          id: newCurriculumNodeId(),
-          kind: "item",
-          itemKey: choice.key,
-        });
+      if (choice.type === "items") {
+        addNodes(
+          target,
+          choice.keys
+            .filter((key) => !onMapItems.has(key))
+            .map((itemKey) => ({
+              id: newCurriculumNodeId(),
+              kind: "item",
+              itemKey,
+            })),
+        );
         return;
       }
       if (!canEmbedCurriculum(target.hostKey, choice.key, documentFor)) {
@@ -2910,13 +2928,15 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         return;
       }
       setErrorBanner(null);
-      addNode(target, {
-        id: newCurriculumNodeId(),
-        kind: "curriculum",
-        curriculumKey: choice.key,
-      });
+      addNodes(target, [
+        {
+          id: newCurriculumNodeId(),
+          kind: "curriculum",
+          curriculumKey: choice.key,
+        },
+      ]);
     },
-    [libraryID, addNode],
+    [libraryID, addNodes],
   );
 
   const handleCreateMap = useCallback(async () => {
