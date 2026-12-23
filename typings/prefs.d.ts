@@ -22,6 +22,7 @@ declare namespace _ZoteroTypes {
       "myAnnotationsCopyBlockquote": boolean;
       "myAnnotationsCopyCiteKey": boolean;
       "optionalFeaturesPromptDone": boolean;
+      "seenFeatureAnnouncements": string;
       "latestTourVersion": number;
       "latestGalleryTourVersion": number;
       "defaultGalleryLayout": string;

@@ -98,6 +98,14 @@ optional-features-toggle = { $state ->
 optional-features-continue-title = Ready to continue
 optional-features-continue-desc =
     Next we’ll walk through the views you enabled. You can change these later under Preferences → Zotero Syllabus → Views.
+optional-features-curriculum-title = Curriculum maps
+optional-features-curriculum-desc =
+    Lay out a self-directed course as a branching graph of collections: arrows say what to read next, and you can nest one map inside another.
+feature-announcement-curriculum-title = New: Curriculum maps
+feature-announcement-curriculum-desc =
+    Connect your collections into a branching reading graph — arrows say what to read next, and maps can nest inside each other. Track progress as you go. Turn it on to add a Curriculum button to the top bar; you can change this anytime in Preferences.
+feature-announcement-enable = Turn on
+feature-announcement-dismiss = Not now
 userGuide-collection-title = 컬렉션에서 시작
 userGuide-collection-desc =
     강의계획서는 컬렉션에 있습니다. 샘플 읽기가 몇 편 들어 있는 “Syllabus Tour” 연습 컬렉션을 엽니다.

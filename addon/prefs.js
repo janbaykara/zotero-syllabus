@@ -13,6 +13,7 @@ pref("enableAnnotations", false);
 pref("myAnnotationsCopyBlockquote", false);
 pref("myAnnotationsCopyCiteKey", false);
 pref("optionalFeaturesPromptDone", false);
+pref("seenFeatureAnnouncements", "");
 pref("latestTourVersion", 0);
 pref("latestGalleryTourVersion", 0);
 pref("defaultGalleryLayout", "cover");

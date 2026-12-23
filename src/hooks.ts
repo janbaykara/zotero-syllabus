@@ -15,6 +15,7 @@ import { zoteroCache } from "@janbaykara/zotero-cache";
 import { FEATURE_FLAG } from "./modules/featureFlags";
 import { stashReadingListFile } from "./modules/readingListFileStash";
 import { registerUserGuideHelpMenu, showUserGuide } from "./modules/userGuide";
+import { maybeShowFeatureAnnouncements } from "./modules/featureAnnouncements";
 import { migrateCompactModeToItemDensity } from "./modules/react-zotero-sync/itemDensity";
 import { configureWorkspacePackages } from "./utils/configurePackages";
 
@@ -348,11 +349,14 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
     ztoolkit.log("Error registering user guide help menu:", error);
   }
 
-  // First-run / outdated tour — wait for toolbar chrome to exist
-  Zotero.Promise.delay(800).then(() => {
-    void showUserGuide(win).catch((error) => {
+  // First-run / outdated tour, then new-feature popups — wait for toolbar chrome to exist
+  Zotero.Promise.delay(800).then(async () => {
+    try {
+      await showUserGuide(win);
+    } catch (error) {
       ztoolkit.log("Error showing user guide:", error);
-    });
+    }
+    await maybeShowFeatureAnnouncements(win);
   });
 }
 

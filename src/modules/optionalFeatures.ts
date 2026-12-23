@@ -93,6 +93,16 @@ export function applyOptionalFeatureChoices(
   chromeRefresh?.();
 }
 
+export function setOptionalFeatureEnabled(
+  id: OptionalFeatureId,
+  enabled: boolean,
+): void {
+  const key = ENABLE_PREF[id];
+  setPref(key, enabled);
+  zoteroCache.invalidatePref(getPrefKey(key));
+  chromeRefresh?.();
+}
+
 export function isOptionalFeaturesPromptDone(): boolean {
   return !!getPrefValue("optionalFeaturesPromptDone");
 }

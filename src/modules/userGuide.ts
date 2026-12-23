@@ -15,6 +15,8 @@ import {
   type OptionalFeatureChoices,
   type OptionalFeatureId,
 } from "./optionalFeatures";
+import { guideStepDescription, type GuideImage } from "./guideContent";
+import { markAllFeatureAnnouncementsSeen } from "./featureAnnouncements";
 import {
   getLibraryElement,
   getSelectedCollection,
@@ -58,37 +60,6 @@ const FINISH_COMMUNITY_LINKS: {
 
 /** Last MenuManager ID returned by registerMenu (CSS-escaped pluginID-menuID). */
 let registeredHelpMenuID: string | null = null;
-
-/** Packaged under addon/content/images/guide/ for chrome:// access in the tour. */
-type GuideImage =
-  | "classes.png"
-  | "module.png"
-  | "drag-drop.gif"
-  | "editing.png"
-  | "reading.png"
-  | "gallery.png"
-  | "home.png"
-  | "home-annotations.png";
-
-function guideChromeUrl(filename: GuideImage): string {
-  return `chrome://${config.addonRef}/content/images/guide/${filename}`;
-}
-
-/** GuideHelper descriptions are HTML (XUL html: namespace), same pattern as Better Notes. */
-function guideStepDescription(
-  messageId: FluentMessageId,
-  image?: GuideImage,
-  width = 320,
-): string {
-  const text = getString(messageId);
-  if (!image) {
-    return text;
-  }
-  return `<html:img src="${guideChromeUrl(image)}" style="width: ${width}px; max-width: 100%; height: auto; display: block; margin: 0 auto 12px; border-radius: 4px;"></html:img>
-<html:span style="width: ${width}px; max-width: 100%; display: block; text-align: left;">
-  ${text}
-</html:span>`;
-}
 
 function guideCommunityLinksHtml(width = 320): string {
   const anchors = FINISH_COMMUNITY_LINKS.map(
@@ -667,12 +638,20 @@ function showcaseFeatures(): ShowcaseFeature[] {
       image: "reading.png",
     });
   }
-  features.push({
-    id: "annotations",
-    titleId: "optional-features-annotations-title",
-    descId: "optional-features-annotations-desc",
-    image: "home-annotations.png",
-  });
+  features.push(
+    {
+      id: "annotations",
+      titleId: "optional-features-annotations-title",
+      descId: "optional-features-annotations-desc",
+      image: "home-annotations.png",
+    },
+    {
+      id: "curriculum",
+      titleId: "optional-features-curriculum-title",
+      descId: "optional-features-curriculum-desc",
+      image: "curriculum.png",
+    },
+  );
   return features;
 }
 
@@ -802,6 +781,8 @@ async function showOptionalFeaturesShowcase(
     return;
   }
   applyOptionalFeatureChoices(choices);
+  // The showcase already covered every off-by-default feature.
+  markAllFeatureAnnouncementsSeen();
 }
 
 async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {

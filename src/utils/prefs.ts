@@ -48,6 +48,7 @@ export const PLUGIN_PREF_DEFAULTS: {
   myAnnotationsCopyBlockquote: false,
   myAnnotationsCopyCiteKey: false,
   optionalFeaturesPromptDone: false,
+  seenFeatureAnnouncements: "",
   latestTourVersion: 0,
   latestGalleryTourVersion: 0,
   defaultGalleryLayout: "cover",
