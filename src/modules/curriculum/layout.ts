@@ -464,24 +464,8 @@ function resolveIncomingAnchor(target: LayoutNode): Point {
   };
 }
 
+/** Matches the out-port drawn on the node's right edge (`NodePort`). */
 function resolveOutgoingAnchor(source: LayoutNode): Point {
-  if (source.childLayout && source.childLayout.exitNodeIds.length > 0) {
-    const exits = source.childLayout.nodes.filter((n) =>
-      source.childLayout!.exitNodeIds.includes(n.id),
-    );
-    if (exits.length > 0) {
-      const rightmost = exits.reduce((best, cur) =>
-        cur.x + cur.width > best.x + best.width ? cur : best,
-      );
-      const midY =
-        exits.reduce((sum, n) => sum + n.y + nodeAnchorOffsetY(n.height), 0) /
-        exits.length;
-      return {
-        x: source.x + FRAME_PADDING + rightmost.x + rightmost.width,
-        y: source.y + FRAME_HEADER_H + FRAME_PADDING + midY,
-      };
-    }
-  }
   return {
     x: source.x + source.width,
     y: source.y + nodeAnchorOffsetY(source.height),
