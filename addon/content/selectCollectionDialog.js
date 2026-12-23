@@ -50,15 +50,27 @@ function isDisabledItem(item) {
   return (io.disabledItemKeys || []).includes(item.key);
 }
 
+var defaultAcceptLabel;
+
 function updateAcceptState() {
   const accept = dialogElement().getButton("accept");
+  const labels = io.acceptLabels;
+  if (labels && defaultAcceptLabel === undefined) {
+    defaultAcceptLabel = accept.label;
+  }
   const item = selectedItem();
   if (item) {
     accept.disabled = isDisabledItem(item);
+    if (labels) {
+      accept.label = labels.item;
+    }
     return;
   }
   const collection = selectedCollection();
   accept.disabled = !collection || isDisabledCollection(collection);
+  if (labels) {
+    accept.label = collection ? labels.collection : defaultAcceptLabel;
+  }
 }
 
 var doLoad = async function () {

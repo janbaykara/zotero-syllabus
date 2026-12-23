@@ -3,7 +3,6 @@
  * collection selector modelled on Zotero's Select Items dialog, and resolves
  * with the picked collection or curriculum map.
  */
-
 export type AddNodeChoice =
   | { type: "collection"; key: string }
   | { type: "item"; key: string }
@@ -17,6 +16,11 @@ export type AddNodeDialogOptions = {
   disabledItemKeys?: readonly string[];
   /** Maps offered by the dialog's "Embed curriculum map…" button. */
   curricula: ReadonlyArray<{ key: string; name: string; disabled: boolean }>;
+  /**
+   * Accept-button labels that follow the selection. Omit to keep the default
+   * "Select" label.
+   */
+  acceptLabels?: { collection: string; item: string };
 };
 
 export async function openAddNodeDialog(
@@ -32,6 +36,7 @@ export async function openAddNodeDialog(
     disabledCollectionKeys: [...options.disabledCollectionKeys],
     disabledItemKeys: [...(options.disabledItemKeys ?? [])],
     curricula: options.curricula.map((c) => ({ ...c })),
+    acceptLabels: options.acceptLabels ? { ...options.acceptLabels } : null,
     deferred,
     dataOut: null as AddNodeChoice | null,
   };

@@ -10,7 +10,7 @@ Turn on **Curriculum maps** in Preferences, then click **Curriculum** in the top
 ## Building a map
 
 1. Click **New map**. The **Select Collection** window opens straight away. It works like Zotero's **Add Item** window: your collection tree is on the left, and the items in the highlighted collection are previewed on the right.
-2. Highlight a collection on the left (or click an individual item on the right) and click **Select** (or double-click an item). **Select** stays disabled for collections or items already on the map. Collections appear as a row of covers with titles and authors, in your personal reading order; individual items appear as single-item nodes.
+2. Highlight a collection on the left (or click an individual item on the right) and click **Add collection** or **Add item** (or double-click an item). The button names what will be added, and stays disabled for collections or items already on the map. Collections appear as a row of covers with titles and authors, in your personal reading order; individual items appear as single-item nodes.
 3. Click the blue dot on a node's right edge to add what comes next. The new node is connected to it automatically.
 4. To connect two nodes that are already on the map, press and hold the blue dot and drag. An arrow follows the pointer and snaps to whichever node you are over; release to connect. Press Escape or release over empty space to cancel. Connections that would create a loop are refused.
 5. Use **Add collection / item** in the toolbar to add a node that does not follow from anything yet, such as a second starting point.

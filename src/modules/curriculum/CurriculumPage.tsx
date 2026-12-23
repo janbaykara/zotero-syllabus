@@ -2056,6 +2056,10 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
             disabled:
               disallowed.has(c.noteKey) || onMapCurricula.has(c.noteKey),
           })),
+        acceptLabels: {
+          collection: getString("select-collection-accept-collection"),
+          item: getString("select-collection-accept-item"),
+        },
       });
       if (!choice) {
         return;

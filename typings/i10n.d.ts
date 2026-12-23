@@ -711,6 +711,8 @@ export type FluentMessageId =
   | 'schedule-settings-title'
   | 'schedule-this-week'
   | 'schedule-window-empty'
+  | 'select-collection-accept-collection'
+  | 'select-collection-accept-item'
   | 'select-collection-dialog'
   | 'select-collection-window'
   | 'settings-add-priority'
