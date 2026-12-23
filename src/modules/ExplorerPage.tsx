@@ -598,7 +598,7 @@ function ExplorerConfigureMenu({
                     setDropIndex(index);
                     const handle = event.currentTarget as HTMLElement;
                     const row = handle.closest("li");
-                    if (row instanceof HTMLElement) {
+                    if (row) {
                       try {
                         const rect = row.getBoundingClientRect();
                         const ghost = row.cloneNode(true) as HTMLElement;

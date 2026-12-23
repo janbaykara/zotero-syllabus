@@ -358,7 +358,7 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
 
 async function onLibraryViewLoad(
   win: _ZoteroTypes.MainWindow,
-  libraryView: { loaded?: boolean },
+  libraryView: { loaded?: boolean; collectionsView?: unknown },
 ): Promise<void> {
   try {
     SyllabusManager.onLibraryViewLoad(win, libraryView);

@@ -13,6 +13,7 @@ import { useBooleanPref } from "./react-zotero-sync/booleanPref";
 import type { AnnotationsQuoteOrder } from "./explorerQueries";
 import { AnnotationColorFilter } from "./AnnotationColorFilter";
 import { AnnotationTagFilter } from "./AnnotationTagFilter";
+import { asDomElement, asDomNode } from "../utils/domNodes";
 import {
   ANNOTATION_COLOR_FILTER_FEED,
   ANNOTATION_TAG_FILTER_FEED,
@@ -97,19 +98,19 @@ export function MyAnnotationsMenu({
     }
     const onPointerDown = (event: MouseEvent) => {
       const root = rootRef.current;
-      if (!root || !(event.target instanceof Node)) {
+      const target = asDomNode(event.target);
+      if (!root || !target) {
         return;
       }
       // Keep the options menu open while using the native tags-box popup.
       if (
-        event.target instanceof Element &&
-        event.target.closest(
+        asDomElement(target)?.closest(
           ".syllabus-annotation-tag-filter-popup, .tags-popup",
         )
       ) {
         return;
       }
-      if (!root.contains(event.target)) {
+      if (!root.contains(target)) {
         setOpen(false);
       }
     };

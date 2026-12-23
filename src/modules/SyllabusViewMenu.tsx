@@ -31,6 +31,7 @@ import { AnnotationTagFilter } from "./AnnotationTagFilter";
 import { useViewQuoteOrder } from "./myAnnotationsPrefs";
 import { useShowItemsWithoutAnnotations } from "./showItemsWithoutAnnotations";
 import { useShowClassNotes } from "./showClassNotes";
+import { asDomElement, asDomNode } from "../utils/domNodes";
 import {
   GalleryPrefCheckbox,
   GallerySaveGlobalButton,
@@ -412,12 +413,14 @@ function pointInRect(x: number, y: number, rect: DOMRect): boolean {
 
 function eventInMenu(event: MouseEvent, root: HTMLElement): boolean {
   if (
-    event.target instanceof Element &&
-    event.target.closest(".syllabus-annotation-tag-filter-popup, .tags-popup")
+    asDomElement(event.target)?.closest(
+      ".syllabus-annotation-tag-filter-popup, .tags-popup",
+    )
   ) {
     return true;
   }
-  if (event.target instanceof Node && root.contains(event.target)) {
+  const target = asDomNode(event.target);
+  if (target && root.contains(target)) {
     return true;
   }
   const { clientX: x, clientY: y } = event;

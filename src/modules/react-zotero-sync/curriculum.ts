@@ -1,8 +1,20 @@
+import { useMemo } from "preact/hooks";
 import { useAtomValue } from "jotai";
 import {
   atomFamilyFromExternal,
   atomFromExternal,
+  subscribeNotifier,
 } from "@janbaykara/zotero-jotai-state";
+import { isObjectLifecycleEvent } from "@janbaykara/zotero-cache";
+import {
+  getCollectionByKey,
+  getOrderedCollectionItems,
+} from "../curriculum/curriculumData";
+import { subscribePersonalReadingOrderChanges } from "../personalReadingOrder";
+import {
+  collectionHasSyllabusNote,
+  subscribeToSyllabusDocumentChanges,
+} from "../syllabusNote";
 import {
   getCurriculumGeneration,
   getCurriculumRecord,
@@ -41,6 +53,116 @@ export function useCurriculumGeneration(): number {
 
 export function useCurriculaForLibrary(libraryID: number): CurriculumRecord[] {
   return useAtomValue(curriculaForLibraryAtom(libraryID)) ?? [];
+}
+
+/** Collection membership, syllabus notes, and Personal Reading Order. */
+function subscribeCurriculumCollectionSources(
+  onStoreChange: () => void,
+): () => void {
+  const unsubNotifier = subscribeNotifier(
+    ["item", "collection-item", "collection"],
+    (event, type) => {
+      if (type === "item" && !isObjectLifecycleEvent(event)) {
+        return;
+      }
+      onStoreChange();
+    },
+  );
+  const unsubDocuments = subscribeToSyllabusDocumentChanges(onStoreChange);
+  const unsubPro = subscribePersonalReadingOrderChanges(onStoreChange);
+  return () => {
+    unsubNotifier();
+    unsubDocuments();
+    unsubPro();
+  };
+}
+
+const orderedCollectionItemIdsAtom = atomFamilyFromExternal(
+  (collectionId: number) => ({
+    getSnapshot: () => {
+      const collection = collectionId
+        ? Zotero.Collections.get(collectionId) || null
+        : null;
+      return collection && !collection.deleted
+        ? getOrderedCollectionItems(collection)
+            .map((item) => item.id)
+            .join(",")
+        : "";
+    },
+    subscribe: subscribeCurriculumCollectionSources,
+    initial: "",
+  }),
+);
+
+/** Live items of a curriculum collection node, in Personal Reading Order. */
+export function useOrderedCollectionItems(
+  collectionId: number | null | undefined,
+): Zotero.Item[] {
+  const ids = useAtomValue(orderedCollectionItemIdsAtom(collectionId ?? 0));
+  return useMemo(
+    () =>
+      ids
+        ? ids
+            .split(",")
+            .map((id) => Zotero.Items.get(Number(id)))
+            .filter((item): item is Zotero.Item => Boolean(item))
+        : [],
+    [ids],
+  );
+}
+
+export type CurriculumCollectionFacts = ReadonlyMap<
+  string,
+  { itemCount: number; isSyllabus: boolean }
+>;
+
+/** `libraryID|key,key,…` — the collections a curriculum layout references. */
+const curriculumCollectionFactsAtom = atomFamilyFromExternal(
+  (familyKey: string) => ({
+    getSnapshot: () => {
+      const sep = familyKey.indexOf("|");
+      const libraryID = Number(familyKey.slice(0, sep));
+      const keys = familyKey
+        .slice(sep + 1)
+        .split(",")
+        .filter(Boolean);
+      const facts: Array<[string, number, boolean]> = [];
+      for (const key of keys) {
+        const collection = getCollectionByKey(libraryID, key);
+        if (collection) {
+          facts.push([
+            key,
+            getOrderedCollectionItems(collection).length,
+            collectionHasSyllabusNote(collection.id),
+          ]);
+        }
+      }
+      return JSON.stringify(facts);
+    },
+    subscribe: subscribeCurriculumCollectionSources,
+    initial: "[]",
+  }),
+);
+
+/**
+ * Item counts and syllabus flags for the given collection keys, for sizing
+ * curriculum nodes. Missing collections are absent from the map.
+ */
+export function useCurriculumCollectionFacts(
+  libraryID: number,
+  collectionKeys: readonly string[],
+): CurriculumCollectionFacts {
+  const familyKey = `${libraryID}|${[...new Set(collectionKeys)].sort().join(",")}`;
+  const json = useAtomValue(curriculumCollectionFactsAtom(familyKey));
+  return useMemo(() => {
+    const map = new Map<string, { itemCount: number; isSyllabus: boolean }>();
+    for (const [key, itemCount, isSyllabus] of JSON.parse(json) as Array<
+      [string, number, boolean]
+    >) {
+      map.set(key, { itemCount, isSyllabus });
+    }
+    return map;
+  }, [json]);
 }
 
 export function useCurriculumRecord(

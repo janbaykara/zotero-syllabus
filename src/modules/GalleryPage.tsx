@@ -190,6 +190,7 @@ import {
 import { AddReadingButton } from "./AddReadingButton";
 import { pickAndAddItemsToCollection } from "./addItemsToClass";
 import { collectionLibraryIsEditable } from "../utils/zotero";
+import { asDomElement, asDomNode } from "../utils/domNodes";
 
 export type GalleryPageProps = {
   viewKey: string;
@@ -2193,18 +2194,18 @@ function GalleryPageHeader({
         return;
       }
       const root = rootRef.current;
-      if (!root || !(event.target instanceof Node)) {
+      const target = asDomNode(event.target);
+      if (!root || !target) {
         return;
       }
       if (
-        event.target instanceof Element &&
-        event.target.closest(
+        asDomElement(target)?.closest(
           ".syllabus-annotation-tag-filter-popup, .tags-popup",
         )
       ) {
         return;
       }
-      if (!root.contains(event.target)) {
+      if (!root.contains(target)) {
         setOpen(false);
       }
     };

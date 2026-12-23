@@ -1,3 +1,5 @@
+import { asDomElement } from "./domNodes";
+
 const SKIP_TARGET_SELECTOR = "input, textarea, iframe";
 const ITEM_MENU_ID = "zotero-itemmenu";
 
@@ -67,13 +69,7 @@ function elementFromEventTarget(
   if (fallbackElement) {
     return fallbackElement;
   }
-  if (event.currentTarget instanceof Element) {
-    return event.currentTarget;
-  }
-  if (event.target instanceof Element) {
-    return event.target;
-  }
-  return null;
+  return asDomElement(event.currentTarget) ?? asDomElement(event.target);
 }
 
 /**

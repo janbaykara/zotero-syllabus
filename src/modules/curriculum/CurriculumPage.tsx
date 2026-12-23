@@ -56,9 +56,10 @@ import { useZoteroSyllabusMetadata } from "../react-zotero-sync/syllabusMetadata
 import { SyllabusManager, type ItemSyllabusAssignment } from "../syllabus";
 import { classByNumber } from "../../utils/schemas";
 import {
-  collectionHasSyllabusNote,
-  getCollectionDocument,
-} from "../syllabusNote";
+  useCollectionHasSyllabus,
+  useCollectionSyllabusDocument,
+} from "../react-zotero-sync/collectionDocument";
+import { useZoteroCollectionTitle } from "../react-zotero-sync/collectionTitle";
 import { getSyllabusItemProgress } from "../pinned";
 import { openAddNodeDialog } from "./selectCollectionDialog";
 import { useCurriculumDisplayMode } from "./curriculumPrefs";
@@ -110,7 +111,11 @@ import {
   openItemBestAttachment,
   selectItemInZotero,
 } from "./curriculumData";
-import { useCurriculaForLibrary } from "../react-zotero-sync/curriculum";
+import {
+  useCurriculaForLibrary,
+  useCurriculumCollectionFacts,
+  useOrderedCollectionItems,
+} from "../react-zotero-sync/curriculum";
 import { usePersonalReadingOrderGeneration } from "../react-zotero-sync/personalReadingOrder";
 
 const MIN_SCALE = 0.2;
@@ -609,10 +614,7 @@ function CollectionNodeCard(props: NodeCardProps) {
     () => (collectionKey ? getCollectionByKey(libraryID, collectionKey) : null),
     [libraryID, collectionKey],
   );
-  const items = useMemo(
-    () => (collection ? getOrderedCollectionItems(collection) : []),
-    [collection],
-  );
+  const items = useOrderedCollectionItems(collection?.id);
   const visibleItems = items.slice(0, MAX_VISIBLE_COVERS);
   const overflowCount = Math.max(0, items.length - MAX_VISIBLE_COVERS);
   const isActive = highlights.activeNodeIds.has(layoutNode.id);
@@ -649,13 +651,12 @@ function CollectionNodeCard(props: NodeCardProps) {
     () => items.find((item) => item.key === recentItemKey)?.id ?? null,
     [items, recentItemKey],
   );
+  const [collectionTitle] = useZoteroCollectionTitle(collection?.id ?? 0);
   const name = collection
-    ? collection.name
+    ? collectionTitle || collection.name
     : getString("curriculum-missing-collection");
-  const isSyllabus = useMemo(
-    () => (collection ? collectionHasSyllabusNote(collection.id) : false),
-    [collection],
-  );
+  const isSyllabus = useCollectionHasSyllabus(collection?.id);
+  const syllabusDocument = useCollectionSyllabusDocument(collection?.id ?? 0);
   const isExpanded = expandedNodeIds.has(layoutNode.id);
   const isCompact = displayMode === "compact";
   const compactRef = useMeasureCompactHeight(
@@ -668,11 +669,12 @@ function CollectionNodeCard(props: NodeCardProps) {
   const proGen = usePersonalReadingOrderGeneration();
   const syllabusProgress = useMemo(() => {
     void proGen;
+    void syllabusDocument;
     if (!isSyllabus || !collection) {
       return null;
     }
     return getSyllabusItemProgress(collection);
-  }, [isSyllabus, collection, proGen]);
+  }, [isSyllabus, collection, proGen, syllabusDocument]);
   const allItemsRead = useMemo(() => {
     void proGen;
     if (!collection || items.length === 0) {
@@ -691,15 +693,14 @@ function CollectionNodeCard(props: NodeCardProps) {
       ? layoutNode.node.completed
       : undefined;
   const isCompleted = manualCompleted ?? allItemsRead;
-  const syllabusMetaText = useMemo(() => {
-    if (!isSyllabus || !collection) {
-      return "";
-    }
-    const doc = getCollectionDocument(collection.id);
-    return [doc.courseCode?.trim(), doc.institution?.trim()]
-      .filter(Boolean)
-      .join(" · ");
-  }, [isSyllabus, collection]);
+  const syllabusMetaText = isSyllabus
+    ? [
+        syllabusDocument.courseCode?.trim(),
+        syllabusDocument.institution?.trim(),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   const renderCoverTile = (item: Zotero.Item) =>
     mountCovers && collection ? (
       <GalleryTile
@@ -1844,21 +1845,31 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     );
   }, []);
 
+  const collectionKeys = useMemo(
+    () =>
+      curricula.flatMap((c) =>
+        c.document.nodes.flatMap((node) =>
+          node.kind === "collection" ? [node.collectionKey] : [],
+        ),
+      ),
+    [curricula],
+  );
+  const collectionFacts = useCurriculumCollectionFacts(
+    libraryID,
+    collectionKeys,
+  );
+
   const layout = useMemo(() => {
     if (!activeRecord) {
       return null;
     }
     return layoutCurriculum(activeRecord.noteKey, {
       getDocument,
-      getCollectionItemCount: (collectionKey) => {
-        const col = getCollectionByKey(libraryID, collectionKey);
-        return col ? getOrderedCollectionItems(col).length : null;
-      },
+      getCollectionItemCount: (collectionKey) =>
+        collectionFacts.get(collectionKey)?.itemCount ?? null,
       hasItem: (itemKey) => Boolean(getItemByKey(libraryID, itemKey)),
-      isSyllabusCollection: (collectionKey) => {
-        const col = getCollectionByKey(libraryID, collectionKey);
-        return col ? collectionHasSyllabusNote(col.id) : false;
-      },
+      isSyllabusCollection: (collectionKey) =>
+        collectionFacts.get(collectionKey)?.isSyllabus ?? false,
       isNodeExpanded: (nodeId) => expandedNodeIds.has(nodeId),
       getMeasuredBodyHeight: (nodeId) =>
         measuredBodies.get(
@@ -1869,6 +1880,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   }, [
     activeRecord,
     getDocument,
+    collectionFacts,
     libraryID,
     displayMode,
     expandedNodeIds,

@@ -602,7 +602,7 @@ export function ClassGroupComponent({
     // after last), matching the Home configure popover — not both
     // "after this" and "before next" in the same gap.
     const root = e.currentTarget.parentElement;
-    if (root instanceof HTMLElement) {
+    if (root) {
       updateDropIndicatorFromY(e.clientY, root);
     }
   };

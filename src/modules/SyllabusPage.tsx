@@ -1401,7 +1401,7 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
       void openZoteroItemContextMenu(
         entry.item,
         e,
-        el instanceof Element ? el : null,
+        el ?? null,
       );
       return;
     }
@@ -3364,7 +3364,7 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
                                       const root =
                                         e.currentTarget.parentElement
                                           ?.parentElement;
-                                      if (!(root instanceof HTMLElement)) {
+                                      if (!root) {
                                         return;
                                       }
                                       const cards = Array.from(

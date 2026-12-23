@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Plus, X } from "lucide-preact";
 import { getString } from "../utils/locale";
 import { confirmPrompt, promptText } from "../utils/window";
+import { asDomNode } from "../utils/domNodes";
 import {
   applyMyAnnotationsSavedView,
   createMyAnnotationsSavedView,
@@ -60,11 +61,8 @@ export function MyAnnotationsSavedViews({
     }
     const onPointerDown = (event: MouseEvent) => {
       const root = menuRef.current;
-      if (
-        !root ||
-        !(event.target instanceof Node) ||
-        root.contains(event.target)
-      ) {
+      const target = asDomNode(event.target);
+      if (!root || !target || root.contains(target)) {
         return;
       }
       setMenu(null);

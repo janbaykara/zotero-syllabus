@@ -1134,7 +1134,7 @@ export class SyllabusManager {
    */
   static onLibraryViewLoad(
     win: _ZoteroTypes.MainWindow,
-    libraryView: { loaded?: boolean },
+    libraryView: { loaded?: boolean; collectionsView?: unknown },
   ) {
     ztoolkit.log("SyllabusManager.onLibraryViewLoad", win);
     try {
@@ -1142,6 +1142,7 @@ export class SyllabusManager {
     } catch (error) {
       ztoolkit.log("Error applying managed collection chrome:", error);
     }
+    this.hookCollectionSelect(win, libraryView.collectionsView);
     if (libraryView === getActiveLibraryView(win)) {
       this.ensureItemsToolbarChrome(win);
     }
@@ -1298,13 +1299,14 @@ export class SyllabusManager {
       | (_ZoteroTypes.MainWindow & {
           __syllabusViewTabEpoch?: number;
           __syllabusViewTabListener?: NodeJS.Timeout | null;
+          __syllabusViewTabCheck?: (() => void) | null;
         })
       | null;
     const epoch = this.bumpViewTabListenerEpoch(win);
     let selectedViewKey = getSelectedViewScope().viewKey;
     let currentTabId = win?.Zotero_Tabs?.selectedID || "";
     let libraryViewKey = getActiveLibraryViewKey();
-    const interval = setInterval(() => {
+    const check = () => {
       try {
         if (SyllabusManager.getViewTabListenerEpoch(win) !== epoch) {
           return;
@@ -1350,7 +1352,8 @@ export class SyllabusManager {
       } catch (error) {
         ztoolkit.log("Error in syllabus view tab listener:", error);
       }
-    }, 300);
+    };
+    const interval = setInterval(check, 300);
     this.syllabusViewTabListener = interval;
     if (win) {
       // Clear any handle stored by a previous module instance, then publish ours.
@@ -1361,7 +1364,42 @@ export class SyllabusManager {
         clearInterval(win.__syllabusViewTabListener);
       }
       win.__syllabusViewTabListener = interval;
+      win.__syllabusViewTabCheck = check;
+      this.hookCollectionSelect(win, win.ZoteroPane?.collectionsView);
     }
+  }
+
+  /**
+   * Re-sync as soon as a collection tree selects, instead of on the next poll
+   * (otherwise the old collection's view can show under the new selection).
+   * Hooked once per tree; the hook calls whichever check is current, so plugin
+   * reloads do not stack listeners.
+   */
+  static hookCollectionSelect(
+    win: _ZoteroTypes.MainWindow,
+    collectionsView: unknown,
+  ) {
+    const view = collectionsView as
+      | {
+          onSelect?: { addListener?: (listener: () => void) => void };
+          __syllabusSelectHooked?: boolean;
+        }
+      | null
+      | undefined;
+    if (
+      typeof view?.onSelect?.addListener !== "function" ||
+      view.__syllabusSelectHooked
+    ) {
+      return;
+    }
+    view.__syllabusSelectHooked = true;
+    view.onSelect.addListener(() => {
+      (
+        win as _ZoteroTypes.MainWindow & {
+          __syllabusViewTabCheck?: (() => void) | null;
+        }
+      ).__syllabusViewTabCheck?.();
+    });
   }
 
   static setupSyllabusViewReloadListener() {
@@ -1384,8 +1422,12 @@ export class SyllabusManager {
     const win = Zotero.getMainWindow() as
       | (_ZoteroTypes.MainWindow & {
           __syllabusViewTabListener?: NodeJS.Timeout | null;
+          __syllabusViewTabCheck?: (() => void) | null;
         })
       | null;
+    if (win) {
+      win.__syllabusViewTabCheck = null;
+    }
     const stored = win?.__syllabusViewTabListener;
     if (stored) {
       clearInterval(stored);

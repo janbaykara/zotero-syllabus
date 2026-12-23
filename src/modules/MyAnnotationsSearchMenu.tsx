@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Search, X } from "lucide-preact";
 import { twMerge } from "tailwind-merge";
 import { getString } from "../utils/locale";
+import { asDomNode } from "../utils/domNodes";
 import type { FluentMessageId } from "../../typings/i10n";
 import type { MyAnnotationsSearchScope } from "./myAnnotationsPrefs";
 
@@ -43,10 +44,11 @@ export function MyAnnotationsSearchMenu({
     }
     const onPointerDown = (event: MouseEvent) => {
       const root = rootRef.current;
-      if (!root || !(event.target instanceof Node)) {
+      const target = asDomNode(event.target);
+      if (!root || !target) {
         return;
       }
-      if (!root.contains(event.target)) {
+      if (!root.contains(target)) {
         setOpen(false);
       }
     };
