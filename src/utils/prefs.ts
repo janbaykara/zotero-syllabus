@@ -60,6 +60,7 @@ export const PLUGIN_PREF_DEFAULTS: {
   defaultAnnotationTagFilter: "",
   myAnnotationsLayout: "grid",
   curriculumDisplayMode: "cover",
+  curriculumSelectedNoteKey: "",
   myAnnotationsSort: "lastRead",
   myAnnotationsGroupBy: "none",
   myAnnotationsOrder: "newestLast",

@@ -25,6 +25,7 @@ pref("defaultAnnotationColorFilter", "");
 pref("defaultAnnotationTagFilter", "");
 pref("myAnnotationsLayout", "grid");
 pref("curriculumDisplayMode", "cover");
+pref("curriculumSelectedNoteKey", "");
 pref("myAnnotationsSort", "lastRead");
 pref("myAnnotationsGroupBy", "none");
 pref("myAnnotationsOrder", "newestLast");

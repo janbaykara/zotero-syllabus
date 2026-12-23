@@ -34,6 +34,7 @@ declare namespace _ZoteroTypes {
       "defaultAnnotationTagFilter": string;
       "myAnnotationsLayout": string;
       "curriculumDisplayMode": string;
+      "curriculumSelectedNoteKey": string;
       "myAnnotationsSort": string;
       "myAnnotationsGroupBy": string;
       "myAnnotationsOrder": string;

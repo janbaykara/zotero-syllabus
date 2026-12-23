@@ -69,7 +69,11 @@ import {
 import { useZoteroCollectionTitle } from "../react-zotero-sync/collectionTitle";
 import { getSyllabusItemProgress } from "../pinned";
 import { openAddNodeDialog } from "./selectCollectionDialog";
-import { useCurriculumDisplayMode } from "./curriculumPrefs";
+import {
+  getLastSelectedCurriculumKey,
+  setLastSelectedCurriculumKey,
+  useCurriculumDisplayMode,
+} from "./curriculumPrefs";
 import { getItemCreatorLine } from "../../utils/items";
 import { openZoteroItemContextMenu } from "../../utils/itemContextMenu";
 import { getString } from "../../utils/locale";
@@ -2566,9 +2570,13 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   // Subscribe to PRO changes so cover ordering updates live.
   usePersonalReadingOrderGeneration();
 
-  const [activeKey, setActiveKey] = useState<string | null>(
-    () => curricula[0]?.noteKey ?? null,
-  );
+  const [activeKey, setActiveKey] = useState<string | null>(() => {
+    const saved = getLastSelectedCurriculumKey(libraryID);
+    if (saved && curricula.some((c) => c.noteKey === saved)) {
+      return saved;
+    }
+    return curricula[0]?.noteKey ?? null;
+  });
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [camera, setCamera] = useState<Camera>({
     x: INITIAL_OFFSET,
@@ -2592,9 +2600,20 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
       return;
     }
     if (!activeKey || !curricula.some((c) => c.noteKey === activeKey)) {
-      setActiveKey(curricula[0].noteKey);
+      const saved = getLastSelectedCurriculumKey(libraryID);
+      const next =
+        saved && curricula.some((c) => c.noteKey === saved)
+          ? saved
+          : curricula[0].noteKey;
+      setActiveKey(next);
     }
-  }, [curricula, activeKey]);
+  }, [curricula, activeKey, libraryID]);
+
+  useEffect(() => {
+    if (activeKey && curricula.some((c) => c.noteKey === activeKey)) {
+      setLastSelectedCurriculumKey(libraryID, activeKey);
+    }
+  }, [libraryID, activeKey, curricula]);
 
   const recordsByKey = useMemo(() => {
     const map = new Map<string, CurriculumRecord>();
