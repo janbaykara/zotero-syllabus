@@ -143,6 +143,41 @@ function resolveItemIds(ids: number[]): Zotero.Item[] {
   return items;
 }
 
+/** Class done checkbox shown before the class label in segment headers. */
+function ClassDoneCheckbox({
+  collectionId,
+  classNumber,
+}: {
+  collectionId: number;
+  classNumber: number;
+}) {
+  const classIsDone = useClassReadingDone(collectionId, classNumber);
+  const label = getString(classIsDone ? "mark-not-done" : "mark-done");
+  return (
+    <input
+      type="checkbox"
+      className="syllabus-explorer-class-segment-check"
+      checked={classIsDone}
+      title={label}
+      aria-label={label}
+      onClick={(e) => e.stopPropagation()}
+      onChange={async (e) => {
+        e.stopPropagation();
+        try {
+          await SyllabusManager.setClassStatus(
+            collectionId,
+            classNumber,
+            classIsDone ? null : "done",
+            "page",
+          );
+        } catch (error) {
+          ztoolkit.log("Error toggling class status:", error);
+        }
+      }}
+    />
+  );
+}
+
 function ClassSegmentHeader({
   collectionId,
   classNumber,
@@ -154,8 +189,6 @@ function ClassSegmentHeader({
   classMeta: SyllabusClassGroup["syllabusMetadata"];
   onOpen: () => void;
 }) {
-  const classIsDone = useClassReadingDone(collectionId, classNumber);
-
   if (classNumber == null) {
     return (
       <button
@@ -184,20 +217,15 @@ function ClassSegmentHeader({
   const readingDate = classMeta?.readingDate;
 
   return (
-    <button
-      type="button"
-      className="syllabus-explorer-class-segment-header"
-      onClick={onOpen}
-    >
+    <div className="syllabus-explorer-class-segment-header">
       <div className="syllabus-explorer-class-segment-kicker">
+        <ClassDoneCheckbox
+          collectionId={collectionId}
+          classNumber={classNumber}
+        />
         {title ? (
           <span className="syllabus-explorer-class-segment-label">
             {className}
-          </span>
-        ) : null}
-        {classIsDone ? (
-          <span className="syllabus-explorer-class-segment-done">
-            {getString("status-done")}
           </span>
         ) : null}
         {readingDate ? (
@@ -206,22 +234,23 @@ function ClassSegmentHeader({
           </span>
         ) : null}
       </div>
-      <div className="syllabus-explorer-class-segment-title">
-        <div className="syllabus-explorer-class-segment-title-inner">
-          <GalleryGroupIcon spec={{ kind: "class" }} />
-          <span>{title || className}</span>
+      <button
+        type="button"
+        className="syllabus-explorer-class-segment-title-button"
+        onClick={onOpen}
+      >
+        <div className="syllabus-explorer-class-segment-title">
+          <div className="syllabus-explorer-class-segment-title-inner">
+            <GalleryGroupIcon spec={{ kind: "class" }} />
+            <span>{title || className}</span>
+          </div>
         </div>
-      </div>
-    </button>
+      </button>
+    </div>
   );
 }
 
 function SegmentHeader({ segment }: { segment: ExplorerShelfSegment }) {
-  const classIsDone = useClassReadingDone(
-    segment.collectionId,
-    segment.classNumber,
-  );
-  const done = classIsDone || Boolean(segment.done);
   const title = (
     <div className="syllabus-explorer-class-segment-title">
       <div className="syllabus-explorer-class-segment-title-inner">
@@ -232,20 +261,17 @@ function SegmentHeader({ segment }: { segment: ExplorerShelfSegment }) {
   );
   if (segment.onOpen) {
     return (
-      <button
-        type="button"
-        className="syllabus-explorer-class-segment-header"
-        onClick={segment.onOpen}
-      >
+      <div className="syllabus-explorer-class-segment-header">
         <div className="syllabus-explorer-class-segment-kicker">
+          {segment.classNumber != null && segment.collectionId != null ? (
+            <ClassDoneCheckbox
+              collectionId={segment.collectionId}
+              classNumber={segment.classNumber}
+            />
+          ) : null}
           {segment.label ? (
             <span className="syllabus-explorer-class-segment-label">
               {segment.label}
-            </span>
-          ) : null}
-          {done ? (
-            <span className="syllabus-explorer-class-segment-done">
-              {getString("status-done")}
             </span>
           ) : null}
           {segment.date ? (
@@ -254,8 +280,14 @@ function SegmentHeader({ segment }: { segment: ExplorerShelfSegment }) {
             </span>
           ) : null}
         </div>
-        {title}
-      </button>
+        <button
+          type="button"
+          className="syllabus-explorer-class-segment-title-button"
+          onClick={segment.onOpen}
+        >
+          {title}
+        </button>
+      </div>
     );
   }
   return (

@@ -4184,24 +4184,45 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   content: none;
 }
 
-button.syllabus-explorer-class-segment-header {
+.syllabus-explorer-class-segment-title-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
-button.syllabus-explorer-class-segment-header:hover
+.syllabus-explorer-class-segment-title-button:hover
   .syllabus-explorer-class-segment-title {
   color: var(--accent-blue, #1a6fb5);
 }
 
-button.syllabus-explorer-class-segment-header:focus-visible {
+.syllabus-explorer-class-segment-title-button:focus-visible {
   outline: 2px solid var(--accent-blue, #1a6fb5);
   outline-offset: 2px;
+}
+
+.syllabus-explorer-class-segment-check {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  cursor: pointer;
 }
 
 .syllabus-explorer-class-segment-kicker {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
+  align-content: flex-start;
+  align-self: start;
   gap: 0.35rem 0.65rem;
   /* Fallback when subgrid is unavailable / kicker is empty. */
   min-height: calc(11px * 1.2);
@@ -4291,14 +4312,6 @@ button.syllabus-explorer-class-segment-header:focus-visible {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fill-secondary, #8c8c8c);
-}
-
-.syllabus-explorer-class-segment-done {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #7b4ddb;
 }
 
 .syllabus-explorer-class-segment-date {

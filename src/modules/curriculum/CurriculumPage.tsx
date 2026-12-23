@@ -26,7 +26,6 @@ import {
 } from "preact/hooks";
 import type { JSX } from "preact";
 import {
-  Check,
   ExternalLink,
   Maximize2,
   Pencil,
@@ -903,10 +902,9 @@ function CollectionNodeCard(props: NodeCardProps) {
           }
           style={isCompact ? undefined : { height: `${headerHeight}px` }}
         >
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={isCompleted}
+          <input
+            type="checkbox"
+            checked={isCompleted}
             aria-label={getString(
               isCompleted
                 ? "curriculum-mark-collection-unread"
@@ -917,20 +915,18 @@ function CollectionNodeCard(props: NodeCardProps) {
                 ? "curriculum-mark-collection-unread"
                 : "curriculum-mark-collection-read",
             )}
-            className={
-              "appearance-none inline-flex items-center justify-center w-5 h-5 p-0 rounded-full border shrink-0 cursor-pointer transition-colors " +
-              (isCompleted
-                ? "bg-emerald-600 border-emerald-600 text-white"
-                : "bg-transparent border-neutral-400 dark:border-neutral-600 hover:border-emerald-500")
-            }
-            style={{ margin: 0, ...(isCompact ? { marginTop: "2px" } : null) }}
-            onClick={(e) => {
+            className="w-4 h-4 cursor-pointer shrink-0"
+            style={{ margin: 0, ...(isCompact ? { marginTop: "3px" } : null) }}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
               e.stopPropagation();
-              onToggleComplete(hostCurriculumKey, layoutNode.id, !isCompleted);
+              onToggleComplete(
+                hostCurriculumKey,
+                layoutNode.id,
+                e.currentTarget.checked,
+              );
             }}
-          >
-            {isCompleted ? <Check size={12} strokeWidth={3} /> : null}
-          </button>
+          />
           {collection ? (
             <button
               type="button"
@@ -1335,10 +1331,9 @@ function ItemNodeCard(props: NodeCardProps) {
           style={{ flex: "0 0 auto" }}
         >
           <div className="flex items-center gap-2" style={{ flex: "0 0 auto" }}>
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={isCompleted}
+            <input
+              type="checkbox"
+              checked={isCompleted}
               aria-label={getString(
                 isCompleted
                   ? "curriculum-mark-collection-unread"
@@ -1349,24 +1344,18 @@ function ItemNodeCard(props: NodeCardProps) {
                   ? "curriculum-mark-collection-unread"
                   : "curriculum-mark-collection-read",
               )}
-              className={
-                "appearance-none inline-flex items-center justify-center w-5 h-5 p-0 rounded-full border shrink-0 cursor-pointer transition-colors " +
-                (isCompleted
-                  ? "bg-emerald-600 border-emerald-600 text-white"
-                  : "bg-transparent border-neutral-400 dark:border-neutral-600 hover:border-emerald-500")
-              }
+              className="w-4 h-4 cursor-pointer shrink-0"
               style={{ margin: 0 }}
-              onClick={(e) => {
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => {
                 e.stopPropagation();
                 onToggleComplete(
                   hostCurriculumKey,
                   layoutNode.id,
-                  !isCompleted,
+                  e.currentTarget.checked,
                 );
               }}
-            >
-              {isCompleted ? <Check size={12} strokeWidth={3} /> : null}
-            </button>
+            />
             <span
               className="icon icon-css icon-item-type syllabus-gallery-group-icon shrink-0"
               data-item-type={item?.itemType || "document"}
