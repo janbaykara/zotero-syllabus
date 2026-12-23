@@ -391,11 +391,13 @@ function MeasuredBody({
   measureKey,
   onMeasure,
   padLeftForCheckboxes = false,
+  padTop = true,
   children,
 }: {
   measureKey: string;
   onMeasure: (key: string, height: number) => void;
   padLeftForCheckboxes?: boolean;
+  padTop?: boolean;
   children: preact.ComponentChildren;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -420,7 +422,7 @@ function MeasuredBody({
       data-reading-pack-root
       className="flex flex-col"
       style={{
-        paddingTop: `${COLLECTION_NODE_PADDING_TOP}px`,
+        paddingTop: padTop ? `${COLLECTION_NODE_PADDING_TOP}px` : 0,
         paddingBottom: `${COLLECTION_NODE_PADDING_BOTTOM}px`,
         paddingLeft: padLeftForCheckboxes ? "34px" : "14px",
         paddingRight: "14px",
@@ -974,16 +976,19 @@ function CollectionNodeCard(props: NodeCardProps) {
           <MeasuredBody
             measureKey={bodyMeasureKey(layoutNode.id, displayMode, isExpanded)}
             onMeasure={onMeasureBody}
-            padLeftForCheckboxes={displayMode === "card"}
+            padLeftForCheckboxes={
+              displayMode === "card" && !!collection && items.length > 0
+            }
+            padTop={!!collection && items.length > 0}
           >
-            {!collection ? (
-              <span className="text-sm text-neutral-500 leading-[52px]">
-                {getString("curriculum-missing-stub")}
-              </span>
-            ) : items.length === 0 ? (
-              <span className="text-sm text-neutral-500 leading-[52px]">
-                {getString("curriculum-empty-collection")}
-              </span>
+            {!collection || items.length === 0 ? (
+              <div className="flex items-center justify-center h-16 rounded-md border border-dashed border-neutral-300 dark:border-neutral-700 text-sm text-neutral-500 dark:text-neutral-400">
+                {getString(
+                  collection
+                    ? "curriculum-empty-collection"
+                    : "curriculum-missing-stub",
+                )}
+              </div>
             ) : isSyllabus && (displayMode === "card" || isExpanded) ? (
               <SyllabusNodeBody
                 collection={collection}
@@ -1110,7 +1115,7 @@ function ItemNodeCard(props: NodeCardProps) {
     layoutNode.node.kind === "item"
       ? Boolean(layoutNode.node.completed)
       : false;
-  const mountCovers = effectiveScale >= 0.45;
+  const mountCovers = effectiveScale >= COVER_MOUNT_SCALE_THRESHOLD;
   const measureKey = bodyMeasureKey(layoutNode.id, displayMode, false);
   const cardRef = useMeasureCompactHeight(true, measureKey, onMeasureBody);
   const [progress, setProgress] = useState<AttachmentReadingProgress | null>(
