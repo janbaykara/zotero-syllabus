@@ -1398,11 +1398,7 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
       if (typeof e.stopImmediatePropagation === "function") {
         e.stopImmediatePropagation();
       }
-      void openZoteroItemContextMenu(
-        entry.item,
-        e,
-        el ?? null,
-      );
+      void openZoteroItemContextMenu(entry.item, e, el ?? null);
       return;
     }
 
