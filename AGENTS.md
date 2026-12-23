@@ -47,6 +47,33 @@ Reusable chrome libraries live under [`packages/`](packages/README.md) (pnpm wor
 
 Prefer the Zotero Dev MCP (`user-@introfini/mcp-server-zotero-dev`) for live verification: plugin reload, prefs, DB, logs, UI/DOM/screenshots, and scaffold serve/build. Do not guess Zotero runtime behavior when a ping/reload/screenshot/log check would settle it. Details: `.cursor/rules/zotero-mcp.mdc`.
 
+### Accessing the debugging environment
+
+1. **Discover and ping:** call `GetDynamicTools` on `user-@introfini/mcp-server-zotero-dev`, then call `zotero_ping`. A healthy response confirms the Zotero version, dev profile path, and RDP port `6100`.
+2. **Build and reload:** after code changes, build (`pnpm run build` or `zotero_scaffold_build`) and call `zotero_plugin_reload` (or `zotero_plugin_install` if the temporary plugin isn't loaded yet).
+3. **Inspect live:** use `zotero_screenshot`, `zotero_read_logs`, `zotero_read_errors`, `zotero_get_dom_tree`, `zotero_inspect_element`, and `zotero_execute_js` (prefer dedicated tools before raw JS).
+4. **Dev profile isolation:** the dev environment uses the test profile configured in `.env` (`ZOTERO_PLUGIN_PROFILE_PATH`, e.g. `.../Zotero/Profiles/zg7z3kg0.testprofile`). Leave the user's main Zotero instance (`qrbt58wt.default`) alone.
+
+### Troubleshooting `ECONNREFUSED 127.0.0.1:6100`
+
+1. **Check whether dev Zotero is running and listening:**
+   ```sh
+   pgrep -fl "testprofile"
+   lsof -nP -iTCP:6100 -sTCP:LISTEN
+   ```
+   A running Zotero without `6100` is usually either the user's main profile or a dev profile where the MCP Bridge add-on is disabled.
+2. **Check whether `mcp-rdp@zotero.org` is disabled in the dev profile:** inspect `<dev-profile>/extensions.json`. If `mcp-rdp@zotero.org` has `"appDisabled": true` (common on Zotero 11 because the bridge declares `strict_max_version: "10.0.*"`), write `<dev-profile>/user.js` with:
+   ```js
+   user_pref("extensions.strictCompatibility", false);
+   user_pref("extensions.checkCompatibility.11.0", false);
+   ```
+   (match the installed Zotero `CFBundleShortVersionString` if newer than `11.0`), then relaunch the dev profile.
+3. **Launch dev Zotero detached on macOS:** do **not** rely on `nohup ... &` from a shell tool call (the child process may be terminated when the tool call exits). Launch it via macOS `open` so it persists across tool calls:
+   ```sh
+   open -n -a /Applications/Zotero.app --args -profile "<dev-profile-path>" -no-remote
+   ```
+   Wait until `lsof -nP -iTCP:6100 -sTCP:LISTEN` shows `zotero`, then re-run `zotero_ping`.
+
 ## Releases
 
 Use the `pnpm release` shorthand; do not bump, commit, tag, or push by hand.
