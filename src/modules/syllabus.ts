@@ -8,7 +8,7 @@ import { renderSyllabusPage } from "./SyllabusPage";
 import { renderGalleryPage } from "./GalleryPage";
 import { CurriculumPage } from "./curriculum/CurriculumPage";
 import {
-  addCollectionToCurriculum,
+  addCollectionsToCurriculum,
   isManagedCurriculaCollection,
   listCurricula,
   registerCurriculumNotifier,
@@ -27,6 +27,7 @@ import {
   getActiveLibraryViewKey,
   getLibraryElement,
   getSelectedCollection,
+  getSelectedCollections,
   getSelectedLibraryID,
   itemBelongsInCollection,
   libraryIsEditable,
@@ -3548,17 +3549,24 @@ export class SyllabusManager {
         if (!isOptionalFeatureEnabled("curriculum")) {
           return true;
         }
-        const collection = getSelectedCollection();
+        const selected = getSelectedCollections().filter(
+          (col) =>
+            col &&
+            !isManagedCurriculaCollection(col.id) &&
+            !isManagedReadingScheduleCollection(col.id) &&
+            !isAutoManagedCollection(col.id),
+        );
+        if (selected.length === 0) {
+          return true;
+        }
+        const libraryID = selected[0].libraryID;
         if (
-          !collection ||
-          !libraryIsEditable(collection.libraryID) ||
-          isManagedCurriculaCollection(collection.id) ||
-          isManagedReadingScheduleCollection(collection.id) ||
-          isAutoManagedCollection(collection.id)
+          selected.some((col) => col.libraryID !== libraryID) ||
+          !libraryIsEditable(libraryID)
         ) {
           return true;
         }
-        const curricula = listCurricula(collection.libraryID);
+        const curricula = listCurricula(libraryID);
         if (curricula.length === 0) {
           return true;
         }
@@ -3571,27 +3579,26 @@ export class SyllabusManager {
             while (popup.firstChild) {
               popup.firstChild.remove();
             }
+            const selectedKeys = selected.map((col) => col.key);
             for (const curriculum of curricula) {
-              const alreadyOnMap = curriculum.document.nodes.some(
-                (node) =>
-                  node.kind === "collection" &&
-                  node.collectionKey === collection.key,
+              const existingKeys = new Set(
+                curriculum.document.nodes
+                  .filter((node) => node.kind === "collection")
+                  .map((node) => node.collectionKey),
+              );
+              const toAdd = selectedKeys.filter(
+                (key) => !existingKeys.has(key),
               );
               const item = doc.createXULElement("menuitem");
               item.setAttribute("label", curriculum.name);
-              if (alreadyOnMap) {
+              if (toAdd.length === 0) {
                 item.setAttribute("disabled", "true");
                 item.setAttribute("type", "checkbox");
                 item.setAttribute("checked", "true");
               } else {
-                const { libraryID, key: collectionKey } = collection;
                 const { noteKey } = curriculum;
                 item.addEventListener("command", () => {
-                  void addCollectionToCurriculum(
-                    libraryID,
-                    noteKey,
-                    collectionKey,
-                  );
+                  void addCollectionsToCurriculum(libraryID, noteKey, toAdd);
                 });
               }
               popup.appendChild(item);

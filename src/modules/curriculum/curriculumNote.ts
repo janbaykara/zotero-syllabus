@@ -713,10 +713,10 @@ export function newCurriculumNodeId(): string {
   return uuidv7();
 }
 
-export async function addCollectionToCurriculum(
+export async function addCollectionsToCurriculum(
   libraryID: number,
   noteKey: string,
-  collectionKey: string,
+  collectionKeys: string[],
 ): Promise<CurriculumRecord | null> {
   if (!libraryIsEditable(libraryID)) {
     return null;
@@ -725,27 +725,61 @@ export async function addCollectionToCurriculum(
   if (!existing) {
     return null;
   }
-  if (
-    existing.document.nodes.some(
-      (node) =>
-        node.kind === "collection" && node.collectionKey === collectionKey,
-    )
-  ) {
+  const existingKeys = new Set(
+    existing.document.nodes
+      .filter(
+        (node): node is CurriculumCollectionNode => node.kind === "collection",
+      )
+      .map((node) => node.collectionKey),
+  );
+  const uniqueToAdd: string[] = [];
+  for (const key of collectionKeys) {
+    if (key && !existingKeys.has(key)) {
+      existingKeys.add(key);
+      uniqueToAdd.push(key);
+    }
+  }
+  if (uniqueToAdd.length === 0) {
     return existing;
   }
-  return mutateCurriculumOptimistic(libraryID, noteKey, (rec) => ({
-    document: {
-      ...rec.document,
-      nodes: [
-        ...rec.document.nodes,
-        {
+  return mutateCurriculumOptimistic(libraryID, noteKey, (rec) => {
+    const currentKeys = new Set(
+      rec.document.nodes
+        .filter(
+          (node): node is CurriculumCollectionNode =>
+            node.kind === "collection",
+        )
+        .map((node) => node.collectionKey),
+    );
+    const newNodes: CurriculumCollectionNode[] = [];
+    for (const collectionKey of uniqueToAdd) {
+      if (!currentKeys.has(collectionKey)) {
+        currentKeys.add(collectionKey);
+        newNodes.push({
           id: newCurriculumNodeId(),
           kind: "collection",
           collectionKey,
-        },
-      ],
-    },
-  }));
+        });
+      }
+    }
+    if (newNodes.length === 0) {
+      return {};
+    }
+    return {
+      document: {
+        ...rec.document,
+        nodes: [...rec.document.nodes, ...newNodes],
+      },
+    };
+  });
+}
+
+export async function addCollectionToCurriculum(
+  libraryID: number,
+  noteKey: string,
+  collectionKey: string,
+): Promise<CurriculumRecord | null> {
+  return addCollectionsToCurriculum(libraryID, noteKey, [collectionKey]);
 }
 
 export function registerCurriculumNotifier(): void {
