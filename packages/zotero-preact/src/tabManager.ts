@@ -209,6 +209,27 @@ export class TabManager<TParams = any> {
     }
   }
 
+  /**
+   * Rename a tab by ID if it currently exists
+   */
+  static renameTab(tabId: string, title: string): void {
+    try {
+      const tabs = getPreactDeps().getTabs();
+      if (tabs._getTab(tabId)?.tab) {
+        tabs.rename(tabId, title);
+      }
+    } catch {
+      // Tab doesn't exist, nothing to rename
+    }
+  }
+
+  /**
+   * Rename this manager's tab for the given params if it currently exists
+   */
+  rename(title: string, params?: TParams): void {
+    TabManager.renameTab(this.config.getTabId(params), title);
+  }
+
   static selectLibraryTab(win?: _ZoteroTypes.MainWindow): void {
     win = win || getPreactDeps().getMainWindow();
     // Zotero 11: picks the most recent library tab (ids vary, may be unloaded).

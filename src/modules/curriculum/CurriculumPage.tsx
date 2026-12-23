@@ -37,6 +37,7 @@ import {
 } from "lucide-preact";
 import { GalleryCover } from "../GalleryCover";
 import { GalleryTile } from "../GalleryTile";
+import { TabManager } from "@janbaykara/zotero-preact";
 import {
   getPrimaryAttachmentProgress,
   type AttachmentReadingProgress,
@@ -2604,6 +2605,12 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   }, [curricula]);
 
   const activeRecord = activeKey ? (recordsByKey.get(activeKey) ?? null) : null;
+
+  useEffect(() => {
+    const title =
+      activeRecord?.name?.trim() || getString("view-tab-curriculum");
+    TabManager.renameTab(`syllabus-curriculum-tab-${libraryID}`, title);
+  }, [libraryID, activeRecord?.name]);
 
   const getDocument = useCallback(
     (key: string): CurriculumDocument | null =>
