@@ -14,13 +14,17 @@ export type AddNodeDialogOptions = {
   disabledCollectionKeys: readonly string[];
   /** Item keys that cannot be picked (already on the map). */
   disabledItemKeys?: readonly string[];
-  /** Maps offered by the dialog's "Embed curriculum map…" button. */
+  /** Maps offered by the dialog's "Embed another curriculum" button. */
   curricula: ReadonlyArray<{ key: string; name: string; disabled: boolean }>;
   /**
    * Accept-button labels that follow the selection. Omit to keep the default
    * "Select" label.
    */
-  acceptLabels?: { collection: string; item: string };
+  acceptLabels?: {
+    collection: string;
+    item: string;
+    disabled?: string;
+  };
 };
 
 export async function openAddNodeDialog(

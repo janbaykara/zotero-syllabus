@@ -8,7 +8,7 @@
  * window.arguments[0] (io):
  *   libraryID: number
  *   disabledCollectionKeys: string[]   collections that cannot be picked
- *   curricula: { key, name, disabled }[] maps offered by "Embed curriculum map…"
+ *   curricula: { key, name, disabled }[] maps offered by "Embed another curriculum"
  *   deferred: Zotero.Promise deferred, resolved on unload
  *   dataOut: set to { type: "collection" | "curriculum", key } on success
  */
@@ -60,16 +60,23 @@ function updateAcceptState() {
   }
   const item = selectedItem();
   if (item) {
-    accept.disabled = isDisabledItem(item);
+    const disabled = isDisabledItem(item);
+    accept.disabled = disabled;
     if (labels) {
-      accept.label = labels.item;
+      accept.label =
+        disabled && labels.disabled ? labels.disabled : labels.item;
     }
     return;
   }
   const collection = selectedCollection();
-  accept.disabled = !collection || isDisabledCollection(collection);
+  const disabled = !collection || isDisabledCollection(collection);
+  accept.disabled = disabled;
   if (labels) {
-    accept.label = collection ? labels.collection : defaultAcceptLabel;
+    accept.label = !collection
+      ? defaultAcceptLabel
+      : disabled && labels.disabled
+        ? labels.disabled
+        : labels.collection;
   }
 }
 

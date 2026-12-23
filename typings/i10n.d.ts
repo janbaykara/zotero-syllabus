@@ -713,6 +713,7 @@ export type FluentMessageId =
   | 'schedule-settings-title'
   | 'schedule-this-week'
   | 'schedule-window-empty'
+  | 'select-collection-accept-already-on-map'
   | 'select-collection-accept-collection'
   | 'select-collection-accept-item'
   | 'select-collection-dialog'

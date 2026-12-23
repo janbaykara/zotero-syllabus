@@ -2059,6 +2059,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         acceptLabels: {
           collection: getString("select-collection-accept-collection"),
           item: getString("select-collection-accept-item"),
+          disabled: getString("select-collection-accept-already-on-map"),
         },
       });
       if (!choice) {
