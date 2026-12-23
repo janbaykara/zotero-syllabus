@@ -42,7 +42,7 @@ export const CARD_OVERFLOW_H = 28;
 export const CARD_MAX_VISIBLE_ITEMS = 8;
 export const COVER_ROW_GAP = 14;
 
-export const FRAME_HEADER_H = 44;
+export const FRAME_HEADER_H = 54;
 export const FRAME_PADDING = 20;
 export const FRAME_EMPTY_WIDTH = 220;
 export const FRAME_EMPTY_HEIGHT = 110;

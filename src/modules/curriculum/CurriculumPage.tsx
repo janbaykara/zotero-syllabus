@@ -1508,11 +1508,11 @@ function EmbeddedFrameNode(props: NodeCardProps) {
       }
     >
       <div
-        className="flex items-center gap-1 pl-3 pr-1 border-b border-neutral-200 dark:border-neutral-800"
+        className="flex items-center gap-1 pl-4 pr-2 border-b border-neutral-200 dark:border-neutral-800"
         style={{ height: `${FRAME_HEADER_H}px` }}
       >
         <span
-          className="flex-1 min-w-0 text-xs font-semibold truncate"
+          className="flex-1 min-w-0 text-[20px] font-bold truncate"
           title={name}
         >
           {name}
@@ -1525,7 +1525,7 @@ function EmbeddedFrameNode(props: NodeCardProps) {
             aria-label={getString("curriculum-zoom-to-frame")}
             onClick={() => onZoomToFrame(targetKey)}
           >
-            <Maximize2 size={12} />
+            <Maximize2 size={16} />
           </button>
         ) : null}
         <button
@@ -1535,7 +1535,7 @@ function EmbeddedFrameNode(props: NodeCardProps) {
           aria-label={getString("curriculum-remove-node")}
           onClick={() => onDeleteNode(hostCurriculumKey, layoutNode.id)}
         >
-          <Trash2 size={12} />
+          <Trash2 size={16} />
         </button>
       </div>
 
