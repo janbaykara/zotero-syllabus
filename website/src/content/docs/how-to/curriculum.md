@@ -5,6 +5,8 @@ description: Connect collections and nested curricula into a branching reading g
 
 A curriculum map is a graph of your Zotero collections. Each node is a collection (or another map), and arrows say what to read next. Use one to lay out a self-directed course of study with branches: Fink leading on to both Lacan and other psychoanalysis, or Buddhism leading on to Liberation Theology. You can keep several maps and nest one map inside another.
 
+![Curriculum map showing connected Zotero collections with item covers and branching arrows](../../../assets/images/curriculum.png)
+
 Turn on **Curriculum maps** in Preferences (or click **Turn on** in the popup that announces it after you update), then click **Curriculum** in the top bar (next to Annotations) to open the map in its own tab.
 
 ## Building a map
