@@ -14,6 +14,11 @@ import type {
   CurriculumEdge,
   CurriculumNode,
 } from "./curriculumNote";
+import {
+  curriculumEdgeKey,
+  isSecondaryEdge,
+  type CurriculumAnchor,
+} from "./anchors";
 
 export type CurriculumDisplayMode = "compact" | "card" | "cover";
 
@@ -168,11 +173,16 @@ export function isAcyclicGraph(
   return visited === idSet.size;
 }
 
-/** True iff adding `from -> to` to `doc` keeps it a DAG and is not a duplicate. */
+/**
+ * True iff adding `from -> to` to `doc` keeps it a DAG and is not a duplicate.
+ * Anchors only distinguish duplicates; the cycle check is node-level.
+ */
 export function canAddEdge(
   doc: CurriculumDocument,
   from: string,
   to: string,
+  fromAnchor?: CurriculumAnchor,
+  toAnchor?: CurriculumAnchor,
 ): boolean {
   if (!from || !to || from === to) {
     return false;
@@ -181,7 +191,8 @@ export function canAddEdge(
   if (!nodeIds.includes(from) || !nodeIds.includes(to)) {
     return false;
   }
-  if (doc.edges.some((e) => e.from === from && e.to === to)) {
+  const key = curriculumEdgeKey({ from, to, fromAnchor, toAnchor });
+  if (doc.edges.some((e) => curriculumEdgeKey(e) === key)) {
     return false;
   }
   return isAcyclicGraph(nodeIds, [...doc.edges, { from, to }]);
@@ -582,7 +593,10 @@ export function layoutCurriculum(
   }
 
   // 2. Rank siblings left-to-right and group by rank.
-  const rankMap = computeRanks(doc.nodes, doc.edges);
+  const rankMap = computeRanks(
+    doc.nodes,
+    doc.edges.filter((edge) => !isSecondaryEdge(edge)),
+  );
   const byRank = new Map<number, CurriculumNode[]>();
   let maxRank = 0;
   for (const node of doc.nodes) {

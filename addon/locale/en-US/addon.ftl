@@ -965,6 +965,7 @@ curriculum-open-in-gallery = Open in Gallery
 curriculum-remove-node = Remove node
 curriculum-remove-edge-tooltip = Click to remove edge
 curriculum-port-tooltip = Click to add the next step, or drag to another node to connect
+curriculum-anchor-port-tooltip = Click to add a step after this, or drag to connect it
 curriculum-zoom-to-frame = Zoom to frame
 curriculum-zoom-in = Zoom in
 curriculum-zoom-out = Zoom out

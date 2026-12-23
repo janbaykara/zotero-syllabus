@@ -20,6 +20,7 @@ import { h, Fragment } from "preact";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -79,10 +80,12 @@ import {
   mutateCurriculumOptimistic,
   newCurriculumNodeId,
   renameCurriculum,
+  type CurriculumAnchor,
   type CurriculumDocument,
   type CurriculumNode,
   type CurriculumRecord,
 } from "./curriculumNote";
+import { curriculumAnchorKey } from "./anchors";
 import {
   canAddEdge,
   canEmbedCurriculum,
@@ -165,18 +168,32 @@ type BreadcrumbItem = {
   rect: Rect;
 };
 
-/** Where the add-node menu inserts: a curriculum, optionally after a node. */
+/**
+ * Where the add-node menu inserts: a curriculum, optionally after a node (or
+ * after a class / item inside it).
+ */
 type PickerTarget = {
   hostKey: string;
   afterNodeId?: string;
+  afterAnchor?: CurriculumAnchor;
 };
 
 type NodeActions = {
   onDeleteNode: (hostKey: string, nodeId: string) => void;
   onDeleteEdge: (hostKey: string, edgeId: string) => void;
-  onAddEdge: (hostKey: string, fromId: string, toId: string) => void;
+  onAddEdge: (
+    hostKey: string,
+    fromId: string,
+    toId: string,
+    fromAnchor?: CurriculumAnchor,
+    toAnchor?: CurriculumAnchor,
+  ) => void;
   onZoomToFrame: (curriculumKey: string) => void;
-  onAddAfter: (hostKey: string, nodeId: string) => void;
+  onAddAfter: (
+    hostKey: string,
+    nodeId: string,
+    anchor?: CurriculumAnchor,
+  ) => void;
   onToggleComplete: (
     hostKey: string,
     nodeId: string,
@@ -232,6 +249,22 @@ type ConnectState = {
   start: Point;
   end: Point;
   targetId: string | null;
+  /** Set when the drop target is a class or item inside `targetId`. */
+  targetAnchor?: CurriculumAnchor;
+};
+
+/** Where a connect gesture starts: a node, or a class / item inside it. */
+type ConnectSource = {
+  nodeId: string;
+  anchor?: CurriculumAnchor;
+  start: Point;
+};
+
+/** Sub-element under the pointer that shows the floating anchor port. */
+type HoverAnchor = {
+  nodeId: string;
+  anchor: CurriculumAnchor;
+  point: Point;
 };
 
 type ReorderDragState = {
@@ -243,39 +276,47 @@ type ReorderDragState = {
 };
 
 /**
- * Out-port: a click opens the add-node menu after this node; press and drag
- * draws a live arrow that connects to the node it is released over.
+ * Blue out-port dot: a click opens the add-node menu after its source; press
+ * and drag draws a live arrow that connects to whatever it is released over.
  */
-function NodePort({
-  layoutNode,
+function PortButton({
+  label,
   isConnecting,
+  className,
+  style,
+  anchorPort = false,
   onPortPointerDown,
 }: {
-  layoutNode: LayoutNode;
+  label: string;
   isConnecting: boolean;
-  onPortPointerDown: (ln: LayoutNode, event: PointerEvent) => void;
+  className: string;
+  style: JSX.CSSProperties;
+  anchorPort?: boolean;
+  onPortPointerDown: (event: PointerEvent) => void;
 }) {
-  const label = getString("curriculum-port-tooltip");
   return (
     <button
       type="button"
       data-curriculum-interactive="true"
+      data-curriculum-anchor-port={anchorPort ? "true" : undefined}
       title={label}
       aria-label={label}
       className={
-        "group/port appearance-none absolute -right-2.5 -translate-y-1/2 w-5 h-5 p-0 rounded-full border bg-white dark:bg-neutral-800 flex items-center justify-center cursor-pointer shadow-sm " +
+        "group/port appearance-none absolute -translate-y-1/2 w-5 h-5 p-0 rounded-full border bg-white dark:bg-neutral-800 flex items-center justify-center cursor-pointer shadow-sm " +
+        className +
+        " " +
         (isConnecting
           ? "border-blue-500 ring-2 ring-blue-500"
           : "border-neutral-400 hover:border-blue-500 hover:bg-blue-600")
       }
-      style={{ top: `${nodeAnchorOffsetY(layoutNode.height)}px` }}
+      style={style}
       onPointerDown={(e) => {
         if (e.button !== 0) {
           return;
         }
         e.stopPropagation();
         e.preventDefault();
-        onPortPointerDown(layoutNode, e as unknown as PointerEvent);
+        onPortPointerDown(e as unknown as PointerEvent);
       }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -286,6 +327,27 @@ function NodePort({
         className="hidden text-white pointer-events-none group-hover/port:block"
       />
     </button>
+  );
+}
+
+/** Out-port on a node's right edge. */
+function NodePort({
+  layoutNode,
+  isConnecting,
+  onPortPointerDown,
+}: {
+  layoutNode: LayoutNode;
+  isConnecting: boolean;
+  onPortPointerDown: (ln: LayoutNode, event: PointerEvent) => void;
+}) {
+  return (
+    <PortButton
+      label={getString("curriculum-port-tooltip")}
+      isConnecting={isConnecting}
+      className="-right-2.5"
+      style={{ top: `${nodeAnchorOffsetY(layoutNode.height)}px` }}
+      onPortPointerDown={(e) => onPortPointerDown(layoutNode, e)}
+    />
   );
 }
 
@@ -465,24 +527,28 @@ function SyllabusNodeBody({
     }
     const classMeta = classByNumber(syllabusMetadata, group.classNumber);
     blocks.push(
-      <ClassReadingBlock
+      <div
         key={`class-${group.classNumber}`}
-        inset
-        layout={layout}
-        density="row"
-        showCollectionLink={false}
-        classReading={{
-          collectionId: collection.id,
-          collectionName: collection.name,
-          libraryID: collection.libraryID,
-          classNumber: group.classNumber,
-          classTitle: classMeta?.title || "",
-          classDescription: classMeta?.description || "",
-          readingDate: classMeta?.readingDate || undefined,
-          items: shown,
-        }}
-        onItemClick={onItemClick}
-      />,
+        data-curriculum-anchor-class={group.classNumber}
+      >
+        <ClassReadingBlock
+          inset
+          layout={layout}
+          density="row"
+          showCollectionLink={false}
+          classReading={{
+            collectionId: collection.id,
+            collectionName: collection.name,
+            libraryID: collection.libraryID,
+            classNumber: group.classNumber,
+            classTitle: classMeta?.title || "",
+            classDescription: classMeta?.description || "",
+            readingDate: classMeta?.readingDate || undefined,
+            items: shown,
+          }}
+          onItemClick={onItemClick}
+        />
+      </div>,
     );
   }
   if (remaining > 0 && furtherReadingItems.length > 0) {
@@ -713,7 +779,8 @@ function CollectionNodeCard(props: NodeCardProps) {
     onPortPointerDown,
     onNodePointerDown,
   } = props;
-  const isDropTarget = connect?.targetId === layoutNode.id;
+  const isDropTarget =
+    connect?.targetId === layoutNode.id && !connect.targetAnchor;
   const isDragging = reorderDrag?.nodeId === layoutNode.id;
 
   const collectionKey =
@@ -853,6 +920,7 @@ function CollectionNodeCard(props: NodeCardProps) {
       data-curriculum-interactive="true"
       data-curriculum-node={layoutNode.id}
       data-curriculum-host={hostCurriculumKey}
+      data-curriculum-anchors={!isCompact && collection ? "true" : undefined}
       style={{
         position: "absolute",
         left: `${layoutNode.x}px`,
@@ -1212,7 +1280,8 @@ function ItemNodeCard(props: NodeCardProps) {
     onPortPointerDown,
     onNodePointerDown,
   } = props;
-  const isDropTarget = connect?.targetId === layoutNode.id;
+  const isDropTarget =
+    connect?.targetId === layoutNode.id && !connect.targetAnchor;
   const isDragging = reorderDrag?.nodeId === layoutNode.id;
   const itemKey =
     layoutNode.node.kind === "item" ? layoutNode.node.itemKey : "";
@@ -1466,7 +1535,8 @@ function EmbeddedFrameNode(props: NodeCardProps) {
     onPortPointerDown,
     onNodePointerDown,
   } = props;
-  const isDropTarget = connect?.targetId === layoutNode.id;
+  const isDropTarget =
+    connect?.targetId === layoutNode.id && !connect.targetAnchor;
   const isDragging = reorderDrag?.nodeId === layoutNode.id;
 
   const targetKey =
@@ -1577,25 +1647,123 @@ type CurriculumFrameProps = NodeActions & {
   recordsByKey: Map<string, CurriculumRecord>;
 };
 
-/** Innermost node element under the pointer that belongs to `hostKey`. */
-function nodeIdAtPoint(
+const ANCHOR_SELECTOR =
+  "[data-item-id], [data-curriculum-anchor-class], [data-explorer-class]";
+
+/** Class or item an anchor-marked element stands for, if any. */
+function anchorFromElement(el: Element): CurriculumAnchor | null {
+  const itemId = Number.parseInt(el.getAttribute("data-item-id") || "", 10);
+  if (Number.isInteger(itemId)) {
+    const item = Zotero.Items.get(itemId);
+    return item && !item.deleted ? { kind: "item", itemKey: item.key } : null;
+  }
+  const classAttr =
+    el.getAttribute("data-curriculum-anchor-class") ??
+    el.getAttribute("data-explorer-class");
+  const classNumber = Number.parseInt(classAttr || "", 10);
+  return Number.isInteger(classNumber) && String(classNumber) === classAttr
+    ? { kind: "class", classNumber }
+    : null;
+}
+
+type AnchorHit = {
+  nodeId: string;
+  anchor?: CurriculumAnchor;
+  element?: Element;
+};
+
+/**
+ * Node of `hostKey` under the pointer, plus the innermost class or item inside
+ * it (items win over the class that contains them). Anchors inside nested
+ * frames are ignored, so they hit the embed node as a whole.
+ */
+function anchorHitAtPoint(
   doc: Document,
   x: number,
   y: number,
   hostKey: string,
-): string | null {
-  let el = doc.elementFromPoint(x, y);
+): AnchorHit | null {
+  let el: Element | null = doc.elementFromPoint(x, y);
+  let candidate: { element: Element; anchor: CurriculumAnchor } | null = null;
   while (el) {
-    const nodeEl = el.closest?.("[data-curriculum-node]") as Element | null;
-    if (!nodeEl) {
-      return null;
+    if (el.hasAttribute("data-curriculum-node")) {
+      if (el.getAttribute("data-curriculum-host") === hostKey) {
+        const nodeId = el.getAttribute("data-curriculum-node")!;
+        return candidate &&
+          el.getAttribute("data-curriculum-anchors") === "true"
+          ? { nodeId, anchor: candidate.anchor, element: candidate.element }
+          : { nodeId };
+      }
+      candidate = null;
+    } else if (!candidate && el.matches?.(ANCHOR_SELECTOR)) {
+      const anchor = anchorFromElement(el);
+      if (anchor) {
+        candidate = { element: el, anchor };
+      }
     }
-    if (nodeEl.getAttribute("data-curriculum-host") === hostKey) {
-      return nodeEl.getAttribute("data-curriculum-node");
-    }
-    el = nodeEl.parentElement;
+    el = el.parentElement;
   }
   return null;
+}
+
+/** First rendered element for `anchor` inside node `nodeId` of `hostKey`. */
+function findAnchorElement(
+  container: Element,
+  hostKey: string,
+  nodeId: string,
+  anchor: CurriculumAnchor,
+  libraryID: number,
+): Element | null {
+  const nodeEl = container.querySelector(
+    `[data-curriculum-host="${CSS.escape(hostKey)}"][data-curriculum-node="${CSS.escape(nodeId)}"][data-curriculum-anchors="true"]`,
+  );
+  if (!nodeEl) {
+    return null;
+  }
+  if (anchor.kind === "class") {
+    const n = anchor.classNumber;
+    return nodeEl.querySelector(
+      `[data-curriculum-anchor-class="${n}"], [data-explorer-class="${n}"]`,
+    );
+  }
+  const item = getItemByKey(libraryID, anchor.itemKey);
+  return item ? nodeEl.querySelector(`[data-item-id="${item.id}"]`) : null;
+}
+
+/** Furthest a class anchor sits below the class block's top edge. */
+const CLASS_ANCHOR_MAX_Y = 18;
+
+/**
+ * Where arrows leave (right edge) and arrive (left edge) for a sub-element.
+ * Items attach at their vertical centre; classes near their heading, because
+ * a class block can be very tall.
+ */
+function anchorPoints(
+  anchor: CurriculumAnchor,
+  rect: Rect,
+): { out: Point; in: Point } {
+  const y =
+    rect.y +
+    (anchor.kind === "class"
+      ? Math.min(rect.height / 2, CLASS_ANCHOR_MAX_Y)
+      : rect.height / 2);
+  return {
+    out: { x: rect.x + rect.width, y },
+    in: { x: rect.x, y },
+  };
+}
+
+/** `el`'s bounding box in the frame container's unscaled coordinates. */
+function localRect(container: Element, el: Element, layoutWidth: number): Rect {
+  const c = container.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const scale = c.width / layoutWidth || 1;
+  return {
+    x: (r.left - c.left) / scale,
+    y: (r.top - c.top) / scale,
+    width: r.width / scale,
+    height: r.height / scale,
+  };
 }
 
 /**
@@ -1694,9 +1862,31 @@ function planColumnMove(
   });
 }
 
+function sameRectMap(a: Map<string, Rect>, b: Map<string, Rect>): boolean {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [key, r] of b) {
+    const p = a.get(key);
+    if (
+      !p ||
+      Math.abs(p.x - r.x) >= 0.5 ||
+      Math.abs(p.y - r.y) >= 0.5 ||
+      Math.abs(p.width - r.width) >= 0.5 ||
+      Math.abs(p.height - r.height) >= 0.5
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function CurriculumFrame(props: CurriculumFrameProps) {
   const {
     layout,
+    libraryID,
+    displayMode,
+    effectiveScale,
     recordsByKey,
     onAddEdge,
     onAddAfter,
@@ -1707,6 +1897,7 @@ function CurriculumFrame(props: CurriculumFrameProps) {
   const [connect, setConnect] = useState<ConnectState | null>(null);
   const [reorderDrag, setReorderDrag] = useState<ReorderDragState | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [hoverAnchor, setHoverAnchor] = useState<HoverAnchor | null>(null);
   const gestureCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => gestureCleanupRef.current?.(), []);
@@ -1761,23 +1952,34 @@ function CurriculumFrame(props: CurriculumFrameProps) {
     return { ancestors, descendants, nodeIds };
   }, [hoveredNodeId, connect, recordsByKey, layout.curriculumKey]);
 
-  const handlePortPointerDown = useCallback(
-    (ln: LayoutNode, down: PointerEvent) => {
+  const startConnect = useCallback(
+    (source: ConnectSource, down: PointerEvent) => {
       const container = containerRef.current;
       if (!container) {
         return;
       }
       gestureCleanupRef.current?.();
+      setHoverAnchor(null);
       const doc = container.ownerDocument;
       const hostKey = layout.curriculumKey;
       const hostDoc = recordsByKey.get(hostKey)?.document;
-      const start: Point = {
-        x: ln.x + ln.width,
-        y: ln.y + nodeAnchorOffsetY(ln.height),
-      };
+      const fromId = source.nodeId;
+      const fromAnchor = source.anchor;
+      const start = source.start;
       const origin = { x: down.clientX, y: down.clientY };
       let dragging = false;
       let targetId: string | null = null;
+      let targetAnchor: CurriculumAnchor | undefined;
+      let highlighted: Element | null = null;
+
+      const setHighlight = (el: Element | null) => {
+        if (highlighted === el) {
+          return;
+        }
+        highlighted?.removeAttribute("data-curriculum-drop-anchor");
+        el?.setAttribute("data-curriculum-drop-anchor", "true");
+        highlighted = el;
+      };
 
       const toLocal = (clientX: number, clientY: number): Point => {
         const rect = container.getBoundingClientRect();
@@ -1797,21 +1999,40 @@ function CurriculumFrame(props: CurriculumFrameProps) {
           return;
         }
         dragging = true;
-        const hit = nodeIdAtPoint(doc, e.clientX, e.clientY, hostKey);
-        targetId =
-          hit && hit !== ln.id && (!hostDoc || canAddEdge(hostDoc, ln.id, hit))
-            ? hit
-            : null;
-        const target = targetId
-          ? layout.nodes.find((n) => n.id === targetId)
-          : undefined;
-        setConnect({
-          fromId: ln.id,
-          start,
-          end: target
+        const hit = anchorHitAtPoint(doc, e.clientX, e.clientY, hostKey);
+        const valid = (anchor?: CurriculumAnchor) =>
+          !!hit &&
+          hit.nodeId !== fromId &&
+          (!hostDoc ||
+            canAddEdge(hostDoc, fromId, hit.nodeId, fromAnchor, anchor));
+        let end: Point | null = null;
+        if (hit?.anchor && hit.element && valid(hit.anchor)) {
+          targetId = hit.nodeId;
+          targetAnchor = hit.anchor;
+          end = anchorPoints(
+            hit.anchor,
+            localRect(container, hit.element, layout.width),
+          ).in;
+          setHighlight(hit.element);
+        } else if (hit && valid()) {
+          targetId = hit.nodeId;
+          targetAnchor = undefined;
+          const target = layout.nodes.find((n) => n.id === hit.nodeId);
+          end = target
             ? { x: target.x, y: target.y + nodeAnchorOffsetY(target.height) }
-            : toLocal(e.clientX, e.clientY),
+            : null;
+          setHighlight(null);
+        } else {
+          targetId = null;
+          targetAnchor = undefined;
+          setHighlight(null);
+        }
+        setConnect({
+          fromId,
+          start,
+          end: end ?? toLocal(e.clientX, e.clientY),
           targetId,
+          targetAnchor,
         });
       };
 
@@ -1819,6 +2040,7 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         doc.removeEventListener("pointermove", onMove, true);
         doc.removeEventListener("pointerup", onUp, true);
         doc.removeEventListener("keydown", onKey, true);
+        setHighlight(null);
         gestureCleanupRef.current = null;
         setConnect(null);
       };
@@ -1827,11 +2049,12 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         e.stopPropagation();
         const wasDragging = dragging;
         const to = targetId;
+        const toAnchor = targetAnchor;
         finish();
         if (!wasDragging) {
-          onAddAfter(hostKey, ln.id);
+          onAddAfter(hostKey, fromId, fromAnchor);
         } else if (to) {
-          onAddEdge(hostKey, ln.id, to);
+          onAddEdge(hostKey, fromId, to, fromAnchor, toAnchor);
         }
       };
 
@@ -1849,6 +2072,125 @@ function CurriculumFrame(props: CurriculumFrameProps) {
     },
     [layout, recordsByKey, onAddEdge, onAddAfter],
   );
+
+  const handlePortPointerDown = useCallback(
+    (ln: LayoutNode, down: PointerEvent) =>
+      startConnect(
+        {
+          nodeId: ln.id,
+          start: {
+            x: ln.x + ln.width,
+            y: ln.y + nodeAnchorOffsetY(ln.height),
+          },
+        },
+        down,
+      ),
+    [startConnect],
+  );
+
+  const anchorPortsEnabled =
+    displayMode !== "compact" &&
+    effectiveScale >= COVER_MOUNT_SCALE_THRESHOLD &&
+    !connect &&
+    !reorderDrag;
+
+  const handleContainerPointerMove = useCallback(
+    (e: JSX.TargetedPointerEvent<HTMLDivElement>) => {
+      const container = containerRef.current;
+      if (!container || !anchorPortsEnabled) {
+        return;
+      }
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-curriculum-anchor-port="true"]')) {
+        return;
+      }
+      const hit = anchorHitAtPoint(
+        container.ownerDocument,
+        e.clientX,
+        e.clientY,
+        layout.curriculumKey,
+      );
+      if (!hit?.anchor || !hit.element) {
+        setHoverAnchor((cur) => (cur ? null : cur));
+        return;
+      }
+      const anchor = hit.anchor;
+      const point = anchorPoints(
+        anchor,
+        localRect(container, hit.element, layout.width),
+      ).out;
+      setHoverAnchor((cur) =>
+        cur &&
+        cur.nodeId === hit.nodeId &&
+        curriculumAnchorKey(cur.anchor) === curriculumAnchorKey(anchor) &&
+        Math.abs(cur.point.x - point.x) < 0.5 &&
+        Math.abs(cur.point.y - point.y) < 0.5
+          ? cur
+          : { nodeId: hit.nodeId, anchor, point },
+      );
+    },
+    [anchorPortsEnabled, layout.curriculumKey, layout.width],
+  );
+
+  // Positions of the classes / items that saved edges attach to, in frame
+  // coordinates. Re-measured after every render and whenever an anchored
+  // element resizes (covers load asynchronously).
+  const [anchorRects, setAnchorRects] = useState<Map<string, Rect>>(
+    () => new Map(),
+  );
+  const hostDocument = recordsByKey.get(layout.curriculumKey)?.document;
+  const measureAnchors = useCallback(() => {
+    const container = containerRef.current;
+    if (!container || !hostDocument) {
+      return [] as Element[];
+    }
+    const next = new Map<string, Rect>();
+    const elements: Element[] = [];
+    const measure = (nodeId: string, anchor: CurriculumAnchor | undefined) => {
+      if (!anchor) {
+        return;
+      }
+      const key = `${nodeId}\0${curriculumAnchorKey(anchor)}`;
+      if (next.has(key)) {
+        return;
+      }
+      const el = findAnchorElement(
+        container,
+        layout.curriculumKey,
+        nodeId,
+        anchor,
+        libraryID,
+      );
+      if (el) {
+        elements.push(el);
+        next.set(key, localRect(container, el, layout.width));
+      }
+    };
+    for (const edge of hostDocument.edges) {
+      measure(edge.from, edge.fromAnchor);
+      measure(edge.to, edge.toAnchor);
+    }
+    setAnchorRects((prev) => (sameRectMap(prev, next) ? prev : next));
+    return elements;
+  }, [hostDocument, layout.curriculumKey, layout.width, libraryID]);
+
+  useLayoutEffect(() => {
+    measureAnchors();
+  });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const Observer = container?.ownerDocument.defaultView?.ResizeObserver;
+    if (!container || !Observer) {
+      return;
+    }
+    const observer = new Observer(() => measureAnchors());
+    observer.observe(container);
+    for (const el of measureAnchors()) {
+      observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [measureAnchors, layout]);
 
   const handleNodePointerDown = useCallback(
     (ln: LayoutNode, down: PointerEvent) => {
@@ -1952,6 +2294,96 @@ function CurriculumFrame(props: CurriculumFrameProps) {
   );
 
   const markerId = `curriculum-arrow-${layout.curriculumKey}`;
+  const docEdgeById = useMemo(
+    () => new Map((hostDocument?.edges ?? []).map((e) => [e.id, e])),
+    [hostDocument],
+  );
+  // Arrows into or out of a class / item cross their node's box, so they are
+  // drawn above the nodes; plain node-to-node arrows stay underneath.
+  const isAnchoredEdge = (edgeId: string) => {
+    const docEdge = docEdgeById.get(edgeId);
+    return !!(docEdge?.fromAnchor || docEdge?.toAnchor);
+  };
+  const nodeEdges = layout.edges.filter((e) => !isAnchoredEdge(e.id));
+  const anchoredEdges = layout.edges.filter((e) => isAnchoredEdge(e.id));
+
+  const renderEdge = (edge: CurriculumLayout["edges"][number]) => {
+    const isDimmed = hoverReach
+      ? !(
+          (hoverReach.ancestors.has(edge.from) &&
+            hoverReach.ancestors.has(edge.to)) ||
+          (hoverReach.descendants.has(edge.from) &&
+            hoverReach.descendants.has(edge.to))
+        )
+      : false;
+    const docEdge = docEdgeById.get(edge.id);
+    const anchored = !!(docEdge?.fromAnchor || docEdge?.toAnchor);
+    const fromRect = docEdge?.fromAnchor
+      ? anchorRects.get(
+          `${edge.from}\0${curriculumAnchorKey(docEdge.fromAnchor)}`,
+        )
+      : undefined;
+    const toRect = docEdge?.toAnchor
+      ? anchorRects.get(`${edge.to}\0${curriculumAnchorKey(docEdge.toAnchor)}`)
+      : undefined;
+    const anchorMissing =
+      (!!docEdge?.fromAnchor && !fromRect) || (!!docEdge?.toAnchor && !toRect);
+    // Measured anchor rects already follow a node being reorder-dragged.
+    const fromOffset = dragOffsetById.get(edge.from) ?? 0;
+    const toOffset = dragOffsetById.get(edge.to) ?? 0;
+    const start =
+      fromRect && docEdge?.fromAnchor
+        ? anchorPoints(docEdge.fromAnchor, fromRect).out
+        : fromOffset
+          ? { x: edge.start.x, y: edge.start.y + fromOffset }
+          : edge.start;
+    const end =
+      toRect && docEdge?.toAnchor
+        ? anchorPoints(docEdge.toAnchor, toRect).in
+        : toOffset
+          ? { x: edge.end.x, y: edge.end.y + toOffset }
+          : edge.end;
+    const d = edgeBezierPath(start, end);
+    return (
+      <g
+        key={edge.id}
+        className={
+          "transition-opacity " +
+          (anchored
+            ? "text-neutral-500 dark:text-neutral-400"
+            : "text-neutral-400 dark:text-neutral-500")
+        }
+        style={isDimmed ? { opacity: 0.25 } : undefined}
+      >
+        {anchored ? (
+          // Halo so the arrow stays legible where it crosses covers and text.
+          <path
+            d={d}
+            fill="none"
+            strokeWidth={5}
+            strokeLinecap="round"
+            className="stroke-white dark:stroke-neutral-900"
+          />
+        ) : null}
+        <path
+          d={d}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={anchored ? 2 : 1.75}
+          strokeDasharray={anchorMissing ? "5 4" : undefined}
+          markerEnd={`url(#${markerId})`}
+          className="pointer-events-auto cursor-pointer hover:text-red-500"
+          data-curriculum-interactive="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDeleteEdge(layout.curriculumKey, edge.id);
+          }}
+        >
+          <title>{getString("curriculum-remove-edge-tooltip")}</title>
+        </path>
+      </g>
+    );
+  };
   const { dragOffsetById, dropSlot } = useMemo(() => {
     const offsets = new Map<string, number>();
     if (!reorderDrag) {
@@ -2006,6 +2438,8 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         width: `${layout.width}px`,
         height: `${layout.height}px`,
       }}
+      onPointerMove={handleContainerPointerMove}
+      onPointerLeave={() => setHoverAnchor(null)}
     >
       <svg
         width={layout.width}
@@ -2025,47 +2459,7 @@ function CurriculumFrame(props: CurriculumFrameProps) {
             <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
           </marker>
         </defs>
-        {layout.edges.map((edge) => {
-          const isDimmed = hoverReach
-            ? !(
-                (hoverReach.ancestors.has(edge.from) &&
-                  hoverReach.ancestors.has(edge.to)) ||
-                (hoverReach.descendants.has(edge.from) &&
-                  hoverReach.descendants.has(edge.to))
-              )
-            : false;
-          const fromOffset = dragOffsetById.get(edge.from) ?? 0;
-          const toOffset = dragOffsetById.get(edge.to) ?? 0;
-          const start = fromOffset
-            ? { x: edge.start.x, y: edge.start.y + fromOffset }
-            : edge.start;
-          const end = toOffset
-            ? { x: edge.end.x, y: edge.end.y + toOffset }
-            : edge.end;
-          return (
-            <g
-              key={edge.id}
-              className="transition-opacity text-neutral-400 dark:text-neutral-500"
-              style={isDimmed ? { opacity: 0.25 } : undefined}
-            >
-              <path
-                d={edgeBezierPath(start, end)}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.75}
-                markerEnd={`url(#${markerId})`}
-                className="pointer-events-auto cursor-pointer hover:text-red-500"
-                data-curriculum-interactive="true"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteEdge(layout.curriculumKey, edge.id);
-                }}
-              >
-                <title>{getString("curriculum-remove-edge-tooltip")}</title>
-              </path>
-            </g>
-          );
-        })}
+        {nodeEdges.map(renderEdge)}
       </svg>
 
       {layout.nodes.map((ln) => {
@@ -2095,6 +2489,17 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         );
       })}
 
+      {anchoredEdges.length > 0 ? (
+        <svg
+          width={layout.width}
+          height={layout.height}
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ zIndex: 5 }}
+        >
+          {anchoredEdges.map(renderEdge)}
+        </svg>
+      ) : null}
+
       {dropSlot ? (
         <div
           className="pointer-events-none absolute rounded-lg"
@@ -2107,6 +2512,30 @@ function CurriculumFrame(props: CurriculumFrameProps) {
             background:
               "color-mix(in srgb, var(--accent-blue, #2255e0) 15%, transparent)",
           }}
+        />
+      ) : null}
+
+      {hoverAnchor && anchorPortsEnabled ? (
+        <PortButton
+          label={getString("curriculum-anchor-port-tooltip")}
+          isConnecting={false}
+          anchorPort
+          className=""
+          style={{
+            left: `${hoverAnchor.point.x - 10}px`,
+            top: `${hoverAnchor.point.y}px`,
+            zIndex: 15,
+          }}
+          onPortPointerDown={(e) =>
+            startConnect(
+              {
+                nodeId: hoverAnchor.nodeId,
+                anchor: hoverAnchor.anchor,
+                start: hoverAnchor.point,
+              },
+              e,
+            )
+          }
         />
       ) : null}
 
@@ -2354,6 +2783,9 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
                   id: newCurriculumNodeId(),
                   from: target.afterNodeId,
                   to: node.id,
+                  ...(target.afterAnchor
+                    ? { fromAnchor: target.afterAnchor }
+                    : {}),
                 },
               ]
             : rec.document.edges,
@@ -2483,12 +2915,18 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   );
 
   const handleAddEdge = useCallback(
-    (hostKey: string, fromId: string, toId: string) => {
+    (
+      hostKey: string,
+      fromId: string,
+      toId: string,
+      fromAnchor?: CurriculumAnchor,
+      toAnchor?: CurriculumAnchor,
+    ) => {
       const host = recordsByKey.get(hostKey);
       if (!host) {
         return;
       }
-      if (!canAddEdge(host.document, fromId, toId)) {
+      if (!canAddEdge(host.document, fromId, toId, fromAnchor, toAnchor)) {
         setErrorBanner(getString("curriculum-cycle-rejected"));
         return;
       }
@@ -2498,7 +2936,13 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
           ...rec.document,
           edges: [
             ...rec.document.edges,
-            { id: newCurriculumNodeId(), from: fromId, to: toId },
+            {
+              id: newCurriculumNodeId(),
+              from: fromId,
+              to: toId,
+              ...(fromAnchor ? { fromAnchor } : {}),
+              ...(toAnchor ? { toAnchor } : {}),
+            },
           ],
         },
       }));
@@ -2507,8 +2951,8 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   );
 
   const handleAddAfter = useCallback(
-    (hostKey: string, nodeId: string) => {
-      void openPicker({ hostKey, afterNodeId: nodeId });
+    (hostKey: string, nodeId: string, anchor?: CurriculumAnchor) => {
+      void openPicker({ hostKey, afterNodeId: nodeId, afterAnchor: anchor });
     },
     [openPicker],
   );

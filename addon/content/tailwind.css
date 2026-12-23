@@ -1207,6 +1207,9 @@
       );
     }
   }
+  .stroke-white {
+    stroke: var(--color-white);
+  }
   .object-contain {
     object-fit: contain;
   }
@@ -2475,6 +2478,9 @@
           transparent
         );
       }
+    }
+    .dark\:stroke-neutral-900 {
+      stroke: var(--color-neutral-900);
     }
     .dark\:text-amber-200 {
       color: var(--color-amber-200);

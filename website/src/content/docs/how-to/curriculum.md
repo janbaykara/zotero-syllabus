@@ -15,10 +15,20 @@ Turn on **Curriculum maps** in Preferences (or click **Turn on** in the popup th
 2. Highlight a collection on the left (or click an individual item on the right) and click **Add collection** or **Add item** (or double-click an item). The button names what will be added, or reads **Already on map** (disabled) for collections or items already on the map. Collections appear as a row of covers with titles and authors, in your personal reading order; individual items appear as single-item nodes.
 3. Click the blue dot on a node's right edge to add what comes next. The new node is connected to it automatically.
 4. To connect two nodes that are already on the map, press and hold the blue dot and drag. An arrow follows the pointer and snaps to whichever node you are over; release to connect. Press Escape or release over empty space to cancel. Connections that would create a loop are refused.
-5. Use **Add collection / item** in the toolbar to add a node that does not follow from anything yet, such as a second starting point.
-6. You can also right-click one or more selected collections in Zotero's left pane and choose **Add to curriculum** to add them to an existing map without leaving your current view.
+5. Arrows can also start or end at a specific class or item inside a collection node. See [Connecting classes and items](#connecting-classes-and-items).
+6. Use **Add collection / item** in the toolbar to add a node that does not follow from anything yet, such as a second starting point.
+7. You can also right-click one or more selected collections in Zotero's left pane and choose **Add to curriculum** to add them to an existing map without leaving your current view.
 
 Click an arrow to remove it. The trash icon on a node removes it from the map; the collection itself is untouched. Columns are placed automatically from the arrows; drag a node up or down to reorder it vertically within its column.
+
+## Connecting classes and items
+
+In Card and Cover modes, hover over a class in a syllabus or over an item's cover or row, and the same blue dot appears on its right edge.
+
+- Click the dot to add what comes next. The new node's arrow starts at that class or item.
+- Press and drag the dot to connect it to something already on the map. While you drag, the arrow snaps to a whole node, or to a single class or item when you are over one (it is outlined in blue).
+
+So you can say that week 3 of one course leads on to a particular reading, or that a reading leads into a specific class of another syllabus. An arrow from one class or item to another class or item is a side connection: it is drawn over the boxes but does not move them into a new column. If the class or item is hidden because its node is collapsed, the arrow is drawn dashed from the node's edge instead. Click **Show all** to see where it attaches.
 
 ## Renaming a map
 

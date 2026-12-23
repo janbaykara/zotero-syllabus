@@ -22,6 +22,9 @@ import { readItemNote } from "../../utils/items";
 import { createReentrantSerialQueue } from "../../utils/serialQueue";
 import { libraryIsEditable } from "../../utils/zotero";
 import { PLUGIN_JSON_HEADING, PLUGIN_REPO_URL } from "../syllabusNoteHtml";
+import { curriculumEdgeKey, type CurriculumAnchor } from "./anchors";
+
+export type { CurriculumAnchor } from "./anchors";
 
 export {
   CURRICULUM_NOTE_TAG,
@@ -66,10 +69,22 @@ export const CurriculumNodeSchema = z.discriminatedUnion("kind", [
   CurriculumEmbedNodeSchema,
 ]);
 
+/**
+ * A specific class or item inside a collection node that an edge starts or
+ * ends at. Edges stay node-to-node for ranking and cycle checks; anchors only
+ * change where the arrow is drawn.
+ */
+export const CurriculumAnchorSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("class"), classNumber: z.number().int() }),
+  z.object({ kind: z.literal("item"), itemKey: z.string().min(1) }),
+]);
+
 export const CurriculumEdgeSchema = z.object({
   id: z.string().min(1),
   from: z.string().min(1),
   to: z.string().min(1),
+  fromAnchor: CurriculumAnchorSchema.optional(),
+  toAnchor: CurriculumAnchorSchema.optional(),
 });
 
 export const CurriculumDocumentSchema = z.object({
@@ -244,12 +259,18 @@ export function normalizeCurriculumDocument(
     ) {
       continue;
     }
-    const pairKey = `${edge.from}\0${edge.to}`;
-    if (seenEdges.has(pairKey)) {
+    const edgeKey = curriculumEdgeKey(edge);
+    if (seenEdges.has(edgeKey)) {
       continue;
     }
-    seenEdges.add(pairKey);
-    edges.push({ id: edge.id, from: edge.from, to: edge.to });
+    seenEdges.add(edgeKey);
+    edges.push({
+      id: edge.id,
+      from: edge.from,
+      to: edge.to,
+      ...(edge.fromAnchor ? { fromAnchor: edge.fromAnchor } : {}),
+      ...(edge.toAnchor ? { toAnchor: edge.toAnchor } : {}),
+    });
   }
   const entryNodeId =
     doc.entryNodeId && nodeIds.has(doc.entryNodeId)
@@ -310,6 +331,31 @@ function resolveNodeDisplayName(
     : `Curriculum ${node.curriculumKey}`;
 }
 
+/** ` (Class 3)` / ` (Item title)` for the readable note body; `""` without an anchor. */
+function anchorDisplaySuffix(
+  anchor: CurriculumAnchor | undefined,
+  libraryID?: number,
+): string {
+  if (!anchor) {
+    return "";
+  }
+  if (anchor.kind === "class") {
+    return ` (Class ${anchor.classNumber})`;
+  }
+  if (typeof libraryID === "number") {
+    try {
+      const item = Zotero.Items.getByLibraryAndKey(libraryID, anchor.itemKey);
+      const title = item && !item.deleted ? item.getField?.("title") : "";
+      if (title) {
+        return ` (${String(title)})`;
+      }
+    } catch {
+      // Fall through to key label.
+    }
+  }
+  return ` (Item ${anchor.itemKey})`;
+}
+
 export function serializeCurriculumNote(
   name: string,
   document: CurriculumDocument,
@@ -337,8 +383,12 @@ export function serializeCurriculumNote(
       if (!targetLabel) {
         continue;
       }
+      const fromSuffix = anchorDisplaySuffix(edge.fromAnchor, libraryID);
+      const toSuffix = anchorDisplaySuffix(edge.toAnchor, libraryID);
       const list = outgoing.get(edge.from) ?? [];
-      list.push(targetLabel);
+      list.push(
+        (fromSuffix ? `${fromSuffix.trim()}: ` : "") + targetLabel + toSuffix,
+      );
       outgoing.set(edge.from, list);
     }
     const items = normalized.nodes.map((node) => {

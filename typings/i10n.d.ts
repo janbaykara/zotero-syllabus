@@ -71,6 +71,7 @@ export type FluentMessageId =
   | 'column-syllabus-info'
   | 'column-syllabus-priority'
   | 'curriculum-add-to-map'
+  | 'curriculum-anchor-port-tooltip'
   | 'curriculum-class-count'
   | 'curriculum-cycle-rejected'
   | 'curriculum-default-name'
