@@ -586,28 +586,16 @@ function SyllabusCollapsedCoverRail({
       };
     }
 
-    if (furtherReadingItems.length > 0) {
-      const seen = new Set<number>();
-      const uniqueFurther: Zotero.Item[] = [];
-      for (const entry of furtherReadingItems) {
-        if (!seen.has(entry.item.id)) {
-          seen.add(entry.item.id);
-          uniqueFurther.push(entry.item);
-        }
-      }
-      if (uniqueFurther.length > 0) {
-        allSegments.push({
-          key: "further-reading",
-          title: getString("further-reading-heading"),
-          icon: { kind: "further-reading" },
-          items: uniqueFurther,
-          onOpen: () =>
-            openCollectionSyllabusAtClass(collection.id, "further-reading"),
-        });
-      }
+    const seenFurther = new Set<number>();
+    for (const entry of furtherReadingItems) {
+      seenFurther.add(entry.item.id);
     }
 
-    const total = allSegments.reduce((sum, seg) => sum + seg.items.length, 0);
+    const classTotal = allSegments.reduce(
+      (sum, seg) => sum + seg.items.length,
+      0,
+    );
+    const total = classTotal + seenFurther.size;
     let remaining = MAX_VISIBLE_COVERS;
     const capped: ExplorerShelfSegment[] = [];
     for (const seg of allSegments) {
@@ -618,11 +606,12 @@ function SyllabusCollapsedCoverRail({
       remaining -= shown.length;
       capped.push({ ...seg, items: shown });
     }
+    const shownCount = MAX_VISIBLE_COVERS - remaining;
 
     return {
       segments: capped,
       classHeaders: headers,
-      overflowCount: Math.max(0, total - MAX_VISIBLE_COVERS),
+      overflowCount: Math.max(0, total - shownCount),
     };
   }, [classGroups, furtherReadingItems, collection.id]);
 

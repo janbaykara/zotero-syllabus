@@ -4446,10 +4446,25 @@ button.syllabus-explorer-class-segment-header:focus-visible {
   --explorer-rail-edge-pad: 0px;
   column-gap: 16px;
   row-gap: 0.25rem;
+  min-width: 0;
   overflow: hidden;
   padding: 0;
   margin: 0;
   scroll-snap-type: none;
+}
+
+/* Headers must not widen their segment past the covers (the DAG layout sizes
+   nodes from cover count). Clip on the children: overflow on the header
+   itself breaks its subgrid rows. */
+.syllabus-curriculum-class-cover-rail .syllabus-explorer-class-segment-header {
+  width: 0;
+  min-width: 100%;
+}
+
+.syllabus-curriculum-class-cover-rail .syllabus-explorer-class-segment-kicker,
+.syllabus-curriculum-class-cover-rail .syllabus-explorer-class-segment-title {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .syllabus-curriculum-class-cover-rail .syllabus-explorer-class-segment-covers {
@@ -4470,6 +4485,15 @@ button.syllabus-explorer-class-segment-header:focus-visible {
   max-width: 100%;
   padding-inline-end: 0;
   background-color: transparent;
+}
+
+.syllabus-curriculum-class-cover-rail
+  .syllabus-explorer-class-segment-title-inner
+  > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 [data-explorer-shelf="watch-now"]
