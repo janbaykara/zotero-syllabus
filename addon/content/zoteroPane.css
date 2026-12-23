@@ -6622,3 +6622,24 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   left: auto;
   right: -0.35rem;
 }
+
+/* Curriculum glyph for item sidepanel rows (same asset as the tab icon). */
+.syllabus-curriculum-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  background: url("chrome://syllabus/content/icons/curriculum.svg") no-repeat
+    center / contain;
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
+
+/* Tint all Zotero Syllabus item-pane section title and sidenav icons purple. */
+collapsible-section[data-pane^="syllabus\\@janbaykara\\.com-"]
+  .head
+  .title::before,
+.btn[data-pane^="syllabus\\@janbaykara\\.com-"] {
+  fill: #7b4ddb !important;
+  -moz-context-properties: fill, fill-opacity;
+}

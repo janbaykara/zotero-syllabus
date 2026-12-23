@@ -129,6 +129,7 @@ import {
   useCurriculaForLibrary,
   useCurriculumCollectionFacts,
   useOrderedCollectionItems,
+  useRequestedCurriculum,
 } from "../react-zotero-sync/curriculum";
 import { usePersonalReadingOrderGeneration } from "../react-zotero-sync/personalReadingOrder";
 
@@ -2567,10 +2568,15 @@ function CurriculumFrame(props: CurriculumFrameProps) {
 
 export function CurriculumPage({ libraryID }: { libraryID: number }) {
   const curricula = useCurriculaForLibrary(libraryID);
+  const requestedCurriculum = useRequestedCurriculum(libraryID);
   // Subscribe to PRO changes so cover ordering updates live.
   usePersonalReadingOrderGeneration();
 
   const [activeKey, setActiveKey] = useState<string | null>(() => {
+    const requested = requestedCurriculum?.noteKey;
+    if (requested && curricula.some((c) => c.noteKey === requested)) {
+      return requested;
+    }
     const saved = getLastSelectedCurriculumKey(libraryID);
     if (saved && curricula.some((c) => c.noteKey === saved)) {
       return saved;
@@ -2578,6 +2584,16 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     return curricula[0]?.noteKey ?? null;
   });
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (
+      requestedCurriculum?.noteKey &&
+      curricula.some((c) => c.noteKey === requestedCurriculum.noteKey)
+    ) {
+      setActiveKey(requestedCurriculum.noteKey);
+      setFocusedKey(requestedCurriculum.noteKey);
+    }
+  }, [requestedCurriculum?.seq, requestedCurriculum?.noteKey, curricula]);
   const [camera, setCamera] = useState<Camera>({
     x: INITIAL_OFFSET,
     y: INITIAL_OFFSET,

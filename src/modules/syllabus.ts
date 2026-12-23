@@ -17,6 +17,9 @@ import {
 } from "./curriculum/curriculumNote";
 import { ExplorerPage } from "./ExplorerPage";
 import { ItemSharePane } from "./ItemSharePane";
+import { ItemCurriculumPane } from "./ItemCurriculumPane";
+import { setLastSelectedCurriculumKey } from "./curriculum/curriculumPrefs";
+import { requestOpenCurriculum } from "./react-zotero-sync/curriculum";
 import { setGalleryGroupBy } from "./galleryGroupBy";
 import {
   toggleCollectionShelfOnHome,
@@ -529,6 +532,7 @@ export class SyllabusManager {
   static notifierID: string | null = null;
   static syllabusItemPaneSection: false | string | null = null;
   static itemSharePaneSection: false | string | null = null;
+  static itemCurriculumPaneSection: false | string | null = null;
   static readingsTabPanelID: string | null = null;
 
   static readingScheduleTab = tabManager;
@@ -685,6 +689,7 @@ export class SyllabusManager {
     this.registerReadingTimeColumn();
     this.registerPersonalReadingOrderColumn();
     this.registerSyllabusItemPaneSection();
+    this.registerItemCurriculumPaneSection();
     this.registerItemSharePaneSection();
 
     Zotero.Promise.delay(10000).then(() => {
@@ -2496,6 +2501,9 @@ export class SyllabusManager {
     if (!this.syllabusItemPaneSection) {
       this.registerSyllabusItemPaneSection();
     }
+    if (!this.itemCurriculumPaneSection) {
+      this.registerItemCurriculumPaneSection();
+    }
     if (!this.itemSharePaneSection) {
       this.registerItemSharePaneSection();
     }
@@ -2510,6 +2518,16 @@ export class SyllabusManager {
         ztoolkit.log("Error unregistering item pane section:", e);
       }
       this.syllabusItemPaneSection = null;
+    }
+    if (this.itemCurriculumPaneSection) {
+      try {
+        Zotero.ItemPaneManager.unregisterSection(
+          this.itemCurriculumPaneSection,
+        );
+      } catch (e) {
+        ztoolkit.log("Error unregistering item curriculum pane section:", e);
+      }
+      this.itemCurriculumPaneSection = null;
     }
     if (this.itemSharePaneSection) {
       try {
@@ -2552,6 +2570,60 @@ export class SyllabusManager {
           body,
           h(ItemPane, { editable }),
           "syllabus-item-pane",
+        );
+      },
+    });
+  }
+
+  static registerItemCurriculumPaneSection() {
+    ztoolkit.log("SyllabusManager.registerItemCurriculumPaneSection");
+    if (this.itemCurriculumPaneSection) {
+      try {
+        Zotero.ItemPaneManager.unregisterSection(
+          this.itemCurriculumPaneSection,
+        );
+      } catch (e) {
+        ztoolkit.log("Error unregistering item curriculum pane section:", e);
+      }
+      this.itemCurriculumPaneSection = null;
+    }
+
+    const curriculumIcon = `chrome://${addon.data.config.addonRef}/content/icons/curriculum.svg`;
+
+    this.itemCurriculumPaneSection = Zotero.ItemPaneManager.registerSection({
+      paneID: "syllabus-item-curriculum",
+      pluginID: addon.data.config.addonID,
+      header: {
+        l10nID: getLocaleID("item-section-curriculum-head-text"),
+        icon: curriculumIcon,
+      },
+      sidenav: {
+        l10nID: getLocaleID("item-section-curriculum-sidenav-tooltip"),
+        icon: curriculumIcon,
+      },
+      onItemChange: ({ item, setEnabled }) => {
+        try {
+          if (!isOptionalFeatureEnabled("curriculum")) {
+            setEnabled(false);
+            return;
+          }
+          if (!item || item.deleted || item.isFeedItem || item.isNote?.()) {
+            setEnabled(false);
+            return;
+          }
+          setEnabled(Boolean(item.isRegularItem?.()));
+        } catch {
+          setEnabled(false);
+        }
+      },
+      onRender: ({ body }) => {
+        const win = Zotero.getMainWindow();
+        body.textContent = "";
+        renderComponent(
+          win,
+          body,
+          h(ItemCurriculumPane, {}),
+          "syllabus-item-curriculum-pane",
         );
       },
     });
@@ -5465,14 +5537,22 @@ export class SyllabusManager {
     this.updateMyAnnotationsTabBarButton(win);
   }
 
-  static openCurriculumTabForCurrentLibrary() {
+  static openCurriculumTab(libraryID: number, noteKey?: string | null) {
     if (!isOptionalFeatureEnabled("curriculum")) {
       return;
     }
-    const libraryID = getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
+    if (noteKey) {
+      setLastSelectedCurriculumKey(libraryID, noteKey);
+      requestOpenCurriculum(libraryID, noteKey);
+    }
     const win = Zotero.getMainWindow();
     this.curriculumTab.open(win, { libraryID });
     this.updateCurriculumTabBarButton(win);
+  }
+
+  static openCurriculumTabForCurrentLibrary() {
+    const libraryID = getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
+    this.openCurriculumTab(libraryID);
   }
 
   static openHomeTab(libraryID: number) {

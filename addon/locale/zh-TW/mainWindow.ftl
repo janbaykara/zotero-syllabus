@@ -31,3 +31,8 @@ menuHelp-openReddit =
     .label = Reddit
 menuHelp-openForum =
     .label = Zotero Forum
+
+item-section-curriculum-head-text =
+    .label = Curriculum
+item-section-curriculum-sidenav-tooltip =
+    .tooltiptext = Curricula and reading sequence for this item

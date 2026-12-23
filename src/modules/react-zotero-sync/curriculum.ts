@@ -1,5 +1,5 @@
 import { useMemo } from "preact/hooks";
-import { useAtomValue } from "jotai";
+import { atom, getDefaultStore, useAtomValue } from "jotai";
 import {
   atomFamilyFromExternal,
   atomFromExternal,
@@ -172,4 +172,33 @@ export function useCurriculumRecord(
   const key = noteKey ? `${libraryID}:${noteKey}` : "";
   const record = useAtomValue(curriculumRecordAtom(key));
   return key ? record : null;
+}
+
+const requestedCurriculumByLibraryAtom = atom<
+  Record<number, { noteKey: string; seq: number }>
+>({});
+
+/**
+ * Request that an open Curriculum tab for `libraryID` switch to `noteKey`.
+ * Uses a monotonic sequence number so clicking the same curriculum again
+ * still re-focuses it.
+ */
+export function requestOpenCurriculum(
+  libraryID: number,
+  noteKey: string,
+): void {
+  const store = getDefaultStore();
+  const prev = store.get(requestedCurriculumByLibraryAtom);
+  const nextSeq = (prev[libraryID]?.seq ?? 0) + 1;
+  store.set(requestedCurriculumByLibraryAtom, {
+    ...prev,
+    [libraryID]: { noteKey, seq: nextSeq },
+  });
+}
+
+export function useRequestedCurriculum(
+  libraryID: number,
+): { noteKey: string; seq: number } | null {
+  const map = useAtomValue(requestedCurriculumByLibraryAtom);
+  return map[libraryID] ?? null;
 }

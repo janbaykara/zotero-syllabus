@@ -1011,3 +1011,13 @@ curriculum-class-count = { $count ->
    *[other] { $count } { $plural }
 }
 curriculum-menu-add-to-curriculum = Müfredata ekle
+
+item-curriculum-pane-multi-selected = Select a single item to see its curriculum links.
+item-curriculum-pane-empty = Not part of any curriculum yet.
+item-curriculum-pane-part-of = Part of
+item-curriculum-pane-open-curriculum = Open in Curriculum
+item-curriculum-pane-via-direct = Directly in curriculum
+item-curriculum-pane-via-curriculum = Via { $name }
+item-curriculum-pane-preceding = Pre-reading
+item-curriculum-pane-following = Read after
+item-curriculum-pane-untitled-item = Untitled item
