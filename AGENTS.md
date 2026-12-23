@@ -46,3 +46,19 @@ Reusable chrome libraries live under [`packages/`](packages/README.md) (pnpm wor
 ## Zotero Dev MCP
 
 Prefer the Zotero Dev MCP (`user-@introfini/mcp-server-zotero-dev`) for live verification: plugin reload, prefs, DB, logs, UI/DOM/screenshots, and scaffold serve/build. Do not guess Zotero runtime behavior when a ping/reload/screenshot/log check would settle it. Details: `.cursor/rules/zotero-mcp.mdc`.
+
+## Releases
+
+Use the `pnpm release` shorthand; do not bump, commit, tag, or push by hand.
+
+```sh
+pnpm release patch --yes   # or: minor | major | X.Y.Z
+```
+
+Locally this runs `lint:check`, then `zotero-plugin release`, which bumps `package.json`, commits `chore(publish): release vX.Y.Z`, tags `vX.Y.Z`, and pushes `main` + the tag. The tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds, runs `pnpm run release` again in CI to publish the `.xpi` / `update.json` to GitHub Releases, then generates release notes. Pick `patch` unless the user asks otherwise.
+
+Before running it:
+
+1. Be on `main` and run `pnpm run build` (which runs `build:css`, `lint:check`, `zotero-plugin build`, and `tsc --noEmit` — the same build CI runs).
+2. If formatting/lint fails, run `pnpm lint:fix` and re-run `pnpm run build` to confirm it passes.
+3. Commit any pending work (including formatting or rebuilt CSS) so the working tree is clean, then run `pnpm release`.

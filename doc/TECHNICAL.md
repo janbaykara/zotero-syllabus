@@ -413,13 +413,13 @@ cp .env.example .env   # set your Zotero installation path
 pnpm start
 ```
 
-| Command                            | Purpose                                             |
-| ---------------------------------- | --------------------------------------------------- |
-| `pnpm start`                       | Run in development mode                             |
-| `pnpm run build`                   | Production build (includes `lint:check`)            |
-| `pnpm test`                        | Mocha suite in Zotero (`test/` + `packages/*/test`) |
-| `pnpm run lint:check` / `lint:fix` | Format and lint (same rules as CI)                  |
-| `pnpm run release`                 | Build the `.xpi` and prepare a distribution         |
+| Command                            | Purpose                                              |
+| ---------------------------------- | ---------------------------------------------------- |
+| `pnpm start`                       | Run in development mode                              |
+| `pnpm run build`                   | Production build (includes `lint:check`)             |
+| `pnpm test`                        | Mocha suite in Zotero (`test/` + `packages/*/test`)  |
+| `pnpm run lint:check` / `lint:fix` | Format and lint (same rules as CI)                   |
+| `pnpm release patch --yes`         | Bump, commit, tag, and push a release (CI publishes) |
 
 Use **pnpm** only (`packageManager` + `pnpm-lock.yaml`). After pulling dependency changes, run `pnpm install` so local `lint:fix` / `lint:check` match CI. Do not commit `package-lock.json`.
 
