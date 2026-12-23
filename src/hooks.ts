@@ -356,10 +356,37 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
   });
 }
 
+async function onLibraryViewLoad(
+  win: _ZoteroTypes.MainWindow,
+  libraryView: { loaded?: boolean },
+): Promise<void> {
+  try {
+    SyllabusManager.onLibraryViewLoad(win, libraryView);
+  } catch (error) {
+    ztoolkit.log("Error in SyllabusManager.onLibraryViewLoad:", error);
+  }
+}
+
+async function onLibraryViewUnload(
+  win: _ZoteroTypes.MainWindow,
+  libraryView: { contains?: (node: Node | null) => boolean },
+): Promise<void> {
+  try {
+    SyllabusManager.onLibraryViewUnload(win, libraryView);
+  } catch (error) {
+    ztoolkit.log("Error in SyllabusManager.onLibraryViewUnload:", error);
+  }
+}
+
 async function onMainWindowUnload(win: _ZoteroTypes.MainWindow): Promise<void> {
-  ztoolkit.unregisterAll();
-  addon.data.dialog?.window?.close();
-  SyllabusManager.onMainWindowUnload(win);
+  // Zotero 11 can have several main windows; plugin-wide UI and listeners
+  // must outlive any one of them.
+  const otherWindowsOpen = Zotero.getMainWindows().some((w) => w !== win);
+  if (!otherWindowsOpen) {
+    ztoolkit.unregisterAll();
+    addon.data.dialog?.window?.close();
+  }
+  SyllabusManager.onMainWindowUnload(win, { lastWindow: !otherWindowsOpen });
 }
 
 function onShutdown(): void {
@@ -406,6 +433,8 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onLibraryViewLoad,
+  onLibraryViewUnload,
   onNotify,
   onPrefsEvent,
   onShowUserGuide: showUserGuide,

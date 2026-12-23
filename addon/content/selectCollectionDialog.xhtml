@@ -13,8 +13,6 @@ href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
   windowtype="__addonRef__:collection-selector"
   xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
   xmlns:html="http://www.w3.org/1999/xhtml"
-  onload="doLoad()"
-  onunload="doUnload()"
   persist="screenX screenY width height"
   class="zotero-dialog"
   data-l10n-id="select-collection-window"
@@ -27,24 +25,7 @@ href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
     data-l10n-id="select-collection-dialog"
     data-l10n-attrs="buttonlabelaccept,buttonlabelextra1"
   >
-    <script>
-      Services.scriptloader.loadSubScript(
-        "chrome://zotero/content/include.js",
-        this,
-      );
-      Services.scriptloader.loadSubScript(
-        "chrome://zotero/content/customElements.js",
-        this,
-      );
-      Services.scriptloader.loadSubScript(
-        "chrome://__addonRef__/content/selectCollectionDialog.js",
-        this,
-      );
-      Services.scriptloader.loadSubScript(
-        "chrome://zotero/content/titlebar.js",
-        this,
-      );
-    </script>
+    <script src="chrome://__addonRef__/content/selectCollectionDialogInit.js" />
 
     <linkset>
       <html:link rel="localization" href="zotero.ftl" />

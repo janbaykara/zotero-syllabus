@@ -84,10 +84,14 @@ const SELECTION_OUTSIDE_IGNORE_SELECTOR = [
   // Keep selection when interacting with Zotero chrome / popovers outside the
   // reading list. Form fields inside the custom view should still deselect
   // items (clicking the description is an "outside" click).
+  // Zotero 11 suffixes ids in extra library tabs; the base id is a class.
   "#zotero-collections-tree",
+  ".zotero-collections-tree",
   "#zotero-collections-pane",
+  ".zotero-collections-pane",
   ".syllabus-gallery-popover",
   "#zotero-item-pane",
+  ".zotero-item-pane",
   "#zotero-context-pane",
   "browser.reader",
   ".reader",

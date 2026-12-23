@@ -248,10 +248,14 @@ export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
 }
 
 const CUSTOM_VIEW_KEYBOARD_IGNORE_SELECTOR = [
+  // Zotero 11 suffixes ids in extra library tabs; the base id is a class.
   "#zotero-collections-tree",
+  ".zotero-collections-tree",
   "#zotero-collections-pane",
+  ".zotero-collections-pane",
   ".syllabus-gallery-popover",
   "#zotero-item-pane",
+  ".zotero-item-pane",
   "#zotero-context-pane",
   "browser.reader",
   ".reader",

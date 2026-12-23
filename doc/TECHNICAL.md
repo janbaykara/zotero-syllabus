@@ -195,6 +195,19 @@ Collection-scoped notes on regular items for Gallery / card views. Each note is 
 - When remapping item merges, never write the syllabus note on the merge/notifier call stack; queue like Extra absorb. Do not treat item `trash` as a merge unless `dc:replaces` names a live survivor.
 - **Native `<select>` does not open in DialogHelper / `openPreactDialog` windows** — the dialog body uses `overflow: hidden`, which clips the OS popup. Use an in-flow listbox/picker (button + role=listbox options) instead. See [`SettingsPage.tsx`](../src/modules/SettingsPage.tsx) (citation style) and [`CollectionShareWizard.tsx`](../src/modules/CollectionShareWizard.tsx) (`PickerRow`).
 
+## Windows and library views (Zotero 11)
+
+Zotero 11 supports multiple main windows and multiple library tabs. Each library tab hosts its own `<library-view>`; non-primary views suffix element IDs with `-<tabID>` and add the base ID as a class.
+
+- Look up library chrome (`zotero-items-toolbar`, `zotero-items-pane-container`, `zotero-items-tree`, `zotero-tb-search`, `zotero-collections-tree`, `zotero-item-pane`) with `getLibraryElement(win, id)` from [`src/utils/zotero.ts`](../src/utils/zotero.ts), not `document.getElementById`. It uses `ZoteroPane.libraryView.getElement` when present and falls back to plain IDs on Zotero 7–10. CSS that targets these elements should match `:is(#id, .id)`.
+- Switch to the library with `selectLibraryTab(win)` (`Zotero_Tabs.selectLibraryTab()` on 11). Do not assume the library tab ID is `zotero-pane`.
+- The Syllabus custom view mounts in the **active** library view only; `setupPage` moves it when the active view changes (the page key includes the view's toolbar ID). `onLibraryViewLoad` / `onLibraryViewUnload` (bootstrap → `hooks.ts` → `SyllabusManager`) add toolbar chrome to new tabs and tear down a view's custom page when its tab closes.
+- `MenuManager` registers context menus in every main window. Closing a window that is not the last one only rebinds menus and the tab-change poller to the remaining window; global teardown (`ztoolkit.unregisterAll`) waits for the last window.
+- Boolean XUL attributes are presence-based (Firefox 153): set `hidden` / `disabled` / `checked` by adding or removing the attribute, never to `"false"`. Menu icons use `setMenuItemIcon` (sets both `--menuitem-icon` and `list-style-image`).
+- No inline `<script>` or `on*=` handlers in chrome documents (Firefox's chrome baseline CSP). Load scripts with `loadSubScriptWithOptions(url, { target, allowUnsafeURL: true })` for `jar:`/`file:` URLs; the prefs pane binds its load hook in [`addon/content/preferencesInit.js`](../addon/content/preferencesInit.js) and the collection picker in [`selectCollectionDialogInit.js`](../addon/content/selectCollectionDialogInit.js).
+
+Developer notes: [Zotero 11 for developers](https://www.zotero.org/support/dev/zotero_11_for_developers).
+
 ## Workspace packages
 
 Shared chrome libraries live under [`packages/`](../packages/README.md) and are consumed with `workspace:*` (TypeScript source; esbuild bundles them into the XPI). Docs site: [Workspace packages](https://janbaykara.github.io/zotero-syllabus/developers/packages/). Index and per-package READMEs: [`packages/README.md`](../packages/README.md).
@@ -388,7 +401,7 @@ Other plugins access Syllabus through **`Zotero.Syllabus.api`** (same pattern as
 
 ## Local development
 
-Requires Zotero 7+ (8–10 recommended), Node.js LTS, Git, and pnpm. Built on the [Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template).
+Requires Zotero 7+ (8–11 recommended), Node.js LTS, Git, and pnpm. Built on the [Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template).
 
 ```bash
 git clone https://github.com/janbaykara/zotero-syllabus.git
@@ -445,6 +458,7 @@ cloud/                           # Cloudflare Worker (R2 + KV + OAuth)
 - Zotero 7 plugin development guide: https://gist.github.com/EwoutH/04c8df5a97963b5b46cec9f392ceb103#file-zotero_7_plugin_dev_guide-md
 - Zotero 7 plugin technical notes: https://www.zotero.org/support/dev/zotero_7_for_developers#plugin_changes
 - Zotero 10 plugin technical notes: https://www.zotero.org/support/dev/zotero_10_for_developers
+- Zotero 11 plugin technical notes: https://www.zotero.org/support/dev/zotero_11_for_developers
 - https://www.zotero.org/support/kb/connector_zotero_unavailable
 - Translator code API: https://github.com/zotero/translators/blob/master/index.d.ts
 - Zotero Web API OAuth: https://www.zotero.org/support/dev/web_api/v3/oauth

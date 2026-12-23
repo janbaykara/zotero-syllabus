@@ -51,7 +51,7 @@
 }
 
 .syllabus-view-mode-button[data-selected="true"],
-.syllabus-view-mode-button[checked="true"] {
+.syllabus-view-mode-button[checked] {
   background-color: #7b4ddb !important;
   color: #fff !important;
 }
@@ -464,6 +464,11 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+/* Zotero 11 adds a native clear button to search inputs; we draw our own. */
+.syllabus-my-annotations-search-input::-moz-search-clear-button {
+  display: none;
 }
 
 .syllabus-my-annotations-search-input {
@@ -3145,19 +3150,19 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
 }
 
 :root.syllabus-custom-icons
-  #zotero-collections-tree
+  :is(#zotero-collections-tree, .zotero-collections-tree)
   .row.selected
   .icon-css.icon-calendar,
 :root.syllabus-custom-icons
-  #zotero-collections-tree
+  :is(#zotero-collections-tree, .zotero-collections-tree)
   .row.selected
   .icon-css.icon-calendar-date,
 :root.syllabus-custom-icons
-  #zotero-collections-tree
+  :is(#zotero-collections-tree, .zotero-collections-tree)
   .row.selected
   .icon-css.icon-syllabus-class-date,
 :root.syllabus-custom-icons
-  #zotero-collections-tree
+  :is(#zotero-collections-tree, .zotero-collections-tree)
   .row.selected
   .icon-css.icon-syllabus-collection {
   fill: #fff;

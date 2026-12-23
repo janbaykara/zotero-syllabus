@@ -50,7 +50,11 @@ Common fixes:
 
 ## Styling looks off on Zotero 7
 
-Minor styling issues are expected on Zotero 7. Prefer Zotero 8, 9, or 10.
+Minor styling issues are expected on Zotero 7. Prefer Zotero 8, 9, 10, or 11.
+
+## Multiple windows or library tabs (Zotero 11)
+
+Zotero 11 lets you open more than one main window and more than one library tab. Zotero Syllabus follows whichever library tab you are looking at: the view switcher, Syllabus view, and right-click menus work in every window and tab. If a tab ever shows the plain item list after switching, click another collection and back, or switch tabs once, to refresh it.
 
 ## Still stuck?
 

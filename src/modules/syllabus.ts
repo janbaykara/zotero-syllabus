@@ -23,6 +23,9 @@ import {
   type LibraryViewMode,
 } from "./explorerConfig";
 import {
+  getActiveLibraryView,
+  getActiveLibraryViewKey,
+  getLibraryElement,
   getSelectedCollection,
   getSelectedLibraryID,
   itemBelongsInCollection,
@@ -47,6 +50,7 @@ import {
 } from "../utils/shareCollectionViaUrl";
 import { chromeSkinUrl, createXULElement } from "@janbaykara/zotero-chrome";
 import { renderComponent, unmountComponent } from "@janbaykara/zotero-preact";
+import { setMenuItemIcon } from "../utils/menuManager";
 import { ItemPane } from "./ItemPane";
 import { openAddToClassDialog } from "./openAddToClassDialog";
 import {
@@ -756,6 +760,14 @@ export class SyllabusManager {
       ztoolkit.log("Error setting up view listeners:", error);
     }
 
+    // setupUI() targets Zotero.getMainWindow(); with several main windows
+    // (Zotero 11) this one may not be it.
+    try {
+      this.setupToggleButton(win);
+    } catch (error) {
+      ztoolkit.log("Error in setupToggleButton during window load:", error);
+    }
+
     // Cold start: items toolbar may not exist on the first setupUI() pass.
     this.ensureItemsToolbarChrome(win);
 
@@ -819,26 +831,22 @@ export class SyllabusManager {
     attempt = 0,
   ): void {
     const maxAttempts = 40; // ~10s at 250ms
-    const doc = win.document;
-    const hasToolbar = !!doc.getElementById("zotero-items-toolbar");
-    const hasButtons =
-      doc.querySelectorAll(".syllabus-view-mode-button").length > 0 ||
-      !!doc.getElementById("syllabus-create-syllabus-button");
+    const hasButtons = () =>
+      !!getLibraryElement(win, "zotero-items-toolbar")?.querySelector(
+        ".syllabus-view-mode-button, #syllabus-create-syllabus-button",
+      );
 
-    if (hasButtons) {
+    if (hasButtons()) {
       return;
     }
-    if (hasToolbar) {
+    if (getLibraryElement(win, "zotero-items-toolbar")) {
       try {
-        this.setupToggleButton();
+        this.setupToggleButton(win);
         void this.setupPage();
       } catch (error) {
         ztoolkit.log("Error ensuring items toolbar chrome:", error);
       }
-      if (
-        doc.querySelectorAll(".syllabus-view-mode-button").length > 0 ||
-        doc.getElementById("syllabus-create-syllabus-button")
-      ) {
+      if (hasButtons()) {
         return;
       }
     }
@@ -1096,11 +1104,61 @@ export class SyllabusManager {
     // No need to call setupPage() - React stores will trigger re-render automatically
   }
 
-  static onMainWindowUnload(win: _ZoteroTypes.MainWindow) {
+  /**
+   * Zotero 11 fires this per library tab once its items/collections UI exists
+   * (`onMainWindowLoad` runs before any library view is created).
+   */
+  static onLibraryViewLoad(
+    win: _ZoteroTypes.MainWindow,
+    libraryView: { loaded?: boolean },
+  ) {
+    ztoolkit.log("SyllabusManager.onLibraryViewLoad", win);
+    try {
+      applyManagedCollectionTree(win);
+    } catch (error) {
+      ztoolkit.log("Error applying managed collection chrome:", error);
+    }
+    if (libraryView === getActiveLibraryView(win)) {
+      this.ensureItemsToolbarChrome(win);
+    }
+  }
+
+  /** Drop the custom view if its library tab is closed or unloaded. */
+  static onLibraryViewUnload(
+    win: _ZoteroTypes.MainWindow,
+    libraryView: { contains?: (node: Node | null) => boolean },
+  ) {
+    const customView = win.document.getElementById("syllabus-custom-view");
+    if (customView && libraryView.contains?.(customView)) {
+      unmountComponent(win, "syllabus-custom-view");
+      customView.remove();
+      this.setLastSetupPageKey(null);
+    }
+  }
+
+  static onMainWindowUnload(
+    win: _ZoteroTypes.MainWindow,
+    { lastWindow = true }: { lastWindow?: boolean } = {},
+  ) {
     ztoolkit.log("SyllabusManager.onMainWindowUnload", win);
     unpatchManagedCollectionTree(win);
     removeManagedCollectionBanner(win);
     this.unpatchReadingScheduleTabBar(win);
+    if (!lastWindow) {
+      // Rebind the poller and menus to a window that stays open, once the
+      // closing one is no longer Zotero.getMainWindow().
+      Zotero.Promise.delay(0).then(() => {
+        try {
+          this.setupSyllabusViewTabListener();
+          this.registerContextualMenus();
+          this.setLastSetupPageKey(null);
+          this.setupUI();
+        } catch (error) {
+          ztoolkit.log("Error rebinding chrome after window close:", error);
+        }
+      });
+      return;
+    }
     this.setupUI();
     this.removeReadingScheduleTabBarButton?.(win);
     this.cleanupSyllabusViewTabListener();
@@ -1118,6 +1176,8 @@ export class SyllabusManager {
     this.cleanupSyllabusViewTabListener();
     for (const mainWindow of Zotero.getMainWindows() as _ZoteroTypes.MainWindow[]) {
       this.removeReadingScheduleTabBarButton?.(mainWindow);
+      this.removeMyAnnotationsTabBarButton(mainWindow);
+      this.removeCurriculumTabBarButton(mainWindow);
       this.unpatchReadingScheduleTabBar(mainWindow);
       unpatchManagedCollectionTree(mainWindow);
       removeManagedCollectionBanner(mainWindow);
@@ -1147,6 +1207,7 @@ export class SyllabusManager {
       label: getString("app-name"),
       image: `chrome://${addon.data.config.addonRef}/content/icons/favicon.png`,
       stylesheets: [rootURI + "content/preferences.css"],
+      scripts: [rootURI + "content/preferencesInit.js"],
     });
   }
 
@@ -1217,6 +1278,7 @@ export class SyllabusManager {
     const epoch = this.bumpViewTabListenerEpoch(win);
     let selectedViewKey = getSelectedViewScope().viewKey;
     let currentTabId = win?.Zotero_Tabs?.selectedID || "";
+    let libraryViewKey = getActiveLibraryViewKey();
     let libraryItemsFiltered =
       viewScopeSupportsExplorer(getSelectedViewScope()) &&
       itemsViewIsFilteredForTreeViewID(selectedViewKey);
@@ -1236,14 +1298,18 @@ export class SyllabusManager {
         SyllabusManager.updateMyAnnotationsTabBarButton();
         SyllabusManager.updateCurriculumTabBarButton();
 
+        const nextLibraryViewKey = getActiveLibraryViewKey();
         const collectionChanged = currentViewKey !== selectedViewKey;
+        // Another library tab (Zotero 11): move toolbar chrome and custom view.
+        const libraryViewChanged = nextLibraryViewKey !== libraryViewKey;
         const tabChanged = newTabId !== currentTabId;
         const libraryFilterChanged =
           nextLibraryItemsFiltered !== libraryItemsFiltered;
 
-        if (collectionChanged) {
+        if (collectionChanged || libraryViewChanged) {
           ztoolkit.log("Selected collection changed", currentViewKey || "none");
           selectedViewKey = currentViewKey;
+          libraryViewKey = nextLibraryViewKey;
           currentTabId = newTabId; // Update tab ID when collection changes
           libraryItemsFiltered = nextLibraryItemsFiltered;
           // setupUI() calls setupPage() which re-renders React component for new collection
@@ -1775,8 +1841,9 @@ export class SyllabusManager {
   }
 
   // Function to create/update the view-mode radio control
-  static setupToggleButton() {
-    const w = Zotero.getMainWindow();
+  static setupToggleButton(
+    w: _ZoteroTypes.MainWindow = Zotero.getMainWindow(),
+  ) {
     const doc = w.document;
 
     SyllabusManager.setupReadingScheduleTabBarButton(w);
@@ -1784,11 +1851,11 @@ export class SyllabusManager {
     SyllabusManager.setupCurriculumTabBarButton(w);
 
     // Find the items toolbar
-    const itemsToolbar = doc.getElementById("zotero-items-toolbar");
+    const itemsToolbar = getLibraryElement(w, "zotero-items-toolbar");
     if (!itemsToolbar) return;
 
     // Find the search spinner to insert before it
-    const searchSpinner = doc.getElementById("zotero-tb-search-spinner");
+    const searchSpinner = getLibraryElement(w, "zotero-tb-search-spinner");
 
     // Remove legacy / duplicate toolbar controls (IDs can be duplicated after hot reload)
     for (const el of Array.from(
@@ -2134,12 +2201,17 @@ export class SyllabusManager {
       // Find the items tree container
       const w = Zotero.getMainWindow();
       const doc = w.document;
-      const itemsTreeContainer = doc.getElementById(
+      const itemsTreeContainer = getLibraryElement(
+        w,
         "zotero-items-pane-container",
       );
       if (!itemsTreeContainer) {
         return;
       }
+      SyllabusManager.releaseCustomViewFromInactiveLibraryView(
+        w,
+        itemsTreeContainer,
+      );
 
       // Check if we should show custom view
       // Show if: gallery or syllabus is enabled AND we have a collection
@@ -2172,9 +2244,10 @@ export class SyllabusManager {
         (resolvedViewMode === "syllabus" && !!selectedCollection) ||
         (resolvedViewMode === "explorer" && viewScopeSupportsExplorer(scope));
 
+      const libraryViewKey = getActiveLibraryViewKey(w);
       const setupKey = shouldShowCustomView
-        ? `${resolvedViewMode}:${scope.viewKey}:${selectedCollection?.id ?? ""}`
-        : `hidden:${scope.viewKey}`;
+        ? `${resolvedViewMode}:${scope.viewKey}:${selectedCollection?.id ?? ""}:${libraryViewKey}`
+        : `hidden:${scope.viewKey}:${libraryViewKey}`;
       const lastKey = SyllabusManager.getLastSetupPageKey();
       if (setupKey === lastKey) {
         // Same target already showing — Preact stores keep the tree live.
@@ -2194,9 +2267,7 @@ export class SyllabusManager {
       let customView = doc.getElementById(
         "syllabus-custom-view",
       ) as HTMLElement | null;
-      const itemsTree = doc.getElementById(
-        "zotero-items-tree",
-      ) as HTMLElement | null;
+      const itemsTree = getLibraryElement<HTMLElement>(w, "zotero-items-tree");
 
       if (!shouldShowCustomView) {
         // Hide custom view and show default tree. Unmount so Gallery/Syllabus
@@ -2282,9 +2353,10 @@ export class SyllabusManager {
       try {
         const w = Zotero.getMainWindow();
         const doc = w?.document;
-        const itemsTree = doc?.getElementById(
+        const itemsTree = getLibraryElement<HTMLElement>(
+          w,
           "zotero-items-tree",
-        ) as HTMLElement | null;
+        );
         const customView = doc?.getElementById(
           "syllabus-custom-view",
         ) as HTMLElement | null;
@@ -2304,6 +2376,28 @@ export class SyllabusManager {
         );
       }
     }
+  }
+
+  /**
+   * One custom view per window: when another library tab becomes active,
+   * unmount it from the old tab and restore that tab's items tree.
+   */
+  static releaseCustomViewFromInactiveLibraryView(
+    win: _ZoteroTypes.MainWindow,
+    activeContainer: Element,
+  ): void {
+    const customView = win.document.getElementById("syllabus-custom-view");
+    if (!customView || activeContainer.contains(customView)) {
+      return;
+    }
+    const staleTree = customView.parentElement?.querySelector(
+      ":scope > .zotero-items-tree, :scope > #zotero-items-tree",
+    ) as HTMLElement | null;
+    if (staleTree) {
+      staleTree.style.display = "";
+    }
+    unmountComponent(win, "syllabus-custom-view");
+    customView.remove();
   }
 
   static registerSyllabusClassInstructionColumn =
@@ -2927,13 +3021,7 @@ export class SyllabusManager {
       `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.45442 0.747313C8.91526 0.208154 7.99526 0.446553 7.78579 1.1797L7.07966 3.65115L0.896869 6.74255C0.286372 7.04779 0.154333 7.86144 0.636975 8.34408L3.79293 11.5L0 15.2929L9.87947e-05 16L0.707182 16L4.50004 12.2071L7.65592 15.363C8.13856 15.8457 8.9522 15.7136 9.25745 15.1031L12.3488 8.92033L14.8203 8.21421C15.5534 8.00474 15.7918 7.08473 15.2527 6.54558L9.45442 0.747313ZM8.74732 1.45442L14.5456 7.25268L11.8626 8.01924L11.6512 8.07966L11.5528 8.27639L8.36302 14.6559L1.34408 7.63697L7.72361 4.44721L7.92034 4.34885L7.98076 4.13736L8.74732 1.45442Z" fill="context-fill"/><path d="M1.4 2.8 2.8 1.4 14.6 13.2 13.2 14.6Z" fill="context-fill"/></svg>`,
     )}`;
     const setPinMenuIcon = (elem: Element, unpin: boolean) => {
-      const url = unpin ? pinOffIcon : pinIcon;
-      try {
-        const el = elem as HTMLElement;
-        el.style.setProperty("list-style-image", `url("${url}")`);
-      } catch {
-        // Ignore if the host menuitem has no style object.
-      }
+      setMenuItemIcon(elem, unpin ? pinOffIcon : pinIcon);
     };
 
     ztoolkit.Menu.register("item", {
@@ -3356,14 +3444,7 @@ export class SyllabusManager {
               : "explorer-menu-add-to-home",
           ),
         );
-        try {
-          (elem as unknown as HTMLElement).style.setProperty(
-            "list-style-image",
-            `url("${homeIcon}")`,
-          );
-        } catch {
-          // Ignore if the host menuitem has no style object.
-        }
+        setMenuItemIcon(elem, homeIcon);
       },
       commandListener: () => {
         const collection = getSelectedCollection();

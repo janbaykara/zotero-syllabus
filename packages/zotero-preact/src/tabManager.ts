@@ -210,6 +210,13 @@ export class TabManager<TParams = any> {
   }
 
   static selectLibraryTab(win?: _ZoteroTypes.MainWindow): void {
+    win = win || getPreactDeps().getMainWindow();
+    // Zotero 11: picks the most recent library tab (ids vary, may be unloaded).
+    const tabs = win?.Zotero_Tabs as { selectLibraryTab?: () => void };
+    if (typeof tabs?.selectLibraryTab === "function") {
+      tabs.selectLibraryTab();
+      return;
+    }
     const libraryTab = TabManager.getAllTabs(win).find(
       (tab) => tab?.zotero.type === "library",
     );

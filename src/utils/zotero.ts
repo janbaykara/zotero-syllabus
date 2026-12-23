@@ -39,6 +39,76 @@ function getZoteroPane(): ZoteroPaneSelection | undefined {
   }
 }
 
+type LibraryViewLike = {
+  getElement?: (id: string) => Element | null;
+  contains?: (node: Node | null) => boolean;
+};
+
+type LibraryViewPane = {
+  libraryView?: LibraryViewLike | null;
+  libraryViews?: LibraryViewLike[];
+};
+
+/** The window's active library tab view (Zotero 10.0.11+), else null. */
+export function getActiveLibraryView(
+  win: Window | null | undefined = Zotero.getMainWindow(),
+): LibraryViewLike | null {
+  try {
+    const pane = (win as { ZoteroPane?: LibraryViewPane } | null | undefined)
+      ?.ZoteroPane;
+    return pane?.libraryView ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Element in the active library tab. Zotero 11 suffixes ids in extra library
+ * tabs (`zotero-items-tree-tab-…`), so `getElementById` only ever finds the
+ * window's first tab.
+ */
+export function getLibraryElement<T extends Element = Element>(
+  win: Window | null | undefined,
+  id: string,
+): T | null {
+  if (!win) return null;
+  const view = getActiveLibraryView(win);
+  if (typeof view?.getElement === "function") {
+    return view.getElement(id) as T | null;
+  }
+  return win.document.getElementById(id) as T | null;
+}
+
+/** Distinguishes library tabs within a window ("" before Zotero 11). */
+export function getActiveLibraryViewKey(
+  win: Window | null | undefined = Zotero.getMainWindow(),
+): string {
+  return getLibraryElement(win, "zotero-items-toolbar")?.id ?? "";
+}
+
+/** Select the window's most recent library tab (Zotero 11 ids vary). */
+export function selectLibraryTab(
+  win: Window | null | undefined = Zotero.getMainWindow(),
+): void {
+  const tabs = (
+    win as
+      | {
+          Zotero_Tabs?: {
+            selectLibraryTab?: () => void;
+            select: (id: string) => void;
+          };
+        }
+      | null
+      | undefined
+  )?.Zotero_Tabs;
+  if (!tabs) return;
+  if (typeof tabs.selectLibraryTab === "function") {
+    tabs.selectLibraryTab();
+    return;
+  }
+  tabs.select("zotero-pane");
+}
+
 /**
  * Collections currently selected in the collections pane.
  * Zotero 10 removed the singular getters; use the plural API when present.

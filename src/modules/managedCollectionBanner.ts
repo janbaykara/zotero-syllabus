@@ -1,6 +1,6 @@
 import { createXULElement } from "@janbaykara/zotero-chrome";
 import { getString } from "../utils/locale";
-import { getSelectedCollection } from "../utils/zotero";
+import { getLibraryElement, getSelectedCollection } from "../utils/zotero";
 import {
   getCollectionTreeKind,
   isAutoManagedCollection,
@@ -85,9 +85,10 @@ function ensureBanner(
   container: HTMLElement,
 ): HTMLElement | null {
   const existing = doc.getElementById(BANNER_ID) as HTMLElement | null;
-  if (existing) {
+  if (existing && container.contains(existing)) {
     return existing;
   }
+  existing?.remove();
 
   const parent = itemsTree?.parentNode || container;
   if (!parent) {
@@ -112,12 +113,11 @@ export function updateManagedCollectionBanner(
   },
 ): void {
   const doc = win.document;
-  const container = doc.getElementById(
+  const container = getLibraryElement<HTMLElement>(
+    win,
     "zotero-items-pane-container",
-  ) as HTMLElement | null;
-  const itemsTree = doc.getElementById(
-    "zotero-items-tree",
-  ) as HTMLElement | null;
+  );
+  const itemsTree = getLibraryElement<HTMLElement>(win, "zotero-items-tree");
   if (!container && !itemsTree) {
     return;
   }
@@ -135,8 +135,7 @@ export function updateManagedCollectionBanner(
     return;
   }
 
-  const banner =
-    existing || (container && ensureBanner(doc, itemsTree, container));
+  const banner = container ? ensureBanner(doc, itemsTree, container) : existing;
   if (!banner || options.collectionId == null) {
     return;
   }

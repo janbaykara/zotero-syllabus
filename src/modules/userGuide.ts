@@ -16,8 +16,10 @@ import {
   type OptionalFeatureId,
 } from "./optionalFeatures";
 import {
+  getLibraryElement,
   getSelectedCollection,
   libraryIdForNewCollection,
+  selectLibraryTab,
 } from "../utils/zotero";
 import { setLibraryViewMode } from "./explorerConfig";
 
@@ -850,11 +852,13 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
     guide.addStep({
       title: getString("userGuide-collection-title"),
       description: getString("userGuide-collection-desc"),
-      element: "#zotero-collections-tree",
+      element: () =>
+        getLibraryElement(win, "zotero-collections-tree") ||
+        doc.documentElement!,
       ...exitableMidStepButtons(win),
       showProgress: true,
       onBeforeRender: async () => {
-        win.Zotero_Tabs?.select("zotero-pane");
+        selectLibraryTab(win);
         playgroundCollection =
           await resolvePlaygroundCollection(playgroundCollection);
       },
@@ -871,7 +875,7 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
         ...exitableMidStepButtons(win),
         showProgress: true,
         onBeforeRender: async () => {
-          win.Zotero_Tabs?.select("zotero-pane");
+          selectLibraryTab(win);
           playgroundCollection =
             await resolvePlaygroundCollection(playgroundCollection);
           await waitForElement(
@@ -895,7 +899,7 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
       ...exitableMidStepButtons(win),
       showProgress: true,
       onBeforeRender: async () => {
-        win.Zotero_Tabs?.select("zotero-pane");
+        selectLibraryTab(win);
         playgroundCollection =
           await resolvePlaygroundCollection(playgroundCollection);
         await waitForElement(win, () => findSyllabusTourToolbarTarget(win));
@@ -984,14 +988,14 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
       position: "center",
       element: () =>
         doc.querySelector('[data-tour="syllabus-item-pane"]') ||
-        doc.querySelector("#zotero-item-pane") ||
+        getLibraryElement(win, "zotero-item-pane") ||
         doc.documentElement!,
       ...exitableMidStepButtons(win),
       showProgress: true,
       onMask: ({ mask }) => {
         const target =
           doc.querySelector('[data-tour="syllabus-item-pane"]') ||
-          doc.querySelector("#zotero-item-pane");
+          getLibraryElement(win, "zotero-item-pane");
         if (target) {
           mask(target);
         }
@@ -1005,7 +1009,7 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
           win,
           () =>
             doc.querySelector('[data-tour="syllabus-item-pane"]') ||
-            doc.querySelector("#zotero-item-pane"),
+            getLibraryElement(win, "zotero-item-pane"),
         );
         await settleTourUi(200);
       },
@@ -1090,7 +1094,7 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
       ...exitableMidStepButtons(win),
       showProgress: true,
       onBeforeRender: async () => {
-        win.Zotero_Tabs?.select("zotero-pane");
+        selectLibraryTab(win);
         playgroundCollection =
           await resolvePlaygroundCollection(playgroundCollection);
         await enableSyllabusViewForTour(playgroundCollection);
@@ -1124,7 +1128,7 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
         }
       },
       onBeforeRender: async () => {
-        win.Zotero_Tabs?.select("zotero-pane");
+        selectLibraryTab(win);
         SyllabusManager.setupReadingScheduleTabBarButton(win);
         await waitForElement(
           win,
@@ -1150,7 +1154,7 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
       ...exitableMidStepButtons(win),
       showProgress: true,
       onBeforeRender: async () => {
-        win.Zotero_Tabs?.select("zotero-pane");
+        selectLibraryTab(win);
         const libraryID = libraryIdForNewCollection();
         try {
           const zp = ztoolkit.getGlobal("ZoteroPane") as {

@@ -1,5 +1,4 @@
 /* global Zotero, require, document, window */
-/* eslint-disable no-unused-vars */
 
 /*
  * Collection selector modelled on Zotero's selectItemsDialog.js: Zotero's own
@@ -187,3 +186,6 @@ function doUnload() {
   itemsView?.unregister();
   io?.deferred?.resolve();
 }
+
+window.addEventListener("load", () => void doLoad());
+window.addEventListener("unload", doUnload);

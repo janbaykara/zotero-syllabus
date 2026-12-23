@@ -28,9 +28,10 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
   ctx._globalThis = ctx;
 
   // Query busts Firefox loadSubScript cache so plugin reload picks up new builds.
-  Services.scriptloader.loadSubScript(
+  // Zotero 11 refuses jar:/file: subscripts without allowUnsafeURL.
+  Services.scriptloader.loadSubScriptWithOptions(
     `${rootURI}/content/scripts/__addonRef__.js?v=${Date.now()}`,
-    ctx,
+    { target: ctx, allowUnsafeURL: true },
   );
   await Zotero.__addonInstance__.hooks.onStartup(rootURI);
 }
@@ -41,6 +42,18 @@ async function onMainWindowLoad({ window }, reason) {
 
 async function onMainWindowUnload({ window }, reason) {
   await Zotero.__addonInstance__?.hooks.onMainWindowUnload(window);
+}
+
+// Zotero 11+: called for each library tab once its items/collections UI exists.
+async function onLibraryViewLoad({ window, libraryView }, reason) {
+  await Zotero.__addonInstance__?.hooks.onLibraryViewLoad(window, libraryView);
+}
+
+async function onLibraryViewUnload({ window, libraryView }, reason) {
+  await Zotero.__addonInstance__?.hooks.onLibraryViewUnload(
+    window,
+    libraryView,
+  );
 }
 
 async function shutdown({ id, version, resourceURI, rootURI }, reason) {

@@ -2,6 +2,7 @@ import { useMemo } from "preact/hooks";
 import { useAtomValue } from "jotai";
 import { getCachedItem } from "@janbaykara/zotero-cache";
 import { isSyllabusMemberItem } from "../../utils/items";
+import { getLibraryElement } from "../../utils/zotero";
 import {
   treeViewIDFromRow,
   type CollectionTreeRowLike,
@@ -250,8 +251,7 @@ export function subscribeToItemsViewChanges(
 
   let searchBox: Element | null = null;
   try {
-    searchBox =
-      Zotero.getMainWindow()?.document.getElementById("zotero-tb-search");
+    searchBox = getLibraryElement(Zotero.getMainWindow(), "zotero-tb-search");
   } catch {
     searchBox = null;
   }
