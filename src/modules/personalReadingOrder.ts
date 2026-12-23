@@ -1092,6 +1092,39 @@ export async function setClassReadingDone(
   await mutatePersonalReadingOrderOptimistic(resolved, apply);
 }
 
+/**
+ * Untick a class and the given assignment rows in one optimistic patch, so a
+ * class that read as done via its readings flips without flicker.
+ */
+export async function clearClassReadingDone(
+  collection: Zotero.Collection | number,
+  classId: string,
+  rows: ReadonlyArray<{
+    itemKey: string;
+    assignmentId: string;
+    siblingAssignmentIds: string[];
+  }>,
+): Promise<void> {
+  const resolved = resolveCollection(collection);
+  if (!resolved || !classId) {
+    return;
+  }
+  const apply = (current: PersonalReadingOrderDocument) => {
+    let next = withClassReadingDone(current, classId, false);
+    for (const row of rows) {
+      next = withAssignmentReadingDone(
+        next,
+        row.itemKey,
+        row.assignmentId,
+        false,
+        row.siblingAssignmentIds,
+      );
+    }
+    return next;
+  };
+  await mutatePersonalReadingOrderOptimistic(resolved, apply);
+}
+
 /** Drop class ids from classDone (e.g. after deleting a class). */
 export async function removeClassReadingDone(
   collection: Zotero.Collection | number,

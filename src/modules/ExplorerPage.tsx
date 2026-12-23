@@ -1104,11 +1104,6 @@ function buildUpcomingDeadlineCoverSegments(
     );
     const className = `${singularCapitalized} ${classReading.classNumber}`;
     const title = (classReading.classTitle || "").trim();
-    const done =
-      SyllabusManager.getClassStatus(
-        classReading.collectionId,
-        classReading.classNumber,
-      ) === "done";
     segments.push({
       key: upcomingDeadlineSegmentKey(classReading),
       // Prefer class title; fall back to "Class N". Collection stays in the kicker
@@ -1119,7 +1114,6 @@ function buildUpcomingDeadlineCoverSegments(
         ? formatRelativeReadingDate(classReading.readingDate) ||
           formatReadingDate(classReading.readingDate)
         : undefined,
-      done,
       icon: { kind: "class" },
       items,
       itemAssignments,

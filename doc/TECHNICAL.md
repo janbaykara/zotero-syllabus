@@ -58,7 +58,8 @@ Unordered items are **not** stored in `order`; they follow the ordered keys at d
 
 - **`done`** — item keys (Gallery / flat checkbox), oldest first. Checking an item appends its key (a key already listed moves to the end) and marks every syllabus assignment for that key done. Unticking removes the key and leaves the rest in place. Gallery’s Done section shows this list most recently done first.
 - **`assignmentDone`** — assignment ids (Syllabus page). Checking one assignment leaves siblings unchecked until all are done (then promoted to `done`).
-- **`classDone`** — syllabus class ids (class-level checkbox). Drives class-folder `✅` suffixes only (not the shared readable syllabus note).
+- **`classDone`** — syllabus class ids (class-level checkbox). Feeds class-folder `✅` suffixes via effective class done (not the shared readable syllabus note).
+- **Effective class done** ([`src/modules/classDone.ts`](../src/modules/classDone.ts)) — `isClassDone` = `classDone` ∪ legacy `classes[].status === "done"` ∪ every existing assignment row in the class ticked (`isAssignmentReadingDone`). `useClassReadingDone` and `SyllabusManager.getClassStatus` read this, so class checkboxes and fading agree. `setClassStatus(…, null)` on a class done via its readings calls `clearClassReadingDone`, unticking `classDone` and those assignment rows in one optimistic patch. Class-folder `✅` suffixes and managed-folder name matching use the same check. Shelf segments carry no cached done flag — read the hook.
 
 The note is created lazily on first mutation. Startup migrates legacy `assignment.status` / `classes[].status === "done"` into these fields and strips status from the Syllabus note.
 
@@ -147,7 +148,7 @@ Older builds stored assignments in the item Extra field (`syllabus: {…}`). On 
 
 After each note persist, [`src/modules/classSubcollections.ts`](../src/modules/classSubcollections.ts) makes the tree match the document:
 
-- One child collection per class that has assigned readings, named like `Class 1: Title` (or `Week 1: …` when nomenclature is set). A reading deadline is appended (`— Friday 28th Aug`); when the class is marked done, the name ends with `✅`. Classes with no assignments do not get a folder; existing folders for those classes are removed.
+- One child collection per class that has assigned readings, named like `Class 1: Title` (or `Week 1: …` when nomenclature is set). A reading deadline is appended (`— Friday 28th Aug`); when the class reads as done (`isClassDone`: ticked, legacy status, or every reading ticked), the name ends with `✅`. A personal-reading-order listener in `syllabusNote.ts` re-runs `ensureClassSubcollections` (debounced) when a syllabus's done-class set changes, so ticking readings renames folders without a syllabus note write. Classes with no assignments do not get a folder; existing folders for those classes are removed.
 - The class record stores `subcollectionKey` (Zotero collection key). It is stripped from UI metadata and preserved across number-keyed merges.
 - Desired items = regular items with assignments for that `classId`. Missing items are added to the folder; extras are removed from the **folder only**. Items stay on the parent. Assigned standalone notes are never placed in class folders.
 - User edits in a folder never update the note. Removing an item from the folder is restored on the next sync; adding a stray item is dropped. Deleting a managed folder for a class that still has assignments recreates it from the note.

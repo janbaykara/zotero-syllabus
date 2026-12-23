@@ -7,7 +7,7 @@ Some optional features create Zotero collections that the plugin **owns**. Membe
 
 ## Class subcollections
 
-Off by default. In Syllabus **Settings**, turn on **Class subcollections** to create a child folder per class. The plugin adds and removes items to match class assignments.
+Off by default. In Syllabus **Settings**, turn on **Class subcollections** to create a child folder per class. The plugin adds and removes items to match class assignments. A folder's name ends with ✅ once its class is done, either because you ticked the class or because every reading in it is ticked.
 
 **Do not** add or remove items in those folders by hand. Edit assignments in Syllabus view (or via Assign to a class) instead.
 

@@ -88,7 +88,6 @@ import {
 import {
   initializePersonalReadingOrder,
   isAssignmentReadingDone,
-  isClassReadingDone,
   isItemReadingDone,
   mergePersonalReadingDoneKeys,
   getPersonalReadingOrderKeys,
@@ -96,11 +95,11 @@ import {
   removeClassReadingDone,
   removeItemFromPersonalReadingOrder,
   setAssignmentReadingDone,
-  setClassReadingDone,
   setItemReadingDone,
   shutdownPersonalReadingOrder,
   whenPersonalReadingOrderReady,
 } from "./personalReadingOrder";
+import { isClassDone, setClassDone } from "./classDone";
 import { migrateLegacyReaderModePrefs } from "./react-zotero-sync/readerMode";
 import {
   coerceEnabledViewMode,
@@ -4945,7 +4944,11 @@ export class SyllabusManager {
     );
     const collection =
       SyllabusManager.getCollectionFromIdentifier(collectionId);
-    if (classId && collection && isClassReadingDone(collection, classId)) {
+    if (
+      classId &&
+      collection &&
+      isClassDone(collection, classId, getCollectionDocument(collection))
+    ) {
       return "done";
     }
     const metadata = classByNumber(
@@ -4959,6 +4962,7 @@ export class SyllabusManager {
    * Set class status for a specific collection and class number.
    * Optimistic PRO `classDone` patch (UI paints immediately), then note persist.
    * Ensures the class record exists and strips any legacy syllabus `status`.
+   * Clearing a class whose readings are all done also clears those readings.
    */
   static async setClassStatus(
     collectionId: number | GetByLibraryAndKeyArgs,
@@ -4975,7 +4979,12 @@ export class SyllabusManager {
     const collection =
       SyllabusManager.getCollectionFromIdentifier(collectionId);
     if (collection && classId) {
-      await setClassReadingDone(collection, classId, status === "done");
+      await setClassDone(
+        collection,
+        classId,
+        status === "done",
+        getCollectionDocument(collection),
+      );
     }
     const document = getCollectionDocument(collectionId);
     const meta = classId ? document.classes?.[classId] : undefined;

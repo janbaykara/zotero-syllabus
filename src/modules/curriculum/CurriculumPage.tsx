@@ -562,17 +562,12 @@ function SyllabusCollapsedCoverRail({
         continue;
       }
       const key = String(group.classNumber ?? "unnumbered");
-      const done =
-        group.classNumber != null &&
-        SyllabusManager.getClassStatus(collection.id, group.classNumber) ===
-          "done";
       allSegments.push({
         key,
         title: "",
         items: uniqueItems,
         itemAssignments: group.itemAssignments,
         classNumber: group.classNumber,
-        done,
         onOpen: () =>
           openCollectionSyllabusAtClass(collection.id, group.classNumber),
       });

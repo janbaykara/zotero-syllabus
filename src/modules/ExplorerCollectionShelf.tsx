@@ -66,7 +66,6 @@ export type ExplorerShelfSegment = {
   title: string;
   label?: string;
   date?: string;
-  done?: boolean;
   icon?: GalleryGroupIconSpec;
   items: Zotero.Item[];
   /** Class grouping: assignment rows so priority chrome / cards can show. */
@@ -407,11 +406,7 @@ function ExplorerClassSegmentSection({
   ) => JSX.Element;
 }) {
   const segmentCollectionId = segment.collectionId ?? collectionId;
-  const classIsDone = useClassReadingDone(
-    segmentCollectionId,
-    segment.classNumber,
-  );
-  const done = classIsDone || Boolean(segment.done);
+  const done = useClassReadingDone(segmentCollectionId, segment.classNumber);
   const chromeByItemId = segment.itemAssignments
     ? chromeByItemIdFromAssignments(
         segmentCollectionId ?? 0,
@@ -548,17 +543,12 @@ function buildClassSegments(
       continue;
     }
     const key = String(group.classNumber ?? "unnumbered");
-    const done =
-      group.classNumber != null &&
-      SyllabusManager.getClassStatus(collectionId, group.classNumber) ===
-        "done";
     segments.push({
       key,
       title: "",
       items,
       itemAssignments,
       classNumber: group.classNumber,
-      done,
       onOpen: () =>
         openCollectionSyllabusAtClass(collectionId, group.classNumber),
     });

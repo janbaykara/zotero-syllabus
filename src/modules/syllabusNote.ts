@@ -100,9 +100,10 @@ import {
 } from "./syllabusNoteHtml";
 import {
   getPersonalReadingOrderDescription,
-  isClassReadingDone,
   isPersonalReadingOrderNote,
+  subscribePersonalReadingOrderChanges,
 } from "./personalReadingOrder";
+import { isClassDone } from "./classDone";
 import {
   CURRICULUM_NOTE_TAG,
   CURRICULUM_PRE_ATTR,
@@ -1718,7 +1719,10 @@ export function peekPersistedSyllabusDocument(
   }
 }
 
-/** Class ids marked done in PRO (plus legacy `classes[].status` until migrated). */
+/**
+ * Class ids that read as done: ticked in PRO, legacy `classes[].status`, or
+ * every reading in the class ticked.
+ */
 function doneClassIdsForNote(
   document: CollectionSyllabusDocument,
   collection?: Zotero.Collection | null,
@@ -1729,13 +1733,78 @@ function doneClassIdsForNote(
       continue;
     }
     if (
-      (collection && isClassReadingDone(collection, classId)) ||
-      meta?.status === "done"
+      collection
+        ? isClassDone(collection, classId, document)
+        : meta?.status === "done"
     ) {
       ids.add(classId);
     }
   }
   return ids;
+}
+
+/** Last done-class set per syllabus ref, so folder ✅ only re-syncs on change. */
+const classFolderDoneSignatures = new Map<string, string>();
+let classFolderDoneTimer: ReturnType<typeof setTimeout> | null = null;
+let unsubscribeClassFolderDone: (() => void) | null = null;
+
+function scheduleClassFolderDoneSync(): void {
+  if (classFolderDoneTimer) {
+    return;
+  }
+  classFolderDoneTimer = setTimeout(() => {
+    classFolderDoneTimer = null;
+    syncClassFolderDoneSuffixes();
+  }, 250);
+}
+
+/** Rename class folders whose ✅ suffix is stale after reading progress changed. */
+function syncClassFolderDoneSuffixes(): void {
+  for (const collection of getAllCollections()) {
+    const ref = collectionRefFromCollection(collection);
+    const entry = documentCache.get(ref);
+    if (!entry?.noteId || !shouldCreateSubcollections(entry.document)) {
+      continue;
+    }
+    const signature = [...doneClassIdsForNote(entry.document, collection)]
+      .sort()
+      .join(",");
+    if (classFolderDoneSignatures.get(ref) === signature) {
+      continue;
+    }
+    classFolderDoneSignatures.set(ref, signature);
+    let before: CollectionSyllabusDocument | null = null;
+    enqueueClassFolderEnsure(collection, async () => {
+      const cached = documentCache.get(ref)?.document;
+      if (!cached || !shouldCreateSubcollections(cached)) {
+        return;
+      }
+      before = cached;
+      const doneClassIds = doneClassIdsForNote(cached, collection);
+      const ensured = await ensureClassSubcollections(
+        collection,
+        cached,
+        cached,
+        doneClassIds,
+      );
+      rememberManagedSubcollections(collection, ensured, doneClassIds);
+      return ensured;
+    })
+      .then((ensured) => {
+        if (
+          ensured &&
+          before &&
+          classSubcollectionKeysChanged(before, ensured)
+        ) {
+          return mutateCollectionDocument(collection, () => ensured).then(
+            () => undefined,
+          );
+        }
+      })
+      .catch((error) => {
+        ztoolkit.log("Error syncing class folder done suffix:", error);
+      });
+  }
 }
 
 async function noteHtmlForDocument(
@@ -1875,7 +1944,6 @@ function managedClassFolderParent(
     const classNumber =
       getClassNumberById(classes, classId, parentEntry.document.classOrder) ??
       meta.number;
-    const done = isClassReadingDone(parent, classId) || meta.status === "done";
     if (
       meta.subcollectionKey === collection.key ||
       (classNumber != null &&
@@ -1884,7 +1952,7 @@ function managedClassFolderParent(
           meta,
           collection.name,
           classNumber,
-          done,
+          isClassDone(parent, classId, parentEntry.document),
         ))
     ) {
       return parent;
@@ -1951,7 +2019,6 @@ export function getClassSubcollectionContext(
     }
     const classNumber =
       getClassNumberById(classes, classId, document.classOrder) ?? meta.number;
-    const done = isClassReadingDone(parent, classId) || meta.status === "done";
     if (
       meta.subcollectionKey === collection.key ||
       (classNumber != null &&
@@ -1960,7 +2027,7 @@ export function getClassSubcollectionContext(
           meta,
           collection.name,
           classNumber,
-          done,
+          isClassDone(parent, classId, document),
         ))
     ) {
       rememberManagedClassFolder(collection, parent);
@@ -3339,6 +3406,10 @@ export function initializeSyllabusNotes(): void {
     "collection",
   ]);
   registerReadingSchedulePrefObserver(collectDesiredReadingScheduleItems);
+  unsubscribeClassFolderDone?.();
+  unsubscribeClassFolderDone = subscribePersonalReadingOrderChanges(
+    scheduleClassFolderDoneSync,
+  );
   indexReady = rebuildDocumentIndex().catch((error) => {
     ztoolkit.log("Error rebuilding syllabus note index:", error);
   });
@@ -3354,6 +3425,13 @@ export function shutdownSyllabusNotes(): void {
     notifierID = null;
   }
   unregisterReadingSchedulePrefObserver();
+  unsubscribeClassFolderDone?.();
+  unsubscribeClassFolderDone = null;
+  if (classFolderDoneTimer) {
+    clearTimeout(classFolderDoneTimer);
+    classFolderDoneTimer = null;
+  }
+  classFolderDoneSignatures.clear();
   syllabusNoteDetachedHandler = null;
   documentCache.clear();
   collectionRefByNoteId.clear();

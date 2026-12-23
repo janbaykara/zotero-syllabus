@@ -4,9 +4,9 @@ import {
   getPersonalReadingOrderGeneration,
   getPersonalReadingOrderKeys,
   hasPersonalReadingOrder,
-  isClassReadingDone,
   subscribePersonalReadingOrderChanges,
 } from "../personalReadingOrder";
+import { isClassDone } from "../classDone";
 import {
   getCollectionDocument,
   subscribeToSyllabusDocumentChanges,
@@ -76,7 +76,7 @@ function classReadingDoneKeyString(key: ClassReadingDoneKey): string {
   return `${key.collectionId}:${key.classNumber}`;
 }
 
-/** PRO classDone (+ legacy syllabus `classes[].status`) for a display class number. */
+/** Class done (explicit tick, legacy status, or every reading ticked). */
 function readClassReadingDone(key: ClassReadingDoneKey): boolean {
   const document = getCollectionDocument(key.collectionId);
   const classId = findClassIdByNumber(
@@ -84,13 +84,7 @@ function readClassReadingDone(key: ClassReadingDoneKey): boolean {
     key.classNumber,
     document.classOrder,
   );
-  if (!classId) {
-    return false;
-  }
-  if (isClassReadingDone(key.collectionId, classId)) {
-    return true;
-  }
-  return document.classes?.[classId]?.status === "done";
+  return isClassDone(key.collectionId, classId, document);
 }
 
 function subscribeClassReadingDoneSources(
@@ -119,7 +113,8 @@ const CLASS_READING_DONE_SENTINEL: ClassReadingDoneKey = {
 };
 
 /**
- * Reactive class-level done (Personal Reading Order `classDone`).
+ * Reactive class-level done: explicit tick (Personal Reading Order
+ * `classDone`) or every reading in the class ticked.
  * Prefer this over `usePersonalReadingOrderGeneration` + `getClassStatus`.
  */
 export function useClassReadingDone(
