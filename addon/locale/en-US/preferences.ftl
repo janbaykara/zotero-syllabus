@@ -18,6 +18,9 @@ pref-gallery-demo-alt =
 pref-home-title = Home
 pref-home-demo-alt =
     .alt = Preview of Home view
+pref-curriculum-title = Curriculum
+pref-curriculum-demo-alt =
+    .alt = Preview of Curriculum maps
 pref-publish-title = Publish online
 pref-publish-desc =
     Storage used for syllabi and items you share via a public URL.

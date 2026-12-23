@@ -539,6 +539,8 @@ export type FluentMessageId =
   | 'pref-annotations-quote-order-desc'
   | 'pref-annotations-quote-order-location'
   | 'pref-annotations-title'
+  | 'pref-curriculum-demo-alt'
+  | 'pref-curriculum-title'
   | 'pref-custom-icons'
   | 'pref-custom-icons-desc'
   | 'pref-debug-mode'

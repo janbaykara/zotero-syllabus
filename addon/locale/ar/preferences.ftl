@@ -111,6 +111,9 @@ pref-reset-confirm-title = Reset Zotero Syllabus?
 pref-reset-confirm-message =
     This clears all plugin preferences (views, tours, gallery defaults, and related settings) and reopens the first-run chooser. Syllabus notes and items in your library are kept.
 
+pref-curriculum-title = Curriculum
+pref-curriculum-demo-alt =
+    .alt = Preview of Curriculum maps
 pref-enable-curriculum =
     .label = Enable Curriculum maps
 pref-enable-curriculum-desc = Map collections and nested curricula as a branching graph from the library root.
