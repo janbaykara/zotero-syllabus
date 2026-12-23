@@ -85,6 +85,7 @@ export type FluentMessageId =
   | 'curriculum-item-count'
   | 'curriculum-mark-collection-read'
   | 'curriculum-mark-collection-unread'
+  | 'curriculum-menu-add-to-curriculum'
   | 'curriculum-missing-collection'
   | 'curriculum-missing-map'
   | 'curriculum-missing-stub'

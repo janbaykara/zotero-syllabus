@@ -8,6 +8,9 @@ import { renderSyllabusPage } from "./SyllabusPage";
 import { renderGalleryPage } from "./GalleryPage";
 import { CurriculumPage } from "./curriculum/CurriculumPage";
 import {
+  addCollectionToCurriculum,
+  isManagedCurriculaCollection,
+  listCurricula,
   registerCurriculumNotifier,
   unregisterCurriculumNotifier,
 } from "./curriculum/curriculumNote";
@@ -26,6 +29,7 @@ import {
   getSelectedCollection,
   getSelectedLibraryID,
   itemBelongsInCollection,
+  libraryIsEditable,
 } from "../utils/zotero";
 import {
   getSelectedViewScope,
@@ -1017,6 +1021,7 @@ export class SyllabusManager {
     this.setupContextMenuOpenAnnotationFeed();
     this.setupContextMenuShareCollection();
     this.setupContextMenuAddCollectionShelf();
+    this.setupContextMenuAddToCurriculum();
   }
 
   /** Syllabus assignment chrome (priority / assign to class). */
@@ -3528,6 +3533,73 @@ export class SyllabusManager {
           return;
         }
         toggleCollectionShelfOnHome(collection.libraryID, collection.key);
+      },
+    });
+  }
+
+  static setupContextMenuAddToCurriculum() {
+    ztoolkit.Menu.unregister("syllabus-add-to-curriculum-menu");
+
+    ztoolkit.Menu.register("collection", {
+      tag: "menu",
+      id: "syllabus-add-to-curriculum-menu",
+      label: getString("curriculum-menu-add-to-curriculum"),
+      popupId: "syllabus-add-to-curriculum-popup",
+      isHidden: (elem, ev) => {
+        if (!isOptionalFeatureEnabled("curriculum")) {
+          return true;
+        }
+        const collection = getSelectedCollection();
+        if (
+          !collection ||
+          !libraryIsEditable(collection.libraryID) ||
+          isManagedCurriculaCollection(collection.id) ||
+          isManagedReadingScheduleCollection(collection.id) ||
+          isAutoManagedCollection(collection.id)
+        ) {
+          return true;
+        }
+        const curricula = listCurricula(collection.libraryID);
+        if (curricula.length === 0) {
+          return true;
+        }
+        // Only rebuild submenu items when the parent collection menu opens,
+        // not when the submenu itself fires popupshowing.
+        if (ev.target === elem.parentNode) {
+          const doc = elem.ownerDocument;
+          const popup = elem.querySelector("menupopup");
+          if (doc && popup) {
+            while (popup.firstChild) {
+              popup.firstChild.remove();
+            }
+            for (const curriculum of curricula) {
+              const alreadyOnMap = curriculum.document.nodes.some(
+                (node) =>
+                  node.kind === "collection" &&
+                  node.collectionKey === collection.key,
+              );
+              const item = doc.createXULElement("menuitem");
+              item.setAttribute("label", curriculum.name);
+              if (alreadyOnMap) {
+                item.setAttribute("disabled", "true");
+                item.setAttribute("type", "checkbox");
+                item.setAttribute("checked", "true");
+              } else {
+                const { libraryID, key: collectionKey } = collection;
+                const { noteKey } = curriculum;
+                item.addEventListener("command", () => {
+                  void addCollectionToCurriculum(
+                    libraryID,
+                    noteKey,
+                    collectionKey,
+                  );
+                });
+              }
+              popup.appendChild(item);
+            }
+          }
+        }
+        return false;
       },
     });
   }

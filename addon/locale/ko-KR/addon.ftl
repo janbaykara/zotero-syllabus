@@ -984,3 +984,4 @@ curriculum-class-count = { $count ->
     [one] { $count } { $singular }
    *[other] { $count } { $plural }
 }
+curriculum-menu-add-to-curriculum = 커리큘럼에 추가

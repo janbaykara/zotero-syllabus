@@ -15,7 +15,11 @@ import {
   type OptionalFeatureChoices,
   type OptionalFeatureId,
 } from "./optionalFeatures";
-import { guideStepDescription, type GuideImage } from "./guideContent";
+import {
+  guideStepDescription,
+  showGuide,
+  type GuideImage,
+} from "./guideContent";
 import { markAllFeatureAnnouncementsSeen } from "./featureAnnouncements";
 import {
   getLibraryElement,
@@ -776,7 +780,7 @@ async function showOptionalFeaturesShowcase(
     showProgress: true,
   });
 
-  await guide.show(doc);
+  await showGuide(guide, doc);
   if (aborted) {
     return;
   }
@@ -1182,6 +1186,6 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
     });
   }
 
-  await guide.show(doc);
+  await showGuide(guide, doc);
   requestTourCloseSettings(win);
 }

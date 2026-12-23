@@ -978,3 +978,4 @@ curriculum-class-count = { $count ->
     [one] { $count } { $singular }
    *[other] { $count } { $plural }
 }
+curriculum-menu-add-to-curriculum = 添加到课程体系

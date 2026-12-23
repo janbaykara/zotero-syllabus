@@ -15,6 +15,7 @@ import {
   type GalleryGroupBy,
 } from "./galleryGroupBy";
 import { isOptionalFeatureEnabled } from "./optionalFeatures";
+import { showGuide } from "./guideContent";
 
 export {
   GALLERY_TOUR_EVENT_OPEN_SETTINGS,
@@ -243,7 +244,7 @@ async function maybeShowGalleryTour(
       },
     });
 
-    await guide.show(doc);
+    await showGuide(guide, doc);
     markGalleryTourDone();
     if (chosen) {
       setDefaultGalleryLayout(chosen);

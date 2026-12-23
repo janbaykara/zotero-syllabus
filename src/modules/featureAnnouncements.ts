@@ -3,7 +3,11 @@ import type { FluentMessageId } from "../../typings/i10n";
 import { getString } from "../utils/locale";
 import { getPrefKey, getPrefValue, setPref } from "../utils/prefs";
 import { isTestEnv } from "../utils/env";
-import { guideStepDescription, type GuideImage } from "./guideContent";
+import {
+  guideStepDescription,
+  showGuide,
+  type GuideImage,
+} from "./guideContent";
 import {
   isOptionalFeatureEnabled,
   isOptionalFeaturesPromptDone,
@@ -80,7 +84,7 @@ async function showAnnouncement(
       enable = true;
     },
   });
-  await guide.show(win.document);
+  await showGuide(guide, win.document);
   markSeen([announcement.id]);
   if (enable) {
     setOptionalFeatureEnabled(announcement.feature, true);
@@ -117,7 +121,7 @@ export async function maybeShowFeatureAnnouncements(
       await showAnnouncement(win, announcement);
     }
   } catch (error) {
-    ztoolkit.log("Error showing feature announcements:", error);
+    Zotero.logError(error as Error);
   } finally {
     announcementsInProgress = false;
   }

@@ -707,6 +707,41 @@ export function newCurriculumNodeId(): string {
   return uuidv7();
 }
 
+export async function addCollectionToCurriculum(
+  libraryID: number,
+  noteKey: string,
+  collectionKey: string,
+): Promise<CurriculumRecord | null> {
+  if (!libraryIsEditable(libraryID)) {
+    return null;
+  }
+  const existing = getCurriculumRecord(libraryID, noteKey);
+  if (!existing) {
+    return null;
+  }
+  if (
+    existing.document.nodes.some(
+      (node) =>
+        node.kind === "collection" && node.collectionKey === collectionKey,
+    )
+  ) {
+    return existing;
+  }
+  return mutateCurriculumOptimistic(libraryID, noteKey, (rec) => ({
+    document: {
+      ...rec.document,
+      nodes: [
+        ...rec.document.nodes,
+        {
+          id: newCurriculumNodeId(),
+          kind: "collection",
+          collectionKey,
+        },
+      ],
+    },
+  }));
+}
+
 export function registerCurriculumNotifier(): void {
   if (notifierID || typeof Zotero === "undefined" || !Zotero.Notifier) {
     return;

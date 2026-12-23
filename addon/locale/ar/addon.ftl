@@ -1020,3 +1020,4 @@ curriculum-class-count = { $count ->
     [one] { $count } { $singular }
    *[other] { $count } { $plural }
 }
+curriculum-menu-add-to-curriculum = إضافة إلى المنهج
