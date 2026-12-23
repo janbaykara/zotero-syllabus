@@ -9,6 +9,7 @@ import { renderGalleryPage } from "./GalleryPage";
 import { CurriculumPage } from "./curriculum/CurriculumPage";
 import {
   addCollectionsToCurriculum,
+  addItemsToCurriculum,
   isManagedCurriculaCollection,
   listCurricula,
   registerCurriculumNotifier,
@@ -3539,6 +3540,7 @@ export class SyllabusManager {
 
   static setupContextMenuAddToCurriculum() {
     ztoolkit.Menu.unregister("syllabus-add-to-curriculum-menu");
+    ztoolkit.Menu.unregister("syllabus-add-items-to-curriculum-menu");
 
     ztoolkit.Menu.register("collection", {
       tag: "menu",
@@ -3602,6 +3604,82 @@ export class SyllabusManager {
                 });
               }
               popup.appendChild(item);
+            }
+          }
+        }
+        return false;
+      },
+    });
+
+    ztoolkit.Menu.register("item", {
+      tag: "menu",
+      id: "syllabus-add-items-to-curriculum-menu",
+      label: getString("curriculum-menu-add-to-curriculum"),
+      popupId: "syllabus-add-items-to-curriculum-popup",
+      isHidden: (elem, ev) => {
+        if (!isOptionalFeatureEnabled("curriculum")) {
+          return true;
+        }
+        let selected: Zotero.Item[];
+        try {
+          const items =
+            ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
+          selected = items.filter((item) => {
+            try {
+              return item && item.isRegularItem();
+            } catch {
+              return false;
+            }
+          });
+        } catch {
+          return true;
+        }
+        if (selected.length === 0) {
+          return true;
+        }
+        const libraryID = selected[0].libraryID;
+        if (
+          selected.some((item) => item.libraryID !== libraryID) ||
+          !libraryIsEditable(libraryID)
+        ) {
+          return true;
+        }
+        const curricula = listCurricula(libraryID);
+        if (curricula.length === 0) {
+          return true;
+        }
+        // Only rebuild submenu items when the parent item menu opens,
+        // not when the submenu itself fires popupshowing.
+        if (ev.target === elem.parentNode) {
+          const doc = elem.ownerDocument;
+          const popup = elem.querySelector("menupopup");
+          if (doc && popup) {
+            while (popup.firstChild) {
+              popup.firstChild.remove();
+            }
+            const selectedKeys = selected.map((item) => item.key);
+            for (const curriculum of curricula) {
+              const existingKeys = new Set(
+                curriculum.document.nodes
+                  .filter((node) => node.kind === "item")
+                  .map((node) => node.itemKey),
+              );
+              const toAdd = selectedKeys.filter(
+                (key) => !existingKeys.has(key),
+              );
+              const menuItem = doc.createXULElement("menuitem");
+              menuItem.setAttribute("label", curriculum.name);
+              if (toAdd.length === 0) {
+                menuItem.setAttribute("disabled", "true");
+                menuItem.setAttribute("type", "checkbox");
+                menuItem.setAttribute("checked", "true");
+              } else {
+                const { noteKey } = curriculum;
+                menuItem.addEventListener("command", () => {
+                  void addItemsToCurriculum(libraryID, noteKey, toAdd);
+                });
+              }
+              popup.appendChild(menuItem);
             }
           }
         }

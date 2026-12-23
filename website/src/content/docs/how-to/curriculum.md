@@ -17,7 +17,7 @@ Turn on **Curriculum maps** in Preferences (or click **Turn on** in the popup th
 4. To connect two nodes that are already on the map, press and hold the blue dot and drag. An arrow follows the pointer and snaps to whichever node you are over; release to connect. Press Escape or release over empty space to cancel. Connections that would create a loop are refused.
 5. Arrows can also start or end at a specific class or item inside a collection node. See [Connecting classes and items](#connecting-classes-and-items).
 6. Use **Add collection / item** in the toolbar to add a node that does not follow from anything yet, such as a second starting point.
-7. You can also right-click one or more selected collections in Zotero's left pane and choose **Add to curriculum** to add them to an existing map without leaving your current view.
+7. You can also right-click one or more selected collections in Zotero's left pane — or one or more selected items in the item list — and choose **Add to curriculum** to add them to an existing map without leaving your current view.
 
 Click an arrow to remove it. The trash icon on a node removes it from the map; the collection itself is untouched. Columns are placed automatically from the arrows; drag a node up or down to reorder it vertically within its column.
 

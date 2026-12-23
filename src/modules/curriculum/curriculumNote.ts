@@ -832,6 +832,70 @@ export async function addCollectionToCurriculum(
   return addCollectionsToCurriculum(libraryID, noteKey, [collectionKey]);
 }
 
+export async function addItemsToCurriculum(
+  libraryID: number,
+  noteKey: string,
+  itemKeys: string[],
+): Promise<CurriculumRecord | null> {
+  if (!libraryIsEditable(libraryID)) {
+    return null;
+  }
+  const existing = getCurriculumRecord(libraryID, noteKey);
+  if (!existing) {
+    return null;
+  }
+  const existingKeys = new Set(
+    existing.document.nodes
+      .filter((node): node is CurriculumItemNode => node.kind === "item")
+      .map((node) => node.itemKey),
+  );
+  const uniqueToAdd: string[] = [];
+  for (const key of itemKeys) {
+    if (key && !existingKeys.has(key)) {
+      existingKeys.add(key);
+      uniqueToAdd.push(key);
+    }
+  }
+  if (uniqueToAdd.length === 0) {
+    return existing;
+  }
+  return mutateCurriculumOptimistic(libraryID, noteKey, (rec) => {
+    const currentKeys = new Set(
+      rec.document.nodes
+        .filter((node): node is CurriculumItemNode => node.kind === "item")
+        .map((node) => node.itemKey),
+    );
+    const newNodes: CurriculumItemNode[] = [];
+    for (const itemKey of uniqueToAdd) {
+      if (!currentKeys.has(itemKey)) {
+        currentKeys.add(itemKey);
+        newNodes.push({
+          id: newCurriculumNodeId(),
+          kind: "item",
+          itemKey,
+        });
+      }
+    }
+    if (newNodes.length === 0) {
+      return {};
+    }
+    return {
+      document: {
+        ...rec.document,
+        nodes: [...rec.document.nodes, ...newNodes],
+      },
+    };
+  });
+}
+
+export async function addItemToCurriculum(
+  libraryID: number,
+  noteKey: string,
+  itemKey: string,
+): Promise<CurriculumRecord | null> {
+  return addItemsToCurriculum(libraryID, noteKey, [itemKey]);
+}
+
 export function registerCurriculumNotifier(): void {
   if (notifierID || typeof Zotero === "undefined" || !Zotero.Notifier) {
     return;
