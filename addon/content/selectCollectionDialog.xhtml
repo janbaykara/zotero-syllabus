@@ -41,6 +41,13 @@ href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
           <html:div id="zotero-collections-tree" />
         </vbox>
         <vbox id="zotero-items-tree-container" flex="1">
+          <hbox id="search-toolbar">
+            <quick-search-textbox
+              id="zotero-tb-search"
+              timeout="250"
+              dir="reverse"
+            />
+          </hbox>
           <hbox
             id="zotero-items-pane-content"
             class="virtualized-table-container"

@@ -89,6 +89,9 @@ var doLoad = async function () {
   const dialog = dialogElement();
   const itemsContainer = document.getElementById("zotero-items-tree-container");
   itemsContainer.append(dialog.shadowRoot.querySelector(".dialog-button-box"));
+  const searchBar = document.getElementById("zotero-tb-search");
+  searchBar.addEventListener("command", onSearch);
+  searchBar.searchTextbox.select();
   Zotero.UIProperties.registerRoot(
     document.getElementById("zotero-select-items-container"),
   );
@@ -96,12 +99,16 @@ var doLoad = async function () {
   const CollectionViewItemTree = loadTreeModule(
     "zotero/collectionViewItemTree",
   );
+  const columns = CollectionViewItemTree.defaultProps.columns.map((col) =>
+    col.dataKey === "dateAdded" ? { ...col, defaultIn: ["*"] } : col,
+  );
   itemsView = await CollectionViewItemTree.init(
     document.getElementById("zotero-items-tree"),
     {
       id: "syllabus-select-collection-dialog",
+      columns,
       dragAndDrop: false,
-      columnPicker: false,
+      columnPicker: true,
       multiSelect: false,
       onSelectionChange: () => updateAcceptState(),
       onActivate: () => {
@@ -132,11 +139,19 @@ var doLoad = async function () {
     },
   );
   await collectionsView.makeVisible();
+  Zotero.updateQuickSearchBox(document);
 
   setupEmbedButton();
   updateAcceptState();
   document.addEventListener("dialogaccept", doAccept);
 };
+
+function onSearch() {
+  if (itemsView) {
+    const searchVal = document.getElementById("zotero-tb-search-textbox").value;
+    itemsView.setFilter("search", searchVal);
+  }
+}
 
 function setupEmbedButton() {
   const button = dialogElement().getButton("extra1");
