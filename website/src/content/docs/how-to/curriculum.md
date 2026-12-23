@@ -5,7 +5,7 @@ description: Connect collections and nested curricula into a branching reading g
 
 A curriculum map is a graph of your Zotero collections. Each node is a collection (or another map), and arrows say what to read next. Use one to lay out a self-directed course of study with branches: Fink leading on to both Lacan and other psychoanalysis, or Buddhism leading on to Liberation Theology. You can keep several maps and nest one map inside another.
 
-Turn on **Curriculum maps** in Preferences, then click **Curriculum** in the top bar (next to Annotations) to open the map in its own tab.
+Turn on **Curriculum maps** in Preferences (or click **Turn on** in the popup that announces it after you update), then click **Curriculum** in the top bar (next to Annotations) to open the map in its own tab.
 
 ## Building a map
 
@@ -16,7 +16,7 @@ Turn on **Curriculum maps** in Preferences, then click **Curriculum** in the top
 5. Use **Add collection / item** in the toolbar to add a node that does not follow from anything yet, such as a second starting point.
 6. You can also right-click any collection in Zotero's left pane and choose **Add to curriculum** to add it to an existing map without leaving your current view.
 
-Click an arrow to remove it. The trash icon on a node removes it from the map; the collection itself is untouched. Nodes are placed automatically from the arrows, so you don't drag them around.
+Click an arrow to remove it. The trash icon on a node removes it from the map; the collection itself is untouched. Columns are placed automatically from the arrows; drag a node up or down to reorder it vertically within its column.
 
 ## Renaming a map
 
@@ -42,10 +42,6 @@ A collection with a syllabus is marked **Syllabus**, with its course code and in
 ## Tracking progress
 
 Tick items as read straight from the map, or tick a whole class. A collection's round tick turns green once every item in it is read. You can also click the tick to mark a collection read or unread yourself; completed collections are dimmed. That choice is saved in the map, so you can follow your progress across a whole course.
-
-## Currently reading
-
-Your most recently read item is highlighted on the map. Every node that contains it, its cover, the arrows leading on from it, and any frames around it are highlighted, so you can see where you are and which branches come next.
 
 ## Where maps are stored
 

@@ -7,7 +7,7 @@ description: Quick reference for Preferences → Zotero Syllabus and related con
 
 | Area | What to check |
 | --- | --- |
-| **Views** | Syllabus, Gallery, Home, Reading Schedule, Annotation Feed on/off |
+| **Views** | Syllabus, Gallery, Home, Reading Schedule, Annotation Feed, Curriculum maps on/off |
 | **Display** | Default density; default Gallery layout |
 | **Copy** | Markdown blockquote prefix; Pandoc cite keys on copy from feed |
 | **Reading Schedule collection** | Generate auto-managed folder tree (optional) |

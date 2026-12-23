@@ -30,9 +30,9 @@ Open **Preferences → Zotero Syllabus → Views** and turn each surface on or o
 | **Home**             | Shelves for pinned, recently read, annotations, deadlines, and more           | Its own tab (toolbar)                    |
 | **Reading Schedule** | Class due dates across syllabi                                                | Its own tab (toolbar or from Home)       |
 | **Annotation Feed**  | Highlights and notes across sources                                           | Its own tab (toolbar or from Home)       |
+| **Curriculum maps**  | A branching reading graph of collections and nested maps                      | Its own tab (toolbar)                    |
 
-
-
+When an update adds a new view that starts switched off, Zotero Syllabus shows a short popup about it once. Click **Turn on** to enable it, or **Not now** to skip it. You can change your mind later in **Preferences → Zotero Syllabus → Views**.
 
 ## Open the docs anytime
 

@@ -20,14 +20,17 @@ type GuideHelper = InstanceType<typeof ztoolkit.Guide>;
  * `GuideHelper.show` requires `doc.ownerGlobal`, which Zotero 11 no longer
  * exposes on documents; fall back to `defaultView`.
  */
-export function showGuide(guide: GuideHelper, doc: Document) {
+export async function showGuide(
+  guide: GuideHelper,
+  doc: Document,
+): Promise<void> {
   if (!(doc as { ownerGlobal?: Window }).ownerGlobal && doc.defaultView) {
     Object.defineProperty(doc, "ownerGlobal", {
       value: doc.defaultView,
       configurable: true,
     });
   }
-  return guide.show(doc);
+  await guide.show(doc);
 }
 
 function guideChromeUrl(filename: GuideImage): string {

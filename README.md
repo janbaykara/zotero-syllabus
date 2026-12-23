@@ -72,7 +72,7 @@ Full, user-friendly documentation lives on the docs site:
 
 In Zotero, open it anytime from **Help → Zotero Syllabus Documentation**. For a short walkthrough in the app, use **Help → Open Zotero Syllabus User Guide**.
 
-The plugin has five surfaces (toggle in **Preferences → Zotero Syllabus → Views**):
+The plugin has six surfaces (toggle in **Preferences → Zotero Syllabus → Views**). New surfaces that ship switched off are announced once in a popup after you update, with a button to turn them on:
 
 1. **Syllabus** — structure a collection by class (with optional one-level sections under a class).
 2. **Reading Schedule** — due dates across all your syllabi.
