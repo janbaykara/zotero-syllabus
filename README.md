@@ -77,7 +77,7 @@ The plugin has five surfaces (toggle in **Preferences → Zotero Syllabus → Vi
 1. **Syllabus** — structure a collection by class (with optional one-level sections under a class).
 2. **Reading Schedule** — due dates across all your syllabi.
 3. **Gallery** — browse a collection as a reading list (covers, cards, or a preview) with your own reading order. Items you mark done can sit in a separate Done section, most recently finished first.
-4. **Home** — library shelves for what to open next (pinned, recently read, annotations, deadlines, and more).
+4. **Home** — library shelves for what to open next (pinned, recently read, annotations, deadlines, and more), opened from the top bar in its own tab.
 5. **Curriculum maps** — connect collections and nested curricula into a branching map, opened from the top bar in its own tab.
 6. **Annotation Feed** — your highlights and area-annotation images in one timeline (optional single-item isolation; save filter/order combos as reusable views).
 

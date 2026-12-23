@@ -77,8 +77,6 @@ const PINNED_DEADLINES_FIRST_DEFAULT_SHELF_TYPES = [
 
 export type ExplorerShelfType = (typeof EXPLORER_SHELF_TYPES)[number];
 
-export type LibraryViewMode = "collection" | "explorer";
-
 /** Shared shelf depth for recent annotations. */
 export const EXPLORER_ANNOTATION_SHELF_LIMIT = 20;
 
@@ -116,9 +114,6 @@ export type ExplorerShelf = ExplorerShelfBase &
     | { type: "saved-search"; libraryID: number; searchKey: string }
   );
 
-const LibraryViewModeSchema = z.enum(["collection", "explorer"]);
-const LibraryViewModesSchema = z.record(z.string(), z.unknown());
-
 const ExplorerShelfSchema = z
   .object({
     id: z.string().min(1),
@@ -149,10 +144,6 @@ function deadlinesLayoutMigrationKey() {
 /** One-time bump: collection shelves were catalogued as Magazine; default is now Cover. */
 function collectionLayoutMigrationKey() {
   return `${config.prefsPrefix}.explorerCollectionCoverDefault`;
-}
-
-function libraryViewPrefKey() {
-  return `${config.prefsPrefix}.libraryViewModes`;
 }
 
 export function defaultLayoutForShelfType(
@@ -802,21 +793,4 @@ export function useExplorerShelves(): [
     setExplorerShelves(next);
   }, []);
   return [shelves, setShelves];
-}
-
-export function getLibraryViewMode(libraryID: number): LibraryViewMode {
-  const map = getCachedPref(libraryViewPrefKey(), LibraryViewModesSchema) || {};
-  const parsed = LibraryViewModeSchema.safeParse(map[String(libraryID)]);
-  return parsed.success ? parsed.data : "collection";
-}
-
-export function setLibraryViewMode(
-  libraryID: number,
-  mode: LibraryViewMode,
-): void {
-  const key = libraryViewPrefKey();
-  const map = getCachedPref(key, LibraryViewModesSchema) || {};
-  map[String(libraryID)] = mode;
-  Zotero.Prefs.set(key, JSON.stringify(map), true);
-  zoteroCache.invalidatePref(key);
 }

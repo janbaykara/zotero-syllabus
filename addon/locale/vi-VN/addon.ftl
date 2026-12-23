@@ -127,7 +127,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = Tùy chọn: thư mục buổi học
 userGuide-subcollections-desc =
     Muốn thư mục gương cho từng buổi? Bật Bộ sưu tập con buổi học trong Cài đặt. Để tắt trừ khi bạn muốn tiện ích quản lý thư mục con.
@@ -168,7 +168,7 @@ view-tab-table-tooltip = Xem dạng bảng
 view-tab-gallery = Thư viện ảnh
 view-tab-gallery-tooltip = Xem dạng thư viện ảnh
 view-tab-explorer = Home
-view-tab-explorer-tooltip = View as Home
+toolbar-home-open = Open Home
 view-tab-reading-schedule = Lịch đọc
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = Annotations

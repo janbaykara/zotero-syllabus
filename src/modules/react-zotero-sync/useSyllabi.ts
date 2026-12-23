@@ -108,7 +108,8 @@ export const syllabiSnapshotAtom = atomFromExternal({
 });
 
 export function useSyllabi(): SyllabusData[] {
-  const __syllabiSnapshot = useAtomValue(syllabiSnapshotAtom);
+  const __syllabiSnapshot =
+    useAtomValue(syllabiSnapshotAtom) ?? getSyllabiSnapshotJson();
 
   return useMemo(() => {
     const snapshot = SuperJSON.parse(__syllabiSnapshot) as SyllabiSnapshot;

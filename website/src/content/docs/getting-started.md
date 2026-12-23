@@ -27,7 +27,7 @@ Open **Preferences → Zotero Syllabus → Views** and turn each surface on or o
 | -------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
 | **Syllabus**         | Course structure (classes, priorities, due dates). Needs **Turn into Syllabus**. | Collection toolbar **Table / Gallery / Syllabus** |
 | **Gallery**          | Reading list (covers, reading order). No classes required.                    | Same collection toolbar                  |
-| **Home**             | Shelves for pinned, recently read, annotations, deadlines, and more           | Library root — **Table / Home**          |
+| **Home**             | Shelves for pinned, recently read, annotations, deadlines, and more           | Its own tab (toolbar)                    |
 | **Reading Schedule** | Class due dates across syllabi                                                | Its own tab (toolbar or from Home)       |
 | **Annotation Feed**  | Highlights and notes across sources                                           | Its own tab (toolbar or from Home)       |
 

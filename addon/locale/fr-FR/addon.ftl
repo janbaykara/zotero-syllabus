@@ -127,7 +127,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = Facultatif : dossiers de séance
 userGuide-subcollections-desc =
     Vous voulez un miroir de dossier par séance ? Activez Sous-collections de séance dans les Paramètres. Laissez désactivé sauf si vous voulez que le module gère les dossiers enfants.
@@ -168,7 +168,7 @@ view-tab-table-tooltip = Afficher comme tableau
 view-tab-gallery = Galerie
 view-tab-gallery-tooltip = Afficher comme galerie
 view-tab-explorer = Accueil
-view-tab-explorer-tooltip = Afficher comme accueil
+toolbar-home-open = Ouvrir l’accueil
 view-tab-reading-schedule = Planning des lectures
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = Mes annotations

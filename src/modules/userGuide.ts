@@ -21,8 +21,6 @@ import {
   libraryIdForNewCollection,
   selectLibraryTab,
 } from "../utils/zotero";
-import { setLibraryViewMode } from "./explorerConfig";
-
 export {
   showUserGuide,
   registerUserGuideHelpMenu,
@@ -1149,32 +1147,22 @@ async function showUserGuide(win: _ZoteroTypes.MainWindow, force = false) {
       description: guideStepDescription("userGuide-home-desc", "home.png", 320),
       position: "center",
       element: () =>
-        doc.querySelector("#syllabus-view-mode-explorer") ||
-        doc.documentElement!,
+        doc.querySelector("#syllabus-home-tab-button") || doc.documentElement!,
       ...exitableMidStepButtons(win),
       showProgress: true,
-      onBeforeRender: async () => {
-        selectLibraryTab(win);
-        const libraryID = libraryIdForNewCollection();
-        try {
-          const zp = ztoolkit.getGlobal("ZoteroPane") as {
-            collectionsView?: { selectLibrary?: (id: number) => void } | false;
-          };
-          const collectionsView = zp?.collectionsView;
-          if (collectionsView && typeof collectionsView === "object") {
-            collectionsView.selectLibrary?.(libraryID);
-          }
-        } catch {
-          // Library selection may fail in headless environments
+      onMask: ({ mask }) => {
+        const target = doc.querySelector("#syllabus-home-tab-button");
+        if (target) {
+          mask(target);
         }
-        setLibraryViewMode(libraryID, "explorer");
-        SyllabusManager.setupToggleButton();
-        await SyllabusManager.setupPage();
+      },
+      onBeforeRender: async () => {
+        const libraryID = libraryIdForNewCollection();
+        SyllabusManager.setupHomeTabBarButton(win);
+        SyllabusManager.openHomeTab(libraryID);
         await waitForElement(
           win,
-          () =>
-            doc.querySelector("#syllabus-view-mode-explorer") ||
-            doc.querySelector("#syllabus-custom-view"),
+          () => doc.getElementById(`home-tab-root-${libraryID}`),
           4000,
         );
         await settleTourUi(200);

@@ -125,7 +125,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = 可选：课堂文件夹
 userGuide-subcollections-desc =
     需要按课堂镜像文件夹吗？在设置中启用「课堂子分类」。除非希望插件管理子文件夹，否则请保持关闭。
@@ -166,7 +166,7 @@ view-tab-table-tooltip = 以表格视图显示
 view-tab-gallery = 图库
 view-tab-gallery-tooltip = 以图库视图显示
 view-tab-explorer = 主页
-view-tab-explorer-tooltip = 以主页视图显示
+toolbar-home-open = 打开主页
 view-tab-reading-schedule = 阅读日程
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = 批注动态

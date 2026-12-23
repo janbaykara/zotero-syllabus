@@ -3139,6 +3139,15 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   -moz-context-properties: fill, fill-opacity;
 }
 
+#tab-bar-container
+  .tab[data-id^="syllabus-home-tab-"]
+  .icon-item-type[data-item-type="home"] {
+  background: url("chrome://zotero/skin/16/universal/library.svg") no-repeat
+    center / contain !important;
+  fill: #7b4ddb;
+  -moz-context-properties: fill, fill-opacity;
+}
+
 /* Annotation Feed: Zotero reader sidebar Annotations stack (attachment-annotations). */
 #tab-bar-container
   .tab[data-id^="syllabus-my-annotations-tab-"]
@@ -3184,16 +3193,14 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
 #zotero-tabs-toolbar > .syllabus-tab-bar-button {
   fill: #7b4ddb;
   -moz-context-properties: fill, fill-opacity;
-  width: auto !important;
-  min-width: max-content !important;
+  width: 28px !important;
+  min-width: 28px !important;
   height: 28px !important;
   max-height: 28px !important;
   min-height: 28px !important;
-  gap: 4px;
-  padding-block: 0 !important;
-  padding-inline: 8px !important;
-  border: 0.5px solid var(--fill-secondary);
-  margin-inline: 4px 2px;
+  padding: 0 !important;
+  border: none !important;
+  margin-inline: 2px;
   border-radius: 4px;
 }
 
@@ -3210,13 +3217,13 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   list-style-image: url("chrome://syllabus/content/icons/curriculum.svg");
 }
 
+#zotero-tabs-toolbar > #syllabus-home-tab-button,
+#zotero-tabs-toolbar > #syllabus-home-tab-button .toolbarbutton-icon {
+  list-style-image: url("chrome://zotero/skin/16/universal/library.svg");
+}
+
 #zotero-tabs-toolbar > .syllabus-tab-bar-button .toolbarbutton-text {
-  min-width: 0 !important;
-  max-width: none !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  padding-inline: 0 !important;
-  display: flex !important;
+  display: none !important;
 }
 
 #zotero-tabs-toolbar > .syllabus-tab-bar-button .toolbarbutton-icon {
@@ -3235,19 +3242,6 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
 
 #zotero-tabs-toolbar > #syllabus-my-annotations-tab-button .toolbarbutton-icon {
   list-style-image: url("chrome://zotero/skin/16/universal/attachment-annotations.svg");
-}
-
-/* Icon-only while the Reading Schedule tab is open in the tab list. */
-#zotero-tabs-toolbar > .syllabus-tab-bar-button[data-tab-open="true"] {
-  width: 28px !important;
-  min-width: 28px !important;
-  padding-inline: 0 !important;
-}
-
-#zotero-tabs-toolbar
-  > .syllabus-tab-bar-button[data-tab-open="true"]
-  .toolbarbutton-text {
-  display: none !important;
 }
 
 .syllabus-managed-folder-banner {

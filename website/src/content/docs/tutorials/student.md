@@ -42,7 +42,7 @@ Pinned items and collections show on **Home** and at the top of Reading Schedule
 
 ## 5. Use Home as your daily start
 
-At the **library root**, switch to **Home**. Default shelves include Pinned, upcoming deadlines, recently read, and more. Configure shelves from the top-right **Configure** control.
+Click **Home** in the tab bar (top right) to open it in its own tab. Default shelves include Pinned, upcoming deadlines, recently read, and more. Configure shelves from the top-right **Configure** control.
 
 ## 6. Study with Lock
 

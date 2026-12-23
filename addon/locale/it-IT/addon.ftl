@@ -127,7 +127,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = Facoltativo: cartelle di lezione
 userGuide-subcollections-desc =
     Vuoi specchi di cartella per lezione? Attiva Sottoraccolte delle lezioni in Impostazioni. Lascia disattivato a meno che tu non voglia che il componente aggiuntivo gestisca le cartelle figlie.
@@ -168,7 +168,7 @@ view-tab-table-tooltip = Visualizza come tabella
 view-tab-gallery = Galleria
 view-tab-gallery-tooltip = Visualizza come galleria
 view-tab-explorer = Home
-view-tab-explorer-tooltip = View as Home
+toolbar-home-open = Open Home
 view-tab-reading-schedule = Calendario delle letture
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = Annotations

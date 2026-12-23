@@ -11,6 +11,7 @@ import {
 import {
   openCollectionSyllabusAtClass,
   openCollectionSyllabusPage,
+  openHomeTab,
   openMyAnnotationsTab,
   openReadingScheduleTab,
   openSyllabusAssignmentInCollection,
@@ -577,6 +578,8 @@ const view = {
    */
   openMyAnnotations: (libraryID: number, parentItemId?: number | null): void =>
     openMyAnnotationsTab(libraryID, parentItemId),
+  /** Open the Home tab (library shelves) for a library. */
+  openHome: (libraryID: number): void => openHomeTab(libraryID),
   /** Current items-pane mode for the selected collection (`table` / `gallery` / `syllabus` / …). */
   getCollectionViewMode: (): CollectionViewMode =>
     SyllabusManager.getCollectionViewMode(),

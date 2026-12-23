@@ -11,16 +11,13 @@ import {
   registerCurriculumNotifier,
   unregisterCurriculumNotifier,
 } from "./curriculum/curriculumNote";
-import { renderExplorerPage } from "./ExplorerPage";
+import { ExplorerPage } from "./ExplorerPage";
 import { ItemSharePane } from "./ItemSharePane";
 import { setGalleryGroupBy } from "./galleryGroupBy";
 import {
-  getLibraryViewMode,
-  setLibraryViewMode,
   toggleCollectionShelfOnHome,
   isCollectionShelfOnHome,
   getExplorerShelves,
-  type LibraryViewMode,
 } from "./explorerConfig";
 import {
   getActiveLibraryView,
@@ -29,14 +26,11 @@ import {
   getSelectedCollection,
   getSelectedLibraryID,
   itemBelongsInCollection,
-  libraryIdForNewCollection,
 } from "../utils/zotero";
 import {
   getSelectedViewScope,
-  viewScopeSupportsExplorer,
   viewScopeSupportsGallery,
 } from "../utils/viewScope";
-import { itemsViewIsFilteredForTreeViewID } from "./react-zotero-sync/itemsViewItems";
 import { getCurrentTab, confirmPrompt } from "../utils/window";
 import {
   canShareItemViaUrl,
@@ -208,8 +202,7 @@ enum SyllabusSettingsKey {
   COLLECTION_VIEW_MODES = "collectionViewModes",
 }
 
-export type CollectionViewMode =
-  "collection" | "gallery" | "syllabus" | "explorer";
+export type CollectionViewMode = "collection" | "gallery" | "syllabus";
 
 const COLLECTION_VIEW_MODES: CollectionViewMode[] = [
   "collection",
@@ -221,6 +214,7 @@ const CollectionViewModeSchema = z.enum([
   "collection",
   "gallery",
   "syllabus",
+  // Legacy library-root Home mode — coerced to collection (Home is a tab now)
   "explorer",
   // Legacy top-tier modes — coerced to gallery + galleryGroupBy
   "tags",
@@ -239,6 +233,9 @@ function coerceCollectionViewMode(value: unknown): CollectionViewMode {
   }
   if (parsed.data === "tags" || parsed.data === "subcollections") {
     return "gallery";
+  }
+  if (parsed.data === "explorer") {
+    return "collection";
   }
   return parsed.data;
 }
@@ -495,6 +492,15 @@ const tabManager = FEATURE_FLAG.READING_SCHEDULE
     })
   : null;
 
+const homeTabManager = new TabManager<{ libraryID: number }>({
+  type: "home",
+  title: () => getString("view-tab-explorer"),
+  rootElementIdFactory: (p) => `home-tab-root-${p?.libraryID ?? 0}`,
+  data: () => ({ icon: "home" }),
+  componentFactory: (p) => h(ExplorerPage, { libraryID: p!.libraryID }),
+  getTabId: (p) => `syllabus-home-tab-${p?.libraryID ?? 0}`,
+});
+
 const curriculumTabManager = new TabManager<{ libraryID: number }>({
   type: "curriculum",
   title: () => getString("view-tab-curriculum"),
@@ -523,6 +529,7 @@ export class SyllabusManager {
   static readingScheduleTab = tabManager;
   static myAnnotationsTab = myAnnotationsTabManager;
   static curriculumTab = curriculumTabManager;
+  static homeTab = homeTabManager;
 
   static settingsKeys = SyllabusSettingsKey;
   static getPreferenceKey(key: SyllabusSettingsKey): string {
@@ -728,6 +735,22 @@ export class SyllabusManager {
         }
         this.removeCurriculumTabBarButton(win);
       }
+      if (!isOptionalFeatureEnabled("explorer")) {
+        try {
+          const tabs = win.Zotero_Tabs?._tabs || [];
+          for (const tab of [...tabs]) {
+            if (
+              typeof tab?.id === "string" &&
+              tab.id.startsWith("syllabus-home-tab-")
+            ) {
+              win.Zotero_Tabs.close(tab.id);
+            }
+          }
+        } catch {
+          // Tabs may not exist
+        }
+        this.removeHomeTabBarButton(win);
+      }
     }
     const mode = this.getCollectionViewMode();
     const coerced = coerceEnabledViewMode(mode) as CollectionViewMode;
@@ -819,6 +842,7 @@ export class SyllabusManager {
         );
         this.myAnnotationsTab.renderAllTabs(win);
         this.curriculumTab.renderAllTabs(win);
+        this.homeTab.renderAllTabs(win);
       } catch (error) {
         ztoolkit.log("Error in delayed window-load chrome:", error);
       }
@@ -1178,6 +1202,7 @@ export class SyllabusManager {
       this.removeReadingScheduleTabBarButton?.(mainWindow);
       this.removeMyAnnotationsTabBarButton(mainWindow);
       this.removeCurriculumTabBarButton(mainWindow);
+      this.removeHomeTabBarButton(mainWindow);
       this.unpatchReadingScheduleTabBar(mainWindow);
       unpatchManagedCollectionTree(mainWindow);
       removeManagedCollectionBanner(mainWindow);
@@ -1279,9 +1304,6 @@ export class SyllabusManager {
     let selectedViewKey = getSelectedViewScope().viewKey;
     let currentTabId = win?.Zotero_Tabs?.selectedID || "";
     let libraryViewKey = getActiveLibraryViewKey();
-    let libraryItemsFiltered =
-      viewScopeSupportsExplorer(getSelectedViewScope()) &&
-      itemsViewIsFilteredForTreeViewID(selectedViewKey);
     const interval = setInterval(() => {
       try {
         if (SyllabusManager.getViewTabListenerEpoch(win) !== epoch) {
@@ -1290,28 +1312,23 @@ export class SyllabusManager {
         const scope = getSelectedViewScope();
         const currentViewKey = scope.viewKey;
         const newTabId = Zotero.getMainWindow()?.Zotero_Tabs?.selectedID || "";
-        const nextLibraryItemsFiltered =
-          viewScopeSupportsExplorer(scope) &&
-          itemsViewIsFilteredForTreeViewID(currentViewKey);
 
         SyllabusManager.updateReadingScheduleTabBarButton();
         SyllabusManager.updateMyAnnotationsTabBarButton();
         SyllabusManager.updateCurriculumTabBarButton();
+        SyllabusManager.updateHomeTabBarButton();
 
         const nextLibraryViewKey = getActiveLibraryViewKey();
         const collectionChanged = currentViewKey !== selectedViewKey;
         // Another library tab (Zotero 11): move toolbar chrome and custom view.
         const libraryViewChanged = nextLibraryViewKey !== libraryViewKey;
         const tabChanged = newTabId !== currentTabId;
-        const libraryFilterChanged =
-          nextLibraryItemsFiltered !== libraryItemsFiltered;
 
         if (collectionChanged || libraryViewChanged) {
           ztoolkit.log("Selected collection changed", currentViewKey || "none");
           selectedViewKey = currentViewKey;
           libraryViewKey = nextLibraryViewKey;
           currentTabId = newTabId; // Update tab ID when collection changes
-          libraryItemsFiltered = nextLibraryItemsFiltered;
           // setupUI() calls setupPage() which re-renders React component for new collection
           // Once mounted, React stores handle all data updates automatically
           SyllabusManager.setupUI();
@@ -1319,11 +1336,6 @@ export class SyllabusManager {
           SyllabusManager.updateButtonVisibility();
           // Reload context menus for the new collection
           SyllabusManager.registerContextualMenus();
-        } else if (libraryFilterChanged) {
-          libraryItemsFiltered = nextLibraryItemsFiltered;
-          // Home → Table while searching; restore Home when the filter clears.
-          SyllabusManager.setupUI();
-          SyllabusManager.updateButtonVisibility();
         } else if (tabChanged) {
           ztoolkit.log("Tab changed", newTabId);
           currentTabId = newTabId;
@@ -1400,19 +1412,6 @@ export class SyllabusManager {
   // Function to get/set collection pane view mode (per collection)
   static getCollectionViewMode(): CollectionViewMode {
     const scope = getSelectedViewScope();
-    if (viewScopeSupportsExplorer(scope)) {
-      const libraryID = scope.libraryID || libraryIdForNewCollection();
-      // Searching/filtering hides Home shelves so the items tree is visible.
-      // Do not persist — clearing the filter restores explorer if preferred.
-      if (
-        getLibraryViewMode(libraryID) === "explorer" &&
-        !itemsViewIsFilteredForTreeViewID(scope.viewKey) &&
-        isOptionalFeatureEnabled("explorer")
-      ) {
-        return "explorer";
-      }
-      return "collection";
-    }
     if (!viewScopeSupportsGallery(scope)) {
       return "collection";
     }
@@ -1478,8 +1477,7 @@ export class SyllabusManager {
     const viewModes =
       getCachedPref(prefKey, z.record(z.string(), z.unknown())) || {};
     const mode = coerceCollectionViewMode(viewModes[scope.viewKey]);
-    const resolved =
-      mode === "syllabus" || mode === "explorer" ? "collection" : mode;
+    const resolved = mode === "syllabus" ? "collection" : mode;
     return coerceEnabledViewMode(resolved) as CollectionViewMode;
   }
 
@@ -1487,22 +1485,15 @@ export class SyllabusManager {
     _collection: Zotero.Collection,
     value: unknown,
   ): CollectionViewMode {
-    const mode = coerceCollectionViewMode(value);
-    const withoutExplorer = mode === "explorer" ? "collection" : mode;
-    return coerceEnabledViewMode(withoutExplorer) as CollectionViewMode;
+    return coerceEnabledViewMode(
+      coerceCollectionViewMode(value),
+    ) as CollectionViewMode;
   }
 
   static async setCollectionViewMode(mode: CollectionViewMode): Promise<void> {
     const enabledMode = coerceEnabledViewMode(mode) as CollectionViewMode;
     const scope = getSelectedViewScope();
-    if (viewScopeSupportsExplorer(scope)) {
-      if (enabledMode === "explorer" || enabledMode === "collection") {
-        const libraryID = scope.libraryID || libraryIdForNewCollection();
-        setLibraryViewMode(libraryID, enabledMode as LibraryViewMode);
-      }
-      return;
-    }
-    if (enabledMode === "explorer" || !viewScopeSupportsGallery(scope)) {
+    if (!viewScopeSupportsGallery(scope)) {
       return;
     }
 
@@ -1550,13 +1541,7 @@ export class SyllabusManager {
 
   static async cycleCollectionViewMode(): Promise<CollectionViewMode> {
     const scope = getSelectedViewScope();
-    if (viewScopeSupportsExplorer(scope)) {
-      const current = SyllabusManager.getCollectionViewMode();
-      const next =
-        current === "explorer" || !isOptionalFeatureEnabled("explorer")
-          ? "collection"
-          : "explorer";
-      await SyllabusManager.setCollectionViewMode(next);
+    if (!viewScopeSupportsGallery(scope)) {
       return SyllabusManager.getCollectionViewMode();
     }
     let modes = syllabusViewModeChrome()
@@ -1625,6 +1610,80 @@ export class SyllabusManager {
     ) as Element[]) {
       el.remove();
     }
+  }
+
+  static removeHomeTabBarButton(win?: _ZoteroTypes.MainWindow): void {
+    win = win || Zotero.getMainWindow();
+    const doc = win?.document;
+    if (!doc) return;
+    for (const el of Array.from(
+      doc.querySelectorAll("#syllabus-home-tab-button"),
+    ) as Element[]) {
+      el.remove();
+    }
+  }
+
+  static setupHomeTabBarButton(win?: _ZoteroTypes.MainWindow): void {
+    win = win || Zotero.getMainWindow();
+    const doc = win.document;
+    SyllabusManager.removeHomeTabBarButton(win);
+    if (!isOptionalFeatureEnabled("explorer")) {
+      return;
+    }
+
+    const tabsToolbar = doc.getElementById("zotero-tabs-toolbar");
+    if (!tabsToolbar) return;
+    const anchor =
+      doc.getElementById("syllabus-curriculum-tab-button") ||
+      doc.getElementById("syllabus-my-annotations-tab-button") ||
+      doc.getElementById("syllabus-reading-schedule-tab-button") ||
+      doc.getElementById("zotero-tb-tabs-menu");
+
+    const tooltip = getString("toolbar-home-open");
+    const button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
+      id: "syllabus-home-tab-button",
+      classList: ["zotero-tb-button", "syllabus-tab-bar-button"],
+      attributes: {
+        crop: "none",
+        tooltiptext: tooltip,
+        image: chromeSkinUrl("16/universal/library.svg"),
+      },
+      properties: {
+        label: getString("view-tab-explorer"),
+        tooltiptext: tooltip,
+      },
+      listeners: [
+        {
+          type: "command",
+          listener: () => {
+            SyllabusManager.openHomeTabForCurrentLibrary();
+          },
+        },
+      ],
+    });
+
+    if (anchor && anchor.parentNode === tabsToolbar) {
+      tabsToolbar.insertBefore(button, anchor);
+    } else {
+      tabsToolbar.insertBefore(button, tabsToolbar.firstChild);
+    }
+    SyllabusManager.updateHomeTabBarButton(win);
+  }
+
+  static updateHomeTabBarButton(win?: _ZoteroTypes.MainWindow): void {
+    win = win || Zotero.getMainWindow();
+    const button = win?.document.getElementById("syllabus-home-tab-button");
+    if (!button) return;
+    let tabOpen = false;
+    try {
+      const libraryID =
+        getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
+      tabOpen = !!win.Zotero_Tabs?._getTab(`syllabus-home-tab-${libraryID}`)
+        ?.tab;
+    } catch {
+      // Keep false when the tab lookup fails.
+    }
+    button.setAttribute("data-tab-open", tabOpen ? "true" : "false");
   }
 
   static setupCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
@@ -1849,6 +1908,7 @@ export class SyllabusManager {
     SyllabusManager.setupReadingScheduleTabBarButton(w);
     SyllabusManager.setupMyAnnotationsTabBarButton(w);
     SyllabusManager.setupCurriculumTabBarButton(w);
+    SyllabusManager.setupHomeTabBarButton(w);
 
     // Find the items toolbar
     const itemsToolbar = getLibraryElement(w, "zotero-items-toolbar");
@@ -1894,13 +1954,6 @@ export class SyllabusManager {
         mode: "gallery",
         label: getString("view-tab-gallery"),
         tooltip: getString("view-tab-gallery-tooltip"),
-      });
-    }
-    if (isOptionalFeatureEnabled("explorer")) {
-      viewModeOptions.push({
-        mode: "explorer",
-        label: getString("view-tab-explorer"),
-        tooltip: getString("view-tab-explorer-tooltip"),
       });
     }
     if (isOptionalFeatureEnabled("syllabus")) {
@@ -2089,6 +2142,7 @@ export class SyllabusManager {
 
     SyllabusManager.updateReadingScheduleTabBarButton(w);
     SyllabusManager.updateMyAnnotationsTabBarButton(w);
+    SyllabusManager.updateHomeTabBarButton(w);
 
     const viewModeButtons = Array.from(
       doc.querySelectorAll(".syllabus-view-mode-button"),
@@ -2103,10 +2157,7 @@ export class SyllabusManager {
       currentTab?.type === "reading-list" ||
       currentTab?.type === "my-annotations";
     const hideViewModesInLibrary =
-      FEATURE_FLAG.READING_SCHEDULE &&
-      !viewScopeSupportsGallery(scope) &&
-      !viewScopeSupportsExplorer(scope) &&
-      !isCustomTab;
+      !viewScopeSupportsGallery(scope) && !isCustomTab;
     const readingScheduleContext = selectedCollection
       ? getReadingScheduleCollectionContext(selectedCollection.id)
       : null;
@@ -2122,21 +2173,10 @@ export class SyllabusManager {
       !!selectedCollection &&
       !syllabusChrome &&
       !isManagedPinnedCollection(selectedCollection.id);
-    const isLibraryRoot = viewScopeSupportsExplorer(scope);
-    const explorerEnabled = isOptionalFeatureEnabled("explorer");
 
     for (const button of viewModeButtons) {
       const buttonMode = button.getAttribute("data-view-mode");
-      if (isLibraryRoot) {
-        // My Library only offers Table / Home. Without Home, hide the whole
-        // switcher rather than a lone Table radio.
-        button.hidden =
-          hideAll ||
-          !explorerEnabled ||
-          (buttonMode !== "collection" && buttonMode !== "explorer");
-      } else if (buttonMode === "explorer") {
-        button.hidden = true;
-      } else if (buttonMode === "syllabus") {
+      if (buttonMode === "syllabus") {
         button.hidden = hideAll || !syllabusChrome;
       } else if (buttonMode === "gallery") {
         button.hidden = hideAll || !isOptionalFeatureEnabled("gallery");
@@ -2241,8 +2281,7 @@ export class SyllabusManager {
       const resolvedViewMode = SyllabusManager.getCollectionViewMode();
       const shouldShowCustomView =
         (resolvedViewMode === "gallery" && viewScopeSupportsGallery(scope)) ||
-        (resolvedViewMode === "syllabus" && !!selectedCollection) ||
-        (resolvedViewMode === "explorer" && viewScopeSupportsExplorer(scope));
+        (resolvedViewMode === "syllabus" && !!selectedCollection);
 
       const libraryViewKey = getActiveLibraryViewKey(w);
       const setupKey = shouldShowCustomView
@@ -2306,12 +2345,7 @@ export class SyllabusManager {
         customView.style.display = "block";
 
         // Insert the master template
-        if (customView && resolvedViewMode === "explorer") {
-          const libraryID =
-            (scope.kind === "library" && scope.libraryID) ||
-            libraryIdForNewCollection();
-          renderExplorerPage(w, customView, libraryID);
-        } else if (customView && resolvedViewMode === "gallery") {
+        if (customView && resolvedViewMode === "gallery") {
           if (scope.kind === "collection") {
             const pinnedGallery = isManagedPinnedCollection(
               scope.collection.id,
@@ -5231,6 +5265,20 @@ export class SyllabusManager {
     const win = Zotero.getMainWindow();
     this.curriculumTab.open(win, { libraryID });
     this.updateCurriculumTabBarButton(win);
+  }
+
+  static openHomeTab(libraryID: number) {
+    if (!isOptionalFeatureEnabled("explorer")) {
+      return;
+    }
+    const win = Zotero.getMainWindow();
+    this.homeTab.open(win, { libraryID });
+    this.updateHomeTabBarButton(win);
+  }
+
+  static openHomeTabForCurrentLibrary() {
+    const libraryID = getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
+    this.openHomeTab(libraryID);
   }
 
   static openMyAnnotationsTabForCurrentLibrary() {

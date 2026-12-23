@@ -3,7 +3,7 @@ title: Home
 description: Library shelves for what to open next.
 ---
 
-At the **library root**, switch to **Home** for shelves of what to open next.
+Click **Home** in the tab bar (top right, next to Curriculum, Annotations, and Schedule) to open Home in its own tab, with shelves of what to open next. Each library gets its own Home tab: the button opens Home for the library selected in the sidebar. Clicking an item on Home takes you back to the Library and selects it.
 
 ![Home annotations shelf](../../../assets/images/home-annotations.png)
 

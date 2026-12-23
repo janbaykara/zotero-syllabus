@@ -127,7 +127,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = Optional: Sitzungsordner
 userGuide-subcollections-desc =
     Möchten Sie Ordner-Spiegel pro Sitzung? Aktivieren Sie Untersammlungen für Sitzungen in den Einstellungen. Lassen Sie dies aus, sofern das Plugin Unterordner nicht verwalten soll.
@@ -168,7 +168,7 @@ view-tab-table-tooltip = Als Tabelle anzeigen
 view-tab-gallery = Galerie
 view-tab-gallery-tooltip = Als Galerie anzeigen
 view-tab-explorer = Startseite
-view-tab-explorer-tooltip = Als Startseite anzeigen
+toolbar-home-open = Startseite öffnen
 view-tab-reading-schedule = Lektüreplan
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = Meine Annotationen

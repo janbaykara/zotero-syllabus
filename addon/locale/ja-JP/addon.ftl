@@ -127,7 +127,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = 任意：授業フォルダ
 userGuide-subcollections-desc =
     授業ごとにフォルダをミラーしたい場合は、設定で「授業のサブコレクション」を有効にしてください。プラグインに子フォルダを管理させたくない場合はオフのままにしてください。
@@ -168,7 +168,7 @@ view-tab-table-tooltip = 表で表示
 view-tab-gallery = ギャラリー
 view-tab-gallery-tooltip = ギャラリーで表示
 view-tab-explorer = Home
-view-tab-explorer-tooltip = View as Home
+toolbar-home-open = Open Home
 view-tab-reading-schedule = 読書スケジュール
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = Annotations

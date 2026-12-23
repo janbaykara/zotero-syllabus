@@ -7,7 +7,7 @@ description: Common problems and how to fix them.
 
 1. Confirm the plugin is enabled under **Tools → Plugins**.
 2. Open **Preferences → Zotero Syllabus → Views** and ensure the surface is on.
-3. **Syllabus** and **Gallery** appear on a **collection**; **Home** appears on the **library root**.
+3. **Syllabus** and **Gallery** appear on a **collection**; **Home** is a button in the tab bar (top right) that opens its own tab.
 4. Restart Zotero after installing or updating.
 
 ## Reading-list import did nothing / incomplete

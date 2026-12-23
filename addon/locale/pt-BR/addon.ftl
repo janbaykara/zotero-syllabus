@@ -127,7 +127,7 @@ userGuide-readingSchedule-light-desc =
     The Reading Schedule tab gathers class due dates across your syllabi. Next opens it from the tab bar.
 userGuide-home-title = Home view
 userGuide-home-desc =
-    At the library root, switch to Home for shelves of pinned items, recently read, and upcoming deadlines. Next selects your library home.
+    Open Home from the tab bar for shelves of pinned items, recently read, and upcoming deadlines in your library. Next opens it.
 userGuide-subcollections-title = Opcional: pastas de aula
 userGuide-subcollections-desc =
     Quer espelhos de pasta por aula? Ative Subcoleções de aula em Configurações. Deixe desligado, a menos que queira que o complemento gerencie pastas filhas.
@@ -168,7 +168,7 @@ view-tab-table-tooltip = Ver como tabela
 view-tab-gallery = Galeria
 view-tab-gallery-tooltip = Ver como galeria
 view-tab-explorer = Home
-view-tab-explorer-tooltip = View as Home
+toolbar-home-open = Open Home
 view-tab-reading-schedule = Cronograma de leitura
 reading-schedule-desc = Class due dates across your syllabi, so you can see what’s next.
 view-tab-my-annotations = Annotations

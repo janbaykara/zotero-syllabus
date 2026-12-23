@@ -40,7 +40,6 @@ import {
   User,
   Video,
 } from "lucide-preact";
-import { renderComponent } from "@janbaykara/zotero-preact";
 import { isZotero8OrLater, libraryDisplayName } from "../utils/zotero";
 import { getCachedCollectionByKey } from "@janbaykara/zotero-cache";
 import { isSyllabusMemberItem, openItemBestAttachment } from "../utils/items";
@@ -89,7 +88,11 @@ import {
   densityLabel,
   shouldClearSelectionOnPointer,
 } from "./browsePage";
-import { shouldCaptureCustomViewKeyboard } from "./galleryKeyboardNav";
+import {
+  isEditableKeyboardTarget,
+  isElementShownForKeyboard,
+  isGalleryKeyboardIgnoredTarget,
+} from "./galleryKeyboardNav";
 import { collectionHasSyllabusNote } from "./syllabusNote";
 import { SyllabusManager } from "./syllabus";
 import {
@@ -1245,7 +1248,13 @@ export function ExplorerPage({ libraryID }: { libraryID: number }) {
       if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
-      if (!shouldCaptureCustomViewKeyboard(e)) {
+      const page = pageRef.current;
+      if (
+        !page ||
+        !isElementShownForKeyboard(page) ||
+        isEditableKeyboardTarget(e.target) ||
+        isGalleryKeyboardIgnoredTarget(e.target)
+      ) {
         return;
       }
       const {
@@ -1852,19 +1861,5 @@ export function ExplorerPage({ libraryID }: { libraryID: number }) {
         </GalleryViewportProvider>
       </div>
     </div>
-  );
-}
-
-export function renderExplorerPage(
-  win: _ZoteroTypes.MainWindow,
-  rootElement: HTMLElement,
-  libraryID: number,
-) {
-  renderComponent(
-    win,
-    rootElement,
-    <ExplorerPage libraryID={libraryID} />,
-    "syllabus-custom-view",
-    `explorer:${libraryID}`,
   );
 }

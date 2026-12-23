@@ -64,7 +64,6 @@ import { GalleryTile, GalleryGroupIcon } from "./GalleryPage";
 import { GalleryCover } from "./GalleryCover";
 import { openZoteroItemContextMenu } from "../utils/itemContextMenu";
 import { openZoteroCollectionContextMenu } from "../utils/collectionContextMenu";
-import { setLibraryViewMode } from "./explorerConfig";
 import { useScheduleStickyTop } from "./scheduleSticky";
 import { useBooleanPref } from "./react-zotero-sync/booleanPref";
 
@@ -105,12 +104,9 @@ function activatePinnedItem(item: Zotero.Item, embedded: boolean): void {
   openPinnedItem(item);
 }
 
-/**
- * Select a pinned item in My Library Table (Home → Table) so the row is visible.
- */
+/** Select a pinned item in the library-root Table so the row is visible. */
 async function showPinnedItemInLibraryTable(item: Zotero.Item): Promise<void> {
   try {
-    setLibraryViewMode(item.libraryID, "collection");
     TabManager.selectLibraryTab();
     const pane = ztoolkit.getGlobal("ZoteroPane");
     const collectionsView = pane?.collectionsView as

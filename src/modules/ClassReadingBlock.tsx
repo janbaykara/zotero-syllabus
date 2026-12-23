@@ -80,6 +80,14 @@ export function openReadingScheduleTab(): void {
   }
 }
 
+export function openHomeTab(libraryID: number): void {
+  try {
+    SyllabusManager.openHomeTab(libraryID);
+  } catch (error) {
+    ztoolkit.log("Error opening Home:", error);
+  }
+}
+
 export function openMyAnnotationsTab(
   libraryID: number,
   parentItemId?: number | null,
