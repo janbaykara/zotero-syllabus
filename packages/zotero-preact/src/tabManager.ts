@@ -152,6 +152,13 @@ export class TabManager<TParams = any> {
     rootElement.id = rootElementId;
     rootElement.style.width = "100%";
     rootElement.style.height = "100%";
+    rootElement.style.minWidth = "0";
+    rootElement.style.minHeight = "0";
+    rootElement.style.overflow = "hidden";
+    // The XUL tab box otherwise sizes to its widest child, so horizontal
+    // rails grow past the window instead of scrolling.
+    tabResult.container.style.minWidth = "0";
+    tabResult.container.style.overflow = "hidden";
     tabResult.container.appendChild(rootElement);
 
     // Get tab instance

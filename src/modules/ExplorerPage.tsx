@@ -1549,13 +1549,13 @@ export function ExplorerPage({ libraryID }: { libraryID: number }) {
       ref={pageRef}
       tabIndex={-1}
       className={twMerge(
-        "syllabus-page syllabus-explorer-page syllabus-magazine-page overflow-y-auto overflow-x-hidden h-full bg-background focus:outline-none",
+        "syllabus-page syllabus-explorer-page syllabus-magazine-page overflow-y-auto overflow-x-hidden w-full min-w-0 h-full bg-background focus:outline-none",
         density !== "expanded" && `density-${density}`,
       )}
       data-item-density={density}
       dir={getUiDir()}
     >
-      <div className="pb-12">
+      <div className="pb-12 min-w-0">
         <div
           ref={stickyRef}
           className={twMerge(
@@ -1617,7 +1617,7 @@ export function ExplorerPage({ libraryID }: { libraryID: number }) {
           ) : null}
         </div>
         <GalleryViewportProvider rootRef={pageRef}>
-          <div className="px-6 pt-6 flex flex-col gap-10">
+          <div className="px-6 pt-6 flex flex-col gap-10 min-w-0">
             {renderedShelves.map(({ shelf, items }, index) => {
               const collection = collectionForShelf(shelf);
               const savedSearch = searchForShelf(shelf);
@@ -1637,7 +1637,7 @@ export function ExplorerPage({ libraryID }: { libraryID: number }) {
               return (
                 <section
                   key={shelf.id}
-                  className="syllabus-magazine-desk"
+                  className="syllabus-magazine-desk min-w-0"
                   data-explorer-shelf={shelf.type}
                   data-explorer-nav={shelf.id}
                 >
