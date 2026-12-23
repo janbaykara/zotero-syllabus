@@ -281,6 +281,8 @@ export function ExplorerSegmentedCoverRail({
   onDoubleClick,
   onContextMenu,
   classHeaders,
+  className,
+  renderTile,
 }: {
   segments: ExplorerShelfSegment[];
   keyPrefix: string;
@@ -301,6 +303,12 @@ export function ExplorerSegmentedCoverRail({
       onOpen: () => void;
     }
   >;
+  className?: string;
+  renderTile?: (
+    item: Zotero.Item,
+    segment: ExplorerShelfSegment,
+    chrome: ReadingTileChrome | undefined,
+  ) => JSX.Element;
 }) {
   if (segments.length === 0) {
     return (
@@ -311,7 +319,7 @@ export function ExplorerSegmentedCoverRail({
   }
 
   return (
-    <div className="syllabus-explorer-class-cover-rail">
+    <div className={twMerge("syllabus-explorer-class-cover-rail", className)}>
       {segments.map((segment) => {
         const classHeader = classHeaders?.[segment.key];
         return (
@@ -326,6 +334,7 @@ export function ExplorerSegmentedCoverRail({
             onClick={onClick}
             onDoubleClick={onDoubleClick}
             onContextMenu={onContextMenu}
+            renderTile={renderTile}
           />
         );
       })}
@@ -343,6 +352,7 @@ function ExplorerClassSegmentSection({
   onClick,
   onDoubleClick,
   onContextMenu,
+  renderTile,
 }: {
   keyPrefix: string;
   segment: ExplorerShelfSegment;
@@ -358,6 +368,11 @@ function ExplorerClassSegmentSection({
   onClick: MagazineTileClick;
   onDoubleClick: (item: Zotero.Item) => void;
   onContextMenu: MagazineTileClick;
+  renderTile?: (
+    item: Zotero.Item,
+    segment: ExplorerShelfSegment,
+    chrome: ReadingTileChrome | undefined,
+  ) => JSX.Element;
 }) {
   const segmentCollectionId = segment.collectionId ?? collectionId;
   const classIsDone = useClassReadingDone(
@@ -386,7 +401,9 @@ function ExplorerClassSegmentSection({
       )}
       <div className="syllabus-explorer-class-segment-covers">
         {segment.items.map((item) =>
-          magazine ? (
+          renderTile ? (
+            renderTile(item, segment, chromeByItemId?.get(item.id))
+          ) : magazine ? (
             <ExplorerCoverItem
               key={`${keyPrefix}-${segment.key}-${item.id}`}
               item={item}

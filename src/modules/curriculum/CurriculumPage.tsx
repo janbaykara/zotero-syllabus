@@ -13,8 +13,6 @@
  *   Clicking a node's out-port opens the same dialog
  *   and connects the new node from it; press-dragging the port draws a live
  *   arrow onto an existing node (plain pointer events, cycle-checked).
- * - "You are here": highlights every collection node containing the most
- *   recently read item, that item's cover, outgoing edges, and ancestor frames.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -45,7 +43,15 @@ import {
 } from "../../utils/readingProgress";
 import { SlimSyllabusItemCard } from "../browsePage";
 import { isItemReadingDone } from "../personalReadingOrder";
-import { ClassReadingBlock } from "../ClassReadingBlock";
+import {
+  ClassReadingBlock,
+  openCollectionSyllabusAtClass,
+} from "../ClassReadingBlock";
+import {
+  ExplorerSegmentedCoverRail,
+  type ExplorerShelfSegment,
+} from "../ExplorerCollectionShelf";
+import type { ReadingTileChrome } from "../readingAssignmentChrome";
 import {
   useSyllabusClassGroups,
   visibleSyllabusClassGroups,
@@ -95,6 +101,7 @@ import {
   FRAME_PADDING,
   layoutCurriculum,
   MAX_VISIBLE_COVERS,
+  NODE_GAP_Y,
   nodeAnchorOffsetY,
   SYLLABUS_META_H,
   type CurriculumDisplayMode,
@@ -103,10 +110,8 @@ import {
   type Rect,
 } from "./layout";
 import {
-  findMostRecentlyReadItem,
   getCollectionByKey,
   getItemByKey,
-  getOrderedCollectionItems,
   openCollectionInGallery,
   openItemBestAttachment,
   selectItemInZotero,
@@ -159,12 +164,6 @@ type BreadcrumbItem = {
   rect: Rect;
 };
 
-type HighlightInfo = {
-  activeNodeIds: Set<string>;
-  activeEdgeIds: Set<string>;
-  activeFrameKeys: Set<string>;
-};
-
 /** Where the add-node menu inserts: a curriculum, optionally after a node. */
 type PickerTarget = {
   hostKey: string;
@@ -182,52 +181,8 @@ type NodeActions = {
     nodeId: string,
     completed: boolean,
   ) => void;
+  onReorderRank: (hostKey: string, orderedNodeIds: string[]) => void;
 };
-
-function computeHighlights(
-  layout: CurriculumLayout,
-  libraryID: number,
-  recentItemKey: string | null,
-  out: HighlightInfo,
-): boolean {
-  if (!recentItemKey) {
-    return false;
-  }
-  let containsInThisFrame = false;
-  for (const ln of layout.nodes) {
-    let nodeHit = false;
-    if (ln.node.kind === "collection" && !ln.missing) {
-      const col = getCollectionByKey(libraryID, ln.node.collectionKey);
-      if (
-        col &&
-        getOrderedCollectionItems(col).some(
-          (item) => item.key === recentItemKey,
-        )
-      ) {
-        nodeHit = true;
-      }
-    } else if (ln.node.kind === "item" && !ln.missing) {
-      if (ln.node.itemKey === recentItemKey) {
-        nodeHit = true;
-      }
-    } else if (ln.node.kind === "curriculum" && ln.childLayout) {
-      if (computeHighlights(ln.childLayout, libraryID, recentItemKey, out)) {
-        nodeHit = true;
-        out.activeFrameKeys.add(ln.node.curriculumKey);
-      }
-    }
-    if (nodeHit) {
-      containsInThisFrame = true;
-      out.activeNodeIds.add(ln.id);
-      for (const edge of layout.edges) {
-        if (edge.from === ln.id) {
-          out.activeEdgeIds.add(edge.id);
-        }
-      }
-    }
-  }
-  return containsInThisFrame;
-}
 
 function collectFrameRects(
   layout: CurriculumLayout,
@@ -266,6 +221,8 @@ function collectFrameRects(
 
 /** Pointer travel (screen px) before a port press becomes an edge drag. */
 const PORT_DRAG_THRESHOLD = 4;
+/** Pointer travel (screen px) before a node press becomes a vertical reorder drag. */
+const NODE_DRAG_THRESHOLD = 6;
 
 type Point = { x: number; y: number };
 
@@ -274,6 +231,14 @@ type ConnectState = {
   start: Point;
   end: Point;
   targetId: string | null;
+};
+
+type ReorderDragState = {
+  nodeId: string;
+  rank: number;
+  y: number;
+  targetIndex: number;
+  originalIndex: number;
 };
 
 /**
@@ -332,15 +297,15 @@ type NodeCardProps = NodeActions & {
   onToggleExpand: (nodeId: string) => void;
   onMeasureBody: (key: string, height: number) => void;
   effectiveScale: number;
-  recentItemKey: string | null;
-  highlights: HighlightInfo;
   recordsByKey: Map<string, CurriculumRecord>;
   connect: ConnectState | null;
+  reorderDrag: ReorderDragState | null;
   isDimmed: boolean;
   isHoverActive: boolean;
   onHoverStart: () => void;
   onHoverEnd: () => void;
   onPortPointerDown: (ln: LayoutNode, event: PointerEvent) => void;
+  onNodePointerDown: (ln: LayoutNode, event: PointerEvent) => void;
 };
 
 function chunkArray<T>(arr: readonly T[], size: number): T[][] {
@@ -544,6 +509,161 @@ function SyllabusNodeBody({
   );
 }
 
+function SyllabusCollapsedCoverRail({
+  collection,
+  nodeId,
+  renderCoverTile,
+  onTileClick,
+  onTileDoubleClick,
+  onTileContextMenu,
+  onToggleExpand,
+}: {
+  collection: Zotero.Collection;
+  nodeId: string;
+  renderCoverTile: (
+    item: Zotero.Item,
+    chrome?: ReadingTileChrome,
+  ) => JSX.Element;
+  onTileClick: (
+    item: Zotero.Item,
+    e: JSX.TargetedMouseEvent<HTMLElement>,
+  ) => void;
+  onTileDoubleClick: (item: Zotero.Item) => void;
+  onTileContextMenu: (
+    item: Zotero.Item,
+    e: JSX.TargetedMouseEvent<HTMLElement>,
+  ) => void;
+  onToggleExpand: (nodeId: string) => void;
+}) {
+  const syllabusItems = useZoteroCollectionItems(collection.id);
+  const [syllabusMetadata] = useZoteroSyllabusMetadata(collection.id);
+  const { classGroups, furtherReadingItems } = useSyllabusClassGroups(
+    collection.id,
+    syllabusItems,
+    syllabusMetadata,
+    0,
+  );
+  const { segments, classHeaders, overflowCount } = useMemo(() => {
+    const groups = visibleSyllabusClassGroups(classGroups, { hideEmpty: true });
+    const allSegments: ExplorerShelfSegment[] = [];
+    const headers: NonNullable<
+      Parameters<typeof ExplorerSegmentedCoverRail>[0]["classHeaders"]
+    > = {};
+
+    for (const group of groups) {
+      const seen = new Set<number>();
+      const uniqueItems: Zotero.Item[] = [];
+      for (const row of group.itemAssignments) {
+        if (!seen.has(row.item.id)) {
+          seen.add(row.item.id);
+          uniqueItems.push(row.item);
+        }
+      }
+      if (uniqueItems.length === 0) {
+        continue;
+      }
+      const key = String(group.classNumber ?? "unnumbered");
+      const done =
+        group.classNumber != null &&
+        SyllabusManager.getClassStatus(collection.id, group.classNumber) ===
+          "done";
+      allSegments.push({
+        key,
+        title: "",
+        items: uniqueItems,
+        itemAssignments: group.itemAssignments,
+        classNumber: group.classNumber,
+        done,
+        onOpen: () =>
+          openCollectionSyllabusAtClass(collection.id, group.classNumber),
+      });
+      headers[key] = {
+        collectionId: collection.id,
+        classNumber: group.classNumber,
+        classMeta: group.syllabusMetadata,
+        onOpen: () =>
+          openCollectionSyllabusAtClass(collection.id, group.classNumber),
+      };
+    }
+
+    if (furtherReadingItems.length > 0) {
+      const seen = new Set<number>();
+      const uniqueFurther: Zotero.Item[] = [];
+      for (const entry of furtherReadingItems) {
+        if (!seen.has(entry.item.id)) {
+          seen.add(entry.item.id);
+          uniqueFurther.push(entry.item);
+        }
+      }
+      if (uniqueFurther.length > 0) {
+        allSegments.push({
+          key: "further-reading",
+          title: getString("further-reading-heading"),
+          icon: { kind: "further-reading" },
+          items: uniqueFurther,
+          onOpen: () =>
+            openCollectionSyllabusAtClass(collection.id, "further-reading"),
+        });
+      }
+    }
+
+    const total = allSegments.reduce((sum, seg) => sum + seg.items.length, 0);
+    let remaining = MAX_VISIBLE_COVERS;
+    const capped: ExplorerShelfSegment[] = [];
+    for (const seg of allSegments) {
+      if (remaining <= 0) {
+        break;
+      }
+      const shown = seg.items.slice(0, remaining);
+      remaining -= shown.length;
+      capped.push({ ...seg, items: shown });
+    }
+
+    return {
+      segments: capped,
+      classHeaders: headers,
+      overflowCount: Math.max(0, total - MAX_VISIBLE_COVERS),
+    };
+  }, [classGroups, furtherReadingItems, collection.id]);
+
+  return (
+    <div className="flex items-center" style={{ gap: `${COVER_GAP}px` }}>
+      <ExplorerSegmentedCoverRail
+        className="syllabus-curriculum-class-cover-rail"
+        segments={segments}
+        classHeaders={classHeaders}
+        keyPrefix={`curriculum-${nodeId}`}
+        collectionId={collection.id}
+        selectedItemIds={null}
+        onClick={onTileClick}
+        onDoubleClick={onTileDoubleClick}
+        onContextMenu={onTileContextMenu}
+        renderTile={(item, _segment, chrome) =>
+          renderCoverTile(item, {
+            ...chrome,
+            collectionId: collection.id,
+            readerMode: true,
+          })
+        }
+      />
+      {overflowCount > 0 ? (
+        <button
+          type="button"
+          title={getString("curriculum-show-all")}
+          aria-label={getString("curriculum-show-all")}
+          className="appearance-none text-sm font-semibold px-2.5 py-1.5 rounded-md border-0 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 shrink-0 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleExpand(nodeId);
+          }}
+        >
+          +{overflowCount}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function bodyMeasureKey(
   nodeId: string,
   displayMode: CurriculumDisplayMode,
@@ -597,18 +717,19 @@ function CollectionNodeCard(props: NodeCardProps) {
     onToggleExpand,
     onMeasureBody,
     effectiveScale,
-    recentItemKey,
-    highlights,
     onDeleteNode,
     onToggleComplete,
     connect,
+    reorderDrag,
     isDimmed,
     isHoverActive,
     onHoverStart,
     onHoverEnd,
     onPortPointerDown,
+    onNodePointerDown,
   } = props;
   const isDropTarget = connect?.targetId === layoutNode.id;
+  const isDragging = reorderDrag?.nodeId === layoutNode.id;
 
   const collectionKey =
     layoutNode.node.kind === "collection" ? layoutNode.node.collectionKey : "";
@@ -619,7 +740,6 @@ function CollectionNodeCard(props: NodeCardProps) {
   const items = useOrderedCollectionItems(collection?.id);
   const visibleItems = items.slice(0, MAX_VISIBLE_COVERS);
   const overflowCount = Math.max(0, items.length - MAX_VISIBLE_COVERS);
-  const isActive = highlights.activeNodeIds.has(layoutNode.id);
   const mountCovers = effectiveScale >= COVER_MOUNT_SCALE_THRESHOLD;
   const handleTileClick = useCallback(
     (item: Zotero.Item, e: JSX.TargetedMouseEvent<HTMLElement>) => {
@@ -648,10 +768,6 @@ function CollectionNodeCard(props: NodeCardProps) {
       selectItemInZotero(item);
     },
     [],
-  );
-  const recentItemId = useMemo(
-    () => items.find((item) => item.key === recentItemKey)?.id ?? null,
-    [items, recentItemKey],
   );
   const [collectionTitle] = useZoteroCollectionTitle(collection?.id ?? 0);
   const name = collection
@@ -703,14 +819,14 @@ function CollectionNodeCard(props: NodeCardProps) {
         .filter(Boolean)
         .join(" · ")
     : "";
-  const renderCoverTile = (item: Zotero.Item) =>
+  const renderCoverTile = (item: Zotero.Item, chrome?: ReadingTileChrome) =>
     mountCovers && collection ? (
       <GalleryTile
         key={item.key}
         item={item}
         collectionId={collection.id}
-        selected={recentItemKey === item.key}
-        chrome={{ collectionId: collection.id, readerMode: true }}
+        selected={false}
+        chrome={chrome ?? { collectionId: collection.id, readerMode: true }}
         onClick={handleTileClick}
         onDoubleClick={handleTileDoubleClick}
         onContextMenu={handleTileContextMenu}
@@ -755,23 +871,28 @@ function CollectionNodeCard(props: NodeCardProps) {
       style={{
         position: "absolute",
         left: `${layoutNode.x}px`,
-        top: `${layoutNode.y}px`,
+        top: `${isDragging ? reorderDrag.y : layoutNode.y}px`,
         width: `${layoutNode.width}px`,
         height: `${layoutNode.height}px`,
-        ...(isDimmed || (!isHoverActive && isCompleted)
-          ? { opacity: 0.3 }
-          : null),
+        ...(isDragging
+          ? { zIndex: 20, opacity: 0.92 }
+          : isDimmed || (!isHoverActive && isCompleted)
+            ? { opacity: 0.3 }
+            : null),
       }}
+      onPointerDown={(e) =>
+        onNodePointerDown(layoutNode, e as unknown as PointerEvent)
+      }
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
       className={
         "group rounded-lg border bg-white dark:bg-neutral-900 select-none transition-opacity " +
-        (collection ? "cursor-pointer " : "") +
-        (isActive
-          ? "border-blue-500 ring-2 ring-blue-500/40"
-          : isDropTarget
-            ? "border-blue-400 ring-2 ring-blue-400/40"
-            : "border-neutral-300 dark:border-neutral-700")
+        (isDragging
+          ? "cursor-grabbing shadow-lg border-blue-500 ring-2 ring-blue-500/40"
+          : (collection ? "cursor-pointer " : "") +
+            (isDropTarget
+              ? "border-blue-400 ring-2 ring-blue-400/40"
+              : "border-neutral-300 dark:border-neutral-700"))
       }
       onClick={(e) => {
         if (!collection) {
@@ -824,6 +945,7 @@ function CollectionNodeCard(props: NodeCardProps) {
           {collection ? (
             <button
               type="button"
+              data-curriculum-drag-handle="true"
               className={
                 "appearance-none group/title flex gap-2 flex-1 min-w-0 text-left border-0 bg-transparent p-0 text-inherit cursor-pointer " +
                 (isCompact ? "items-start" : "items-center")
@@ -1013,9 +1135,7 @@ function CollectionNodeCard(props: NodeCardProps) {
                       density="row"
                       readerMode={true}
                       selectedIdentifiers={EMPTY_IDENTIFIERS}
-                      selectedItemIds={
-                        recentItemId == null ? null : [recentItemId]
-                      }
+                      selectedItemIds={null}
                       onIdentifierClick={handleCardClick}
                       onContextMenu={handleTileContextMenu}
                     />
@@ -1035,12 +1155,22 @@ function CollectionNodeCard(props: NodeCardProps) {
                       className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
                       style={{ height: `${COVER_RAIL_HEIGHT}px` }}
                     >
-                      {rowItems.map(renderCoverTile)}
+                      {rowItems.map((item) => renderCoverTile(item))}
                     </div>
                   ),
                 )}
                 {renderExpandToggle(items.length, MAX_VISIBLE_COVERS)}
               </div>
+            ) : isSyllabus ? (
+              <SyllabusCollapsedCoverRail
+                collection={collection}
+                nodeId={layoutNode.id}
+                renderCoverTile={renderCoverTile}
+                onTileClick={handleTileClick}
+                onTileDoubleClick={handleTileDoubleClick}
+                onTileContextMenu={handleTileContextMenu}
+                onToggleExpand={onToggleExpand}
+              />
             ) : (
               <div
                 className="flex items-center"
@@ -1050,7 +1180,7 @@ function CollectionNodeCard(props: NodeCardProps) {
                   className="syllabus-explorer-cover-rail syllabus-curriculum-cover-rail"
                   style={{ height: `${COVER_RAIL_HEIGHT}px` }}
                 >
-                  {visibleItems.map(renderCoverTile)}
+                  {visibleItems.map((item) => renderCoverTile(item))}
                 </div>
                 {overflowCount > 0 ? (
                   <button
@@ -1089,18 +1219,19 @@ function ItemNodeCard(props: NodeCardProps) {
     displayMode,
     onMeasureBody,
     effectiveScale,
-    recentItemKey,
-    highlights,
     onDeleteNode,
     onToggleComplete,
     connect,
+    reorderDrag,
     isDimmed,
     isHoverActive,
     onHoverStart,
     onHoverEnd,
     onPortPointerDown,
+    onNodePointerDown,
   } = props;
   const isDropTarget = connect?.targetId === layoutNode.id;
+  const isDragging = reorderDrag?.nodeId === layoutNode.id;
   const itemKey =
     layoutNode.node.kind === "item" ? layoutNode.node.itemKey : "";
   const item = useMemo(
@@ -1110,7 +1241,6 @@ function ItemNodeCard(props: NodeCardProps) {
   const title = item
     ? String(item.getField?.("title") || getString("untitled"))
     : getString("curriculum-missing-collection");
-  const isActive = highlights.activeNodeIds.has(layoutNode.id);
   const isCompleted =
     layoutNode.node.kind === "item"
       ? Boolean(layoutNode.node.completed)
@@ -1164,23 +1294,28 @@ function ItemNodeCard(props: NodeCardProps) {
       style={{
         position: "absolute",
         left: `${layoutNode.x}px`,
-        top: `${layoutNode.y}px`,
+        top: `${isDragging ? reorderDrag.y : layoutNode.y}px`,
         width: `${layoutNode.width}px`,
         height: `${layoutNode.height}px`,
-        ...(isDimmed || (!isHoverActive && isCompleted)
-          ? { opacity: 0.3 }
-          : null),
+        ...(isDragging
+          ? { zIndex: 20, opacity: 0.92 }
+          : isDimmed || (!isHoverActive && isCompleted)
+            ? { opacity: 0.3 }
+            : null),
       }}
+      onPointerDown={(e) =>
+        onNodePointerDown(layoutNode, e as unknown as PointerEvent)
+      }
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
       className={
         "group rounded-lg border bg-white dark:bg-neutral-900 select-none transition-opacity " +
-        (item ? "cursor-pointer " : "") +
-        (isActive
-          ? "border-blue-500 ring-2 ring-blue-500/40"
-          : isDropTarget
-            ? "border-blue-400 ring-2 ring-blue-400/40"
-            : "border-neutral-300 dark:border-neutral-700")
+        (isDragging
+          ? "cursor-grabbing shadow-lg border-blue-500 ring-2 ring-blue-500/40"
+          : (item ? "cursor-pointer " : "") +
+            (isDropTarget
+              ? "border-blue-400 ring-2 ring-blue-400/40"
+              : "border-neutral-300 dark:border-neutral-700"))
       }
       onClick={(e) => {
         if (!item) {
@@ -1293,11 +1428,7 @@ function ItemNodeCard(props: NodeCardProps) {
         {displayMode === "cover" && item ? (
           <div className="w-full">
             {mountCovers ? (
-              <GalleryCover
-                item={item}
-                selected={recentItemKey === item.key}
-                visible={true}
-              />
+              <GalleryCover item={item} selected={false} visible={true} />
             ) : (
               <div
                 className="w-full rounded bg-neutral-200 dark:bg-neutral-700"
@@ -1349,24 +1480,23 @@ function EmbeddedFrameNode(props: NodeCardProps) {
   const {
     layoutNode,
     hostCurriculumKey,
-    highlights,
     recordsByKey,
     onDeleteNode,
     onZoomToFrame,
     connect,
+    reorderDrag,
     isDimmed,
     onHoverStart,
     onHoverEnd,
     onPortPointerDown,
+    onNodePointerDown,
   } = props;
   const isDropTarget = connect?.targetId === layoutNode.id;
+  const isDragging = reorderDrag?.nodeId === layoutNode.id;
 
   const targetKey =
     layoutNode.node.kind === "curriculum" ? layoutNode.node.curriculumKey : "";
   const targetRecord = targetKey ? recordsByKey.get(targetKey) : undefined;
-  const isActive =
-    highlights.activeNodeIds.has(layoutNode.id) ||
-    (targetKey ? highlights.activeFrameKeys.has(targetKey) : false);
   const name = targetRecord
     ? targetRecord.name
     : getString("curriculum-missing-map");
@@ -1379,17 +1509,24 @@ function EmbeddedFrameNode(props: NodeCardProps) {
       style={{
         position: "absolute",
         left: `${layoutNode.x}px`,
-        top: `${layoutNode.y}px`,
+        top: `${isDragging ? reorderDrag.y : layoutNode.y}px`,
         width: `${layoutNode.width}px`,
         height: `${layoutNode.height}px`,
-        ...(isDimmed ? { opacity: 0.3 } : null),
+        ...(isDragging
+          ? { zIndex: 20, opacity: 0.92 }
+          : isDimmed
+            ? { opacity: 0.3 }
+            : null),
       }}
+      onPointerDown={(e) =>
+        onNodePointerDown(layoutNode, e as unknown as PointerEvent)
+      }
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
       className={
         "rounded-xl border-2 border-dashed bg-neutral-50/70 dark:bg-neutral-900/50 select-none transition-opacity " +
-        (isActive
-          ? "border-blue-500 ring-2 ring-blue-500/30"
+        (isDragging
+          ? "cursor-grabbing shadow-lg border-blue-500 ring-2 ring-blue-500/30"
           : isDropTarget
             ? "border-blue-400"
             : "border-neutral-400/70 dark:border-neutral-600")
@@ -1462,8 +1599,6 @@ type CurriculumFrameProps = NodeActions & {
   onToggleExpand: (nodeId: string) => void;
   onMeasureBody: (key: string, height: number) => void;
   effectiveScale: number;
-  recentItemKey: string | null;
-  highlights: HighlightInfo;
   recordsByKey: Map<string, CurriculumRecord>;
 };
 
@@ -1488,24 +1623,51 @@ function nodeIdAtPoint(
   return null;
 }
 
+/**
+ * Slot the dragged box belongs in. Compares `dragY` against the resting top Y
+ * of each candidate slot in the column, so moving halfway past a neighbour
+ * swaps with it regardless of whether the dragged box is taller or shorter.
+ */
+function computeReorderTarget(
+  dragged: LayoutNode,
+  dragY: number,
+  rankNodes: readonly LayoutNode[],
+): { targetIndex: number; originalIndex: number } {
+  const originalIndex = rankNodes.findIndex((n) => n.id === dragged.id);
+  const others = rankNodes.filter((n) => n.id !== dragged.id);
+  let slotY = rankNodes[0]?.y ?? dragged.y;
+  let targetIndex = 0;
+  let bestDist = Math.abs(dragY - slotY);
+  for (let i = 0; i < others.length; i++) {
+    slotY += others[i].height + NODE_GAP_Y;
+    const dist = Math.abs(dragY - slotY);
+    if (dist < bestDist) {
+      bestDist = dist;
+      targetIndex = i + 1;
+    }
+  }
+  return { targetIndex, originalIndex };
+}
+
 function CurriculumFrame(props: CurriculumFrameProps) {
   const {
     layout,
-    highlights,
     recordsByKey,
     onAddEdge,
     onAddAfter,
     onDeleteEdge,
+    onReorderRank,
   } = props;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [connect, setConnect] = useState<ConnectState | null>(null);
+  const [reorderDrag, setReorderDrag] = useState<ReorderDragState | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const gestureCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => gestureCleanupRef.current?.(), []);
 
   const hoverReach = useMemo(() => {
-    if (!hoveredNodeId || connect) {
+    if (!hoveredNodeId || connect || reorderDrag) {
       return null;
     }
     const doc = recordsByKey.get(layout.curriculumKey)?.document;
@@ -1643,7 +1805,137 @@ function CurriculumFrame(props: CurriculumFrameProps) {
     [layout, recordsByKey, onAddEdge, onAddAfter],
   );
 
+  const handleNodePointerDown = useCallback(
+    (ln: LayoutNode, down: PointerEvent) => {
+      if (down.button !== 0) {
+        return;
+      }
+      const target = down.target as Element | null;
+      if (
+        target?.closest?.(
+          'button:not([data-curriculum-drag-handle="true"]), input, textarea, select, a',
+        )
+      ) {
+        return;
+      }
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
+      const rankNodes = layout.ranks.get(ln.rank) ?? [];
+      if (rankNodes.length <= 1) {
+        return;
+      }
+      down.stopPropagation();
+      gestureCleanupRef.current?.();
+      const doc = container.ownerDocument;
+      const hostKey = layout.curriculumKey;
+      const origin = { x: down.clientX, y: down.clientY };
+      let dragging = false;
+      let latestTargetIndex = rankNodes.findIndex((n) => n.id === ln.id);
+      const originalIndex = latestTargetIndex;
+      const minY = Math.min(...rankNodes.map((n) => n.y));
+      const maxY =
+        Math.max(...rankNodes.map((n) => n.y + n.height)) - ln.height;
+
+      const onMove = (e: PointerEvent) => {
+        if (
+          !dragging &&
+          Math.hypot(e.clientX - origin.x, e.clientY - origin.y) <
+            NODE_DRAG_THRESHOLD
+        ) {
+          return;
+        }
+        dragging = true;
+        const rect = container.getBoundingClientRect();
+        const scale = rect.width / layout.width || 1;
+        const deltaY = (e.clientY - origin.y) / scale;
+        const dragY = Math.min(maxY, Math.max(minY, ln.y + deltaY));
+        const computed = computeReorderTarget(ln, dragY, rankNodes);
+        latestTargetIndex = computed.targetIndex;
+        setReorderDrag({
+          nodeId: ln.id,
+          rank: ln.rank,
+          y: dragY,
+          ...computed,
+        });
+      };
+
+      const finish = () => {
+        doc.removeEventListener("pointermove", onMove, true);
+        doc.removeEventListener("pointerup", onUp, true);
+        doc.removeEventListener("keydown", onKey, true);
+        gestureCleanupRef.current = null;
+        setReorderDrag(null);
+      };
+
+      const onUp = (e: PointerEvent) => {
+        const wasDragging = dragging;
+        const targetIndex = latestTargetIndex;
+        finish();
+        if (!wasDragging) {
+          return;
+        }
+        e.stopPropagation();
+        const suppressClick = (clickEvent: MouseEvent) => {
+          clickEvent.stopPropagation();
+          clickEvent.preventDefault();
+        };
+        doc.addEventListener("click", suppressClick, true);
+        setTimeout(
+          () => doc.removeEventListener("click", suppressClick, true),
+          0,
+        );
+        if (targetIndex !== originalIndex) {
+          const orderedIds = rankNodes
+            .filter((n) => n.id !== ln.id)
+            .map((n) => n.id);
+          orderedIds.splice(targetIndex, 0, ln.id);
+          onReorderRank(hostKey, orderedIds);
+        }
+      };
+
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          finish();
+        }
+      };
+
+      doc.addEventListener("pointermove", onMove, true);
+      doc.addEventListener("pointerup", onUp, true);
+      doc.addEventListener("keydown", onKey, true);
+      gestureCleanupRef.current = finish;
+    },
+    [layout, onReorderRank],
+  );
+
   const markerId = `curriculum-arrow-${layout.curriculumKey}`;
+  const { dragOffsetById, dropSlot } = useMemo(() => {
+    const offsets = new Map<string, number>();
+    if (!reorderDrag) {
+      return { dragOffsetById: offsets, dropSlot: null };
+    }
+    const rankNodes = layout.ranks.get(reorderDrag.rank) ?? [];
+    const dragged = rankNodes.find((n) => n.id === reorderDrag.nodeId);
+    if (!dragged || rankNodes.length === 0) {
+      return { dragOffsetById: offsets, dropSlot: null };
+    }
+    offsets.set(dragged.id, reorderDrag.y - dragged.y);
+    const preview = rankNodes.filter((n) => n.id !== dragged.id);
+    preview.splice(reorderDrag.targetIndex, 0, dragged);
+    let slot: Rect | null = null;
+    let cursorY = rankNodes[0].y;
+    for (const n of preview) {
+      if (n.id === dragged.id) {
+        slot = { x: n.x, y: cursorY, width: n.width, height: n.height };
+      } else if (cursorY !== n.y) {
+        offsets.set(n.id, cursorY - n.y);
+      }
+      cursorY += n.height + NODE_GAP_Y;
+    }
+    return { dragOffsetById: offsets, dropSlot: slot };
+  }, [reorderDrag, layout]);
 
   return (
     <div
@@ -1673,7 +1965,6 @@ function CurriculumFrame(props: CurriculumFrameProps) {
           </marker>
         </defs>
         {layout.edges.map((edge) => {
-          const isHighlighted = highlights.activeEdgeIds.has(edge.id);
           const isDimmed = hoverReach
             ? !(
                 (hoverReach.ancestors.has(edge.from) &&
@@ -1682,22 +1973,25 @@ function CurriculumFrame(props: CurriculumFrameProps) {
                   hoverReach.descendants.has(edge.to))
               )
             : false;
+          const fromOffset = dragOffsetById.get(edge.from) ?? 0;
+          const toOffset = dragOffsetById.get(edge.to) ?? 0;
+          const start = fromOffset
+            ? { x: edge.start.x, y: edge.start.y + fromOffset }
+            : edge.start;
+          const end = toOffset
+            ? { x: edge.end.x, y: edge.end.y + toOffset }
+            : edge.end;
           return (
             <g
               key={edge.id}
-              className={
-                "transition-opacity " +
-                (isHighlighted
-                  ? "text-blue-500"
-                  : "text-neutral-400 dark:text-neutral-500")
-              }
+              className="transition-opacity text-neutral-400 dark:text-neutral-500"
               style={isDimmed ? { opacity: 0.25 } : undefined}
             >
               <path
-                d={edgeBezierPath(edge.start, edge.end)}
+                d={edgeBezierPath(start, end)}
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={isHighlighted ? 2.5 : 1.75}
+                strokeWidth={1.75}
                 markerEnd={`url(#${markerId})`}
                 className="pointer-events-auto cursor-pointer hover:text-red-500"
                 data-curriculum-interactive="true"
@@ -1716,15 +2010,20 @@ function CurriculumFrame(props: CurriculumFrameProps) {
       {layout.nodes.map((ln) => {
         const nodeProps: NodeCardProps = {
           ...props,
-          layoutNode: ln,
+          layoutNode:
+            ln.id !== reorderDrag?.nodeId && dragOffsetById.has(ln.id)
+              ? { ...ln, y: ln.y + dragOffsetById.get(ln.id)! }
+              : ln,
           hostCurriculumKey: layout.curriculumKey,
           connect,
+          reorderDrag,
           isDimmed: hoverReach ? !hoverReach.nodeIds.has(ln.id) : false,
           isHoverActive: hoverReach !== null,
           onHoverStart: () => setHoveredNodeId(ln.id),
           onHoverEnd: () =>
             setHoveredNodeId((cur) => (cur === ln.id ? null : cur)),
           onPortPointerDown: handlePortPointerDown,
+          onNodePointerDown: handleNodePointerDown,
         };
         return ln.node.kind === "collection" ? (
           <CollectionNodeCard key={ln.id} {...nodeProps} />
@@ -1734,6 +2033,21 @@ function CurriculumFrame(props: CurriculumFrameProps) {
           <EmbeddedFrameNode key={ln.id} {...nodeProps} />
         );
       })}
+
+      {dropSlot ? (
+        <div
+          className="pointer-events-none absolute rounded-lg"
+          style={{
+            left: `${dropSlot.x}px`,
+            top: `${dropSlot.y}px`,
+            width: `${dropSlot.width}px`,
+            height: `${dropSlot.height}px`,
+            border: "2px dashed var(--accent-blue, #2255e0)",
+            background:
+              "color-mix(in srgb, var(--accent-blue, #2255e0) 15%, transparent)",
+          }}
+        />
+      ) : null}
 
       {connect ? (
         <svg
@@ -1770,10 +2084,6 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     y: INITIAL_OFFSET,
     scale: 1,
   });
-  const [recentItem, setRecentItem] = useState<{
-    key: string;
-    title: string;
-  } | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
@@ -1794,20 +2104,6 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
       setActiveKey(curricula[0].noteKey);
     }
   }, [curricula, activeKey]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void findMostRecentlyReadItem(libraryID).then((found) => {
-      if (!cancelled) {
-        setRecentItem(
-          found ? { key: found.item.key, title: found.title } : null,
-        );
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [libraryID]);
 
   const recordsByKey = useMemo(() => {
     const map = new Map<string, CurriculumRecord>();
@@ -1891,18 +2187,6 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     expandedNodeIds,
     measuredBodies,
   ]);
-
-  const highlights = useMemo<HighlightInfo>(() => {
-    const info: HighlightInfo = {
-      activeNodeIds: new Set(),
-      activeEdgeIds: new Set(),
-      activeFrameKeys: new Set(),
-    };
-    if (layout && recentItem) {
-      computeHighlights(layout, libraryID, recentItem.key, info);
-    }
-    return info;
-  }, [layout, libraryID, recentItem]);
 
   const framePaths = useMemo(() => {
     const map = new Map<string, BreadcrumbItem[]>();
@@ -2179,6 +2463,25 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               ? { ...node, completed }
               : node,
           ),
+        },
+      }));
+    },
+    [libraryID],
+  );
+
+  const handleReorderRank = useCallback(
+    (hostKey: string, orderedNodeIds: string[]) => {
+      const orderById = new Map<string, number>();
+      orderedNodeIds.forEach((id, idx) => orderById.set(id, idx));
+      void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          nodes: rec.document.nodes.map((node) => {
+            const nextOrder = orderById.get(node.id);
+            return nextOrder !== undefined
+              ? { ...node, rankOrder: nextOrder }
+              : node;
+          }),
         },
       }));
     },
@@ -2589,8 +2892,6 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               onToggleExpand={handleToggleExpand}
               onMeasureBody={handleMeasureBody}
               effectiveScale={camera.scale}
-              recentItemKey={recentItem?.key ?? null}
-              highlights={highlights}
               recordsByKey={recordsByKey}
               onDeleteNode={handleDeleteNode}
               onDeleteEdge={handleDeleteEdge}
@@ -2598,6 +2899,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               onZoomToFrame={handleZoomToFrame}
               onAddAfter={handleAddAfter}
               onToggleComplete={handleToggleComplete}
+              onReorderRank={handleReorderRank}
             />
           </div>
         )}

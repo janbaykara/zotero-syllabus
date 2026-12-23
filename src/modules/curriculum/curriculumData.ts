@@ -1,13 +1,10 @@
 /**
  * Helpers for curriculum UI: resolving collection items in personal reading
- * order, locating the most recently read item ("you are here"), and opening
- * items or collections.
+ * order and opening items or collections.
  */
 
 import { getPersonalReadingOrderKeys } from "../personalReadingOrder";
-import { searchRecentlyReadItems } from "../explorerQueries";
 import { isPluginManagedCollectionNote } from "../../utils/pluginManagedNotes";
-import { getItemTitle } from "../../utils/items";
 import { selectCollectionInLibrary } from "../ClassReadingBlock";
 
 export function getCollectionByKey(
@@ -79,21 +76,6 @@ export function getOrderedCollectionItems(
     }
   }
   return ordered;
-}
-
-export async function findMostRecentlyReadItem(
-  libraryID: number,
-): Promise<{ item: Zotero.Item; title: string } | null> {
-  try {
-    const items = await searchRecentlyReadItems(libraryID, 365, 1);
-    const item = items[0];
-    if (!item || item.deleted) {
-      return null;
-    }
-    return { item, title: getItemTitle(item) };
-  } catch {
-    return null;
-  }
 }
 
 export function selectItemInZotero(item: Zotero.Item): void {

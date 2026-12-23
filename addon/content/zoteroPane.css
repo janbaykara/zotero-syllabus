@@ -4436,8 +4436,40 @@ button.syllabus-explorer-class-segment-header:focus-visible {
   scroll-snap-type: none;
 }
 
-.syllabus-curriculum-cover-rail .syllabus-gallery-title {
+.syllabus-curriculum-cover-rail .syllabus-gallery-title,
+.syllabus-curriculum-class-cover-rail .syllabus-gallery-title {
   font-size: 12px;
+}
+
+.syllabus-explorer-class-cover-rail.syllabus-curriculum-class-cover-rail {
+  --syllabus-explorer-cover-width: 112px;
+  --explorer-rail-edge-pad: 0px;
+  column-gap: 16px;
+  row-gap: 0.25rem;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  scroll-snap-type: none;
+}
+
+.syllabus-curriculum-class-cover-rail .syllabus-explorer-class-segment-covers {
+  column-gap: 16px;
+}
+
+.syllabus-curriculum-class-cover-rail .syllabus-explorer-class-segment-title {
+  font-size: 13px;
+  padding-bottom: 0.45rem;
+}
+
+.syllabus-curriculum-class-cover-rail
+  .syllabus-explorer-class-segment-kicker:not(:empty),
+.syllabus-curriculum-class-cover-rail
+  .syllabus-explorer-class-segment-title-inner {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  padding-inline-end: 0;
+  background-color: transparent;
 }
 
 [data-explorer-shelf="watch-now"]
