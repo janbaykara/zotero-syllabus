@@ -1000,6 +1000,7 @@ curriculum-delete-confirm = Delete the curriculum map “{ $name }”? Collectio
 curriculum-add-to-map = Add collection / item
 select-collection-window =
     .title = Add collections / items
+select-collection-title = Add collections / items
 select-collection-dialog =
     .buttonlabelaccept = Select
     .buttonlabelextra1 = Osadź inny program nauczania

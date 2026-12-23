@@ -735,6 +735,7 @@ export type FluentMessageId =
   | 'select-collection-accept-collection'
   | 'select-collection-accept-item'
   | 'select-collection-dialog'
+  | 'select-collection-title'
   | 'select-collection-window'
   | 'settings-add-priority'
   | 'settings-add-priority-button'

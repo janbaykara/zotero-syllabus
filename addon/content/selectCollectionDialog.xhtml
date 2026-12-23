@@ -41,7 +41,17 @@ href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
           <html:div id="zotero-collections-tree" />
         </vbox>
         <vbox id="zotero-items-tree-container" flex="1">
-          <hbox id="search-toolbar">
+          <hbox id="search-toolbar" align="center">
+            <html:h1
+              id="syllabus-select-dialog-title"
+              data-l10n-id="select-collection-title"
+              style="
+                margin: 0 auto 0 12px;
+                font-size: 13px;
+                font-weight: 600;
+                white-space: nowrap;
+              "
+            />
             <quick-search-textbox
               id="zotero-tb-search"
               timeout="250"
