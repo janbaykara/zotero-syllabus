@@ -98,11 +98,13 @@ import {
   edgeBezierPath,
   FRAME_HEADER_H,
   FRAME_PADDING,
+  computeRowTops,
   layoutCurriculum,
   MAX_VISIBLE_COVERS,
-  NODE_GAP_Y,
   nodeAnchorOffsetY,
+  placeColumn,
   SYLLABUS_META_H,
+  type ColumnEntry,
   type CurriculumDisplayMode,
   type CurriculumLayout,
   type LayoutNode,
@@ -180,7 +182,7 @@ type NodeActions = {
     nodeId: string,
     completed: boolean,
   ) => void;
-  onReorderRank: (hostKey: string, orderedNodeIds: string[]) => void;
+  onReorderRank: (hostKey: string, plan: ColumnPlanEntry[]) => void;
 };
 
 function collectFrameRects(
@@ -236,8 +238,8 @@ type ReorderDragState = {
   nodeId: string;
   rank: number;
   y: number;
-  targetIndex: number;
-  originalIndex: number;
+  targetRow: number;
+  originalRow: number;
 };
 
 /**
@@ -1597,29 +1599,99 @@ function nodeIdAtPoint(
 }
 
 /**
- * Slot the dragged box belongs in. Compares `dragY` against the resting top Y
- * of each candidate slot in the column, so moving halfway past a neighbour
- * swaps with it regardless of whether the dragged box is taller or shorter.
+ * Shared row track the dragged box belongs in. Compares `dragY` against each
+ * row's top Y coordinate across the map so nodes can snap into empty or
+ * occupied rows in their column.
  */
 function computeReorderTarget(
   dragged: LayoutNode,
   dragY: number,
-  rankNodes: readonly LayoutNode[],
-): { targetIndex: number; originalIndex: number } {
-  const originalIndex = rankNodes.findIndex((n) => n.id === dragged.id);
-  const others = rankNodes.filter((n) => n.id !== dragged.id);
-  let slotY = rankNodes[0]?.y ?? dragged.y;
-  let targetIndex = 0;
-  let bestDist = Math.abs(dragY - slotY);
-  for (let i = 0; i < others.length; i++) {
-    slotY += others[i].height + NODE_GAP_Y;
-    const dist = Math.abs(dragY - slotY);
+  rowTops: readonly number[],
+): { targetRow: number; originalRow: number } {
+  const originalRow = dragged.row;
+  let targetRow = 0;
+  let bestDist = Math.abs(dragY - (rowTops[0] ?? dragged.y));
+  for (let i = 1; i < rowTops.length; i++) {
+    const dist = Math.abs(dragY - rowTops[i]);
     if (dist < bestDist) {
       bestDist = dist;
-      targetIndex = i + 1;
+      targetRow = i;
     }
   }
-  return { targetIndex, originalIndex };
+  return { targetRow, originalRow };
+}
+
+/**
+ * Compute updated row indices for all nodes in a column when `draggedId` moves
+ * to `targetRow`. If `targetRow` is empty, siblings stay put; if occupied, the
+ * contiguous block starting at `targetRow` shifts one row toward the dragged
+ * node's original row.
+ */
+function resolveColumnRowPlacement(
+  rankNodes: readonly LayoutNode[],
+  draggedId: string,
+  targetRow: number,
+): Map<string, number> {
+  const rowById = new Map<string, number>();
+  let originalRow = targetRow;
+  const occupantByRow = new Map<number, string>();
+  for (const n of rankNodes) {
+    rowById.set(n.id, n.row);
+    if (n.id === draggedId) {
+      originalRow = n.row;
+    } else {
+      occupantByRow.set(n.row, n.id);
+    }
+  }
+  if (targetRow === originalRow) {
+    return rowById;
+  }
+  if (occupantByRow.has(targetRow)) {
+    const step = targetRow > originalRow ? -1 : 1;
+    const chain: Array<{ id: string; fromRow: number }> = [];
+    let r = targetRow;
+    while (occupantByRow.has(r)) {
+      chain.push({ id: occupantByRow.get(r)!, fromRow: r });
+      r += step;
+    }
+    for (const entry of chain) {
+      rowById.set(entry.id, entry.fromRow + step);
+    }
+  }
+  rowById.set(draggedId, targetRow);
+  return rowById;
+}
+
+type ColumnPlanEntry = { id: string; rankOrder: number; row?: number };
+
+/**
+ * New top-to-bottom order and row pins for a column after a drag. Only the
+ * dragged node gains a pin; displaced nodes keep (shifted) pins they already
+ * had, and unpinned nodes stay unpinned so they keep following on naturally.
+ */
+function planColumnMove(
+  rankNodes: readonly LayoutNode[],
+  draggedId: string,
+  targetRow: number,
+): ColumnPlanEntry[] {
+  const nextRows = resolveColumnRowPlacement(rankNodes, draggedId, targetRow);
+  const ordered = [...rankNodes].sort(
+    (a, b) => (nextRows.get(a.id) ?? a.row) - (nextRows.get(b.id) ?? b.row),
+  );
+  return ordered.map((n, idx) => {
+    const nextRow = nextRows.get(n.id) ?? n.row;
+    const pin =
+      n.id === draggedId
+        ? targetRow
+        : typeof n.node.row === "number" && nextRow !== n.row
+          ? nextRow
+          : n.node.row;
+    return {
+      id: n.id,
+      rankOrder: idx,
+      ...(typeof pin === "number" && pin > idx ? { row: pin } : {}),
+    };
+  });
 }
 
 function CurriculumFrame(props: CurriculumFrameProps) {
@@ -1796,7 +1868,8 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         return;
       }
       const rankNodes = layout.ranks.get(ln.rank) ?? [];
-      if (rankNodes.length <= 1) {
+      const rowTops = layout.rowTops;
+      if (rowTops.length <= 1 || rankNodes.length === 0) {
         return;
       }
       down.stopPropagation();
@@ -1805,11 +1878,10 @@ function CurriculumFrame(props: CurriculumFrameProps) {
       const hostKey = layout.curriculumKey;
       const origin = { x: down.clientX, y: down.clientY };
       let dragging = false;
-      let latestTargetIndex = rankNodes.findIndex((n) => n.id === ln.id);
-      const originalIndex = latestTargetIndex;
-      const minY = Math.min(...rankNodes.map((n) => n.y));
-      const maxY =
-        Math.max(...rankNodes.map((n) => n.y + n.height)) - ln.height;
+      const originalRow = ln.row;
+      let latestTargetRow = originalRow;
+      const minY = rowTops[0];
+      const maxY = rowTops[rowTops.length - 1];
 
       const onMove = (e: PointerEvent) => {
         if (
@@ -1824,8 +1896,8 @@ function CurriculumFrame(props: CurriculumFrameProps) {
         const scale = rect.width / layout.width || 1;
         const deltaY = (e.clientY - origin.y) / scale;
         const dragY = Math.min(maxY, Math.max(minY, ln.y + deltaY));
-        const computed = computeReorderTarget(ln, dragY, rankNodes);
-        latestTargetIndex = computed.targetIndex;
+        const computed = computeReorderTarget(ln, dragY, rowTops);
+        latestTargetRow = computed.targetRow;
         setReorderDrag({
           nodeId: ln.id,
           rank: ln.rank,
@@ -1844,7 +1916,7 @@ function CurriculumFrame(props: CurriculumFrameProps) {
 
       const onUp = (e: PointerEvent) => {
         const wasDragging = dragging;
-        const targetIndex = latestTargetIndex;
+        const targetRow = latestTargetRow;
         finish();
         if (!wasDragging) {
           return;
@@ -1859,12 +1931,8 @@ function CurriculumFrame(props: CurriculumFrameProps) {
           () => doc.removeEventListener("click", suppressClick, true),
           0,
         );
-        if (targetIndex !== originalIndex) {
-          const orderedIds = rankNodes
-            .filter((n) => n.id !== ln.id)
-            .map((n) => n.id);
-          orderedIds.splice(targetIndex, 0, ln.id);
-          onReorderRank(hostKey, orderedIds);
+        if (targetRow !== originalRow) {
+          onReorderRank(hostKey, planColumnMove(rankNodes, ln.id, targetRow));
         }
       };
 
@@ -1895,17 +1963,37 @@ function CurriculumFrame(props: CurriculumFrameProps) {
       return { dragOffsetById: offsets, dropSlot: null };
     }
     offsets.set(dragged.id, reorderDrag.y - dragged.y);
-    const preview = rankNodes.filter((n) => n.id !== dragged.id);
-    preview.splice(reorderDrag.targetIndex, 0, dragged);
+
+    // Re-run the real column placement on the planned result so the preview
+    // matches where nodes land after drop (row tracks can shift too).
+    const plan = planColumnMove(rankNodes, dragged.id, reorderDrag.targetRow);
+    const byId = new Map(layout.nodes.map((n) => [n.id, n]));
+    const columns: ColumnEntry[][] = [];
+    for (const [rank, nodes] of layout.ranks) {
+      columns.push(
+        rank === reorderDrag.rank
+          ? plan.map((p) => ({
+              id: p.id,
+              height: byId.get(p.id)!.height,
+              row: p.row,
+            }))
+          : nodes.map((n) => ({ id: n.id, height: n.height, row: n.node.row })),
+      );
+    }
+    const rowTops = computeRowTops(columns);
     let slot: Rect | null = null;
-    let cursorY = rankNodes[0].y;
-    for (const n of preview) {
-      if (n.id === dragged.id) {
-        slot = { x: n.x, y: cursorY, width: n.width, height: n.height };
-      } else if (cursorY !== n.y) {
-        offsets.set(n.id, cursorY - n.y);
+    for (const column of columns) {
+      for (const { id, y } of placeColumn(column, rowTops)) {
+        const ln = byId.get(id);
+        if (!ln) {
+          continue;
+        }
+        if (id === dragged.id) {
+          slot = { x: ln.x, y, width: ln.width, height: ln.height };
+        } else if (y !== ln.y) {
+          offsets.set(id, y - ln.y);
+        }
       }
-      cursorY += n.height + NODE_GAP_Y;
     }
     return { dragOffsetById: offsets, dropSlot: slot };
   }, [reorderDrag, layout]);
@@ -2443,17 +2531,22 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   );
 
   const handleReorderRank = useCallback(
-    (hostKey: string, orderedNodeIds: string[]) => {
-      const orderById = new Map<string, number>();
-      orderedNodeIds.forEach((id, idx) => orderById.set(id, idx));
+    (hostKey: string, plan: ColumnPlanEntry[]) => {
+      const placementById = new Map(plan.map((p) => [p.id, p]));
       void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
         document: {
           ...rec.document,
           nodes: rec.document.nodes.map((node) => {
-            const nextOrder = orderById.get(node.id);
-            return nextOrder !== undefined
-              ? { ...node, rankOrder: nextOrder }
-              : node;
+            const placement = placementById.get(node.id);
+            if (!placement) {
+              return node;
+            }
+            const { row: _prevRow, ...rest } = node;
+            return {
+              ...rest,
+              rankOrder: placement.rankOrder,
+              ...(placement.row !== undefined ? { row: placement.row } : {}),
+            };
           }),
         },
       }));

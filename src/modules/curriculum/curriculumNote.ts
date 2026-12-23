@@ -39,6 +39,7 @@ export const CurriculumCollectionNodeSchema = z.object({
   kind: z.literal("collection"),
   collectionKey: z.string().min(1),
   rankOrder: z.number().finite().optional(),
+  row: z.number().int().nonnegative().optional(),
   completed: z.boolean().optional(),
 });
 
@@ -47,6 +48,7 @@ export const CurriculumItemNodeSchema = z.object({
   kind: z.literal("item"),
   itemKey: z.string().min(1),
   rankOrder: z.number().finite().optional(),
+  row: z.number().int().nonnegative().optional(),
   completed: z.boolean().optional(),
 });
 
@@ -55,6 +57,7 @@ export const CurriculumEmbedNodeSchema = z.object({
   kind: z.literal("curriculum"),
   curriculumKey: z.string().min(1),
   rankOrder: z.number().finite().optional(),
+  row: z.number().int().nonnegative().optional(),
 });
 
 export const CurriculumNodeSchema = z.discriminatedUnion("kind", [
@@ -199,6 +202,7 @@ export function normalizeCurriculumDocument(
             ...(typeof node.rankOrder === "number"
               ? { rankOrder: node.rankOrder }
               : {}),
+            ...(typeof node.row === "number" ? { row: node.row } : {}),
             ...(typeof node.completed === "boolean"
               ? { completed: node.completed }
               : {}),
@@ -211,6 +215,7 @@ export function normalizeCurriculumDocument(
               ...(typeof node.rankOrder === "number"
                 ? { rankOrder: node.rankOrder }
                 : {}),
+              ...(typeof node.row === "number" ? { row: node.row } : {}),
               ...(typeof node.completed === "boolean"
                 ? { completed: node.completed }
                 : {}),
@@ -222,6 +227,7 @@ export function normalizeCurriculumDocument(
               ...(typeof node.rankOrder === "number"
                 ? { rankOrder: node.rankOrder }
                 : {}),
+              ...(typeof node.row === "number" ? { row: node.row } : {}),
             },
     );
   }

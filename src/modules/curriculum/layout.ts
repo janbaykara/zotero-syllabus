@@ -81,6 +81,7 @@ export type LayoutNode = {
   id: string;
   node: CurriculumNode;
   rank: number;
+  row: number;
   x: number;
   y: number;
   width: number;
@@ -98,6 +99,8 @@ export type CurriculumLayout = {
   nodes: LayoutNode[];
   edges: LayoutEdge[];
   ranks: Map<number, LayoutNode[]>;
+  /** Top Y coordinate of each shared horizontal row (0-indexed). */
+  rowTops: number[];
   maxRank: number;
   entryNodeId: string | null;
   exitNodeIds: string[];
@@ -377,6 +380,67 @@ function computeRanks(
   return rank;
 }
 
+/** One node in a rank column, in top-to-bottom order. */
+export type ColumnEntry = {
+  id: string;
+  height: number;
+  /** User-pinned row; absent means "follow on below the node above". */
+  row?: number;
+};
+
+/**
+ * Row tracks shared across columns: row `i` starts where the `i`-th node of
+ * the tallest-stacking column would sit with natural (unpinned) stacking.
+ */
+export function computeRowTops(
+  columns: readonly (readonly Pick<ColumnEntry, "height">[])[],
+): number[] {
+  const rowTops: number[] = [];
+  for (const column of columns) {
+    let naturalY = CANVAS_PADDING;
+    column.forEach((entry, idx) => {
+      rowTops[idx] = Math.max(rowTops[idx] ?? CANVAS_PADDING, naturalY);
+      naturalY += entry.height + NODE_GAP_Y;
+    });
+  }
+  return rowTops;
+}
+
+/**
+ * Stack a column top-to-bottom. Each node follows on below the previous one
+ * unless it has a pinned `row` past its natural index, in which case it drops
+ * to that row track (never overlapping the node above). The returned `row` is
+ * the visual track index, strictly increasing down the column.
+ */
+export function placeColumn(
+  entries: readonly ColumnEntry[],
+  rowTops: readonly number[],
+): Array<{ id: string; row: number; y: number }> {
+  let cursorY = CANVAS_PADDING;
+  let prevRow = -1;
+  return entries.map((entry, idx) => {
+    const pinned =
+      typeof entry.row === "number" &&
+      Number.isInteger(entry.row) &&
+      entry.row > idx &&
+      rowTops.length > 0
+        ? Math.min(entry.row, rowTops.length - 1)
+        : null;
+    const y =
+      pinned !== null ? Math.max(cursorY, rowTops[pinned] ?? cursorY) : cursorY;
+    let visualRow = 0;
+    for (let i = 0; i < rowTops.length; i++) {
+      if (rowTops[i] <= y + 0.5) {
+        visualRow = i;
+      }
+    }
+    const row = Math.max(prevRow + 1, visualRow);
+    prevRow = row;
+    cursorY = y + entry.height + NODE_GAP_Y;
+    return { id: entry.id, row, y };
+  });
+}
+
 function resolveIncomingAnchor(target: LayoutNode): Point {
   if (target.childLayout && target.childLayout.entryNodeId) {
     const inner = target.childLayout.nodes.find(
@@ -441,6 +505,7 @@ export function layoutCurriculum(
       nodes: [],
       edges: [],
       ranks: new Map(),
+      rowTops: [],
       maxRank: 0,
       entryNodeId: null,
       exitNodeIds: [],
@@ -560,7 +625,21 @@ export function layoutCurriculum(
     });
   }
 
-  // 3. Place columns left-to-right, stacking nodes vertically within each rank.
+  // 3. Natural row tops, then per-column placement (see `placeColumn`).
+  const columnEntries = new Map<number, ColumnEntry[]>();
+  for (let r = 0; r <= maxRank; r++) {
+    columnEntries.set(
+      r,
+      (byRank.get(r) ?? []).map((node) => ({
+        id: node.id,
+        height: measured.get(node.id)!.height,
+        row: node.row,
+      })),
+    );
+  }
+  const rowTops = computeRowTops([...columnEntries.values()]);
+
+  // 4. Place columns left-to-right.
   const layoutNodes: LayoutNode[] = [];
   const layoutNodeById = new Map<string, LayoutNode>();
   const ranks = new Map<number, LayoutNode[]>();
@@ -574,18 +653,21 @@ export function layoutCurriculum(
       continue;
     }
     let colWidth = 0;
-    let cursorY = CANVAS_PADDING;
     const rankList: LayoutNode[] = [];
+    const placed = placeColumn(columnEntries.get(r) ?? [], rowTops);
 
-    for (const node of bucket) {
+    for (let idx = 0; idx < bucket.length; idx++) {
+      const node = bucket[idx];
       const m = measured.get(node.id)!;
+      const { row, y } = placed[idx];
       colWidth = Math.max(colWidth, m.width);
       const ln: LayoutNode = {
         id: node.id,
         node,
         rank: r,
+        row,
         x: cursorX,
-        y: cursorY,
+        y,
         width: m.width,
         height: m.height,
         childLayout: m.childLayout,
@@ -594,10 +676,9 @@ export function layoutCurriculum(
       layoutNodes.push(ln);
       layoutNodeById.set(ln.id, ln);
       rankList.push(ln);
-      cursorY += m.height + NODE_GAP_Y;
+      maxBottom = Math.max(maxBottom, y + m.height);
     }
 
-    maxBottom = Math.max(maxBottom, cursorY - NODE_GAP_Y);
     ranks.set(r, rankList);
     cursorX += colWidth + RANK_GAP_X;
   }
@@ -608,7 +689,7 @@ export function layoutCurriculum(
   );
   const totalHeight = Math.max(FRAME_EMPTY_HEIGHT, maxBottom + CANVAS_PADDING);
 
-  // 4. Resolve edges using inner entry/exit anchors for embedded maps.
+  // 5. Resolve edges using inner entry/exit anchors for embedded maps.
   const layoutEdges: LayoutEdge[] = [];
   for (const edge of doc.edges) {
     const fromNode = layoutNodeById.get(edge.from);
@@ -641,6 +722,7 @@ export function layoutCurriculum(
     nodes: layoutNodes,
     edges: layoutEdges,
     ranks,
+    rowTops,
     maxRank,
     entryNodeId,
     exitNodeIds,
