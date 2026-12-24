@@ -6,6 +6,19 @@ import { useSyllabusClassGroups } from "./classGroups";
 import { getString } from "../utils/locale";
 import { nextFrame } from "../utils/timing";
 
+function getScrollParent(element: HTMLElement): HTMLElement | null {
+  const win = element.ownerDocument.defaultView;
+  for (
+    let node = element.parentElement;
+    node && node !== element.ownerDocument.body;
+    node = node.parentElement
+  ) {
+    const overflowY = win?.getComputedStyle(node)?.overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+  }
+  return null;
+}
+
 interface TableOfContentsProps {
   collectionId: number;
   classGroups: ReturnType<typeof useSyllabusClassGroups>["classGroups"];
@@ -81,8 +94,7 @@ export function TableOfContents({
       return;
     }
 
-    // Find the scrollable container (.syllabus-page)
-    const scrollContainer = element.closest(".syllabus-page") as HTMLElement;
+    const scrollContainer = getScrollParent(element);
 
     if (!scrollContainer) {
       // Fallback: use scrollIntoView if container not found
