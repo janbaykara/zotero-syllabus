@@ -21,6 +21,15 @@ Turn on **Curriculum maps** in Preferences (or click **Turn on** in the popup th
 
 Click an arrow to remove it. The trash icon on a node removes it from the map; the collection itself is untouched. Columns are placed automatically from the arrows; drag a node up or down to reorder it vertically within its column.
 
+## Replacing or deleting a node
+
+Right-click a node (a collection, an item, or the header of an embedded map) to get two options:
+
+- **Replace…** opens the **Replace node** window, which works like **Add collections / items** but lets you pick exactly one collection, item, or map (through **Embed another curriculum**). Nothing changes until you click **Replace**. The new node keeps the old one's place and arrows. Arrows that pointed at a specific class or item inside the old node now attach to the whole new node.
+- **Delete…** asks you to confirm, then removes the node and its arrows from the map. The collection or item itself is untouched.
+
+Right-clicking a cover or row inside a collection node still opens Zotero's item menu.
+
 ## Connecting classes and items
 
 In Card and Cover modes, hover over a class in a syllabus or over an item's cover or row, and the same blue dot appears on its right edge.
@@ -45,7 +54,7 @@ Click **Embed another curriculum** at the bottom of the **Add collections / item
 - Drag the background to pan, scroll to zoom, and double-click the background to zoom in.
 - Click the expand icon on a nested frame to zoom into it. Use the breadcrumbs or **Fit** to zoom back out.
 - Click a collection node's title (or its background) to open that collection in the library.
-- Click a cover to select the item in Zotero, double-click to open it, or right-click for Zotero's item menu.
+- Click a cover to select the item in Zotero, double-click to open it, or right-click for Zotero's item menu. Right-clicking a node itself opens the [Replace / Delete menu](#replacing-or-deleting-a-node).
 
 ## Syllabi on the map
 

@@ -25,6 +25,10 @@ export type AddNodeDialogOptions = {
     item: (count: number) => string;
     disabled?: string;
   };
+  /** Allow exactly one collection or item (single-select trees). */
+  single?: boolean;
+  /** Overrides the default "Add collections / items" title. */
+  title?: string;
 };
 
 export async function openAddNodeDialog(
@@ -41,6 +45,8 @@ export async function openAddNodeDialog(
     disabledItemKeys: [...(options.disabledItemKeys ?? [])],
     curricula: options.curricula.map((c) => ({ ...c })),
     acceptLabels: options.acceptLabels ? { ...options.acceptLabels } : null,
+    single: Boolean(options.single),
+    title: options.title ?? null,
     deferred,
     dataOut: null as AddNodeChoice | null,
   };

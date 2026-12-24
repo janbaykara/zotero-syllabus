@@ -11,11 +11,13 @@
  *   disabledItemKeys: string[]         items that cannot be picked
  *   curricula: { key, name, disabled }[] maps offered by "Embed another curriculum"
  *   acceptLabels: { collection(count), item(count), disabled } | null
+ *   single: boolean                    pick exactly one collection or item
+ *   title: string | null               overrides the window and header title
  *   deferred: Zotero.Promise deferred, resolved on unload
  *   dataOut: set on success to { type: "collections" | "items", keys } or
  *            { type: "curriculum", key }
  *
- * Both trees are multi-select. A non-empty item selection wins over the
+ * Both trees are multi-select unless `single` is set. A non-empty item selection wins over the
  * collection selection; disabled entries in a mixed selection are skipped.
  */
 
@@ -86,7 +88,7 @@ function updateAcceptState() {
   }
   const pick = currentPick();
   const count = pick ? pick.keys.length : 0;
-  accept.disabled = count === 0;
+  accept.disabled = io.single ? count !== 1 : count === 0;
   if (!labels) {
     return;
   }
@@ -105,6 +107,9 @@ function acceptPick() {
   if (!pick || pick.keys.length === 0) {
     return false;
   }
+  if (io.single && pick.keys.length !== 1) {
+    return false;
+  }
   io.dataOut = pick;
   return true;
 }
@@ -113,6 +118,15 @@ var doLoad = async function () {
   io = window.arguments[0];
   if (io.wrappedJSObject) {
     io = io.wrappedJSObject;
+  }
+
+  const multiSelect = !io.single;
+  if (io.title) {
+    const header = document.getElementById("syllabus-select-dialog-title");
+    header.removeAttribute("data-l10n-id");
+    header.textContent = io.title;
+    document.documentElement.removeAttribute("data-l10n-id");
+    document.title = io.title;
   }
 
   const dialog = dialogElement();
@@ -138,7 +152,7 @@ var doLoad = async function () {
       columns,
       dragAndDrop: false,
       columnPicker: true,
-      multiSelect: true,
+      multiSelect,
       onSelectionChange: () => updateAcceptState(),
       onActivate: () => {
         if (acceptPick()) {
@@ -154,7 +168,7 @@ var doLoad = async function () {
     document.getElementById("zotero-collections-tree"),
     {
       onSelectionChange: () => void onCollectionSelected(),
-      multiSelect: true,
+      multiSelect,
       filterLibraryIDs: [io.libraryID],
       hideSources: [
         "duplicates",

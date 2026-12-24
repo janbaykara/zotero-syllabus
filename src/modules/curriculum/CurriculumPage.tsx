@@ -102,6 +102,7 @@ import {
 } from "./curriculumPrefs";
 import { getItemCreatorLine } from "../../utils/items";
 import { openZoteroItemContextMenu } from "../../utils/itemContextMenu";
+import { openCurriculumNodeMenu } from "./nodeContextMenu";
 import { getString } from "../../utils/locale";
 import {
   createCurriculum,
@@ -212,6 +213,8 @@ type PickerTarget = {
 
 type NodeActions = {
   onDeleteNode: (hostKey: string, nodeId: string) => void;
+  onReplaceNode: (hostKey: string, nodeId: string) => void;
+  onConfirmDeleteNode: (hostKey: string, nodeId: string) => void;
   onDeleteEdge: (hostKey: string, edgeId: string) => void;
   onAddEdge: (
     hostKey: string,
@@ -403,6 +406,22 @@ type NodeCardProps = NodeActions & {
   onPortPointerDown: (ln: LayoutNode, event: PointerEvent) => void;
   onNodePointerDown: (ln: LayoutNode, event: PointerEvent) => void;
 };
+
+function handleNodeContextMenu(
+  props: NodeCardProps,
+  e: JSX.TargetedMouseEvent<HTMLElement>,
+): void {
+  const { hostCurriculumKey, layoutNode, onReplaceNode, onConfirmDeleteNode } =
+    props;
+  openCurriculumNodeMenu(
+    e as unknown as MouseEvent,
+    {
+      onReplace: () => onReplaceNode(hostCurriculumKey, layoutNode.id),
+      onDelete: () => onConfirmDeleteNode(hostCurriculumKey, layoutNode.id),
+    },
+    e.currentTarget,
+  );
+}
 
 function chunkArray<T>(arr: readonly T[], size: number): T[][] {
   const out: T[][] = [];
@@ -990,6 +1009,7 @@ function CollectionNodeCard(props: NodeCardProps) {
         e.stopPropagation();
         openCollectionInGallery(collection);
       }}
+      onContextMenu={(e) => handleNodeContextMenu(props, e)}
     >
       <div
         ref={compactRef}
@@ -1422,14 +1442,7 @@ function ItemNodeCard(props: NodeCardProps) {
         e.stopPropagation();
         void openItemBestAttachment(item);
       }}
-      onContextMenu={(e) => {
-        if (!item) {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        openZoteroItemContextMenu(item, e as unknown as MouseEvent);
-      }}
+      onContextMenu={(e) => handleNodeContextMenu(props, e)}
     >
       <div ref={cardRef} className="flex flex-col gap-2 p-3">
         <div
@@ -1622,6 +1635,7 @@ function EmbeddedFrameNode(props: NodeCardProps) {
       <div
         className="flex items-center gap-1 pl-4 pr-2 border-b border-neutral-200 dark:border-neutral-800"
         style={{ height: `${FRAME_HEADER_H}px` }}
+        onContextMenu={(e) => handleNodeContextMenu(props, e)}
       >
         <span
           className="flex-1 min-w-0 text-[20px] font-bold truncate"
@@ -2921,17 +2935,25 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     [libraryID],
   );
 
-  const openPicker = useCallback(
-    async (target: PickerTarget) => {
+  /**
+   * What the add-node dialog must disable for `hostKey`: targets already on
+   * the map (except `ignoreNodeId`'s own, when replacing it), the managed
+   * curricula folder, and maps whose embedding would create a cycle.
+   */
+  const pickerConstraints = useCallback(
+    (hostKey: string, ignoreNodeId?: string) => {
       const all = listCurricula(libraryID);
-      const host = all.find((c) => c.noteKey === target.hostKey);
+      const host = all.find((c) => c.noteKey === hostKey);
       if (!host) {
-        return;
+        return null;
       }
       const onMapCollections = new Set<string>();
       const onMapItems = new Set<string>();
       const onMapCurricula = new Set<string>();
       for (const node of host.document.nodes) {
+        if (node.id === ignoreNodeId) {
+          continue;
+        }
         if (node.kind === "collection") {
           onMapCollections.add(node.collectionKey);
         } else if (node.kind === "item") {
@@ -2948,22 +2970,41 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         listCurricula(libraryID).find((c) => c.noteKey === key)?.document ??
         null;
       const disallowed = disallowedEmbedTargets(
-        target.hostKey,
+        hostKey,
         all.map((c) => c.noteKey),
         documentFor,
       );
-      const choice = await openAddNodeDialog({
-        libraryID,
-        disabledCollectionKeys: [...onMapCollections],
-        disabledItemKeys: [...onMapItems],
+      return {
+        host,
+        onMapCollections,
+        onMapItems,
+        documentFor,
         curricula: all
-          .filter((c) => c.noteKey !== target.hostKey)
+          .filter((c) => c.noteKey !== hostKey)
           .map((c) => ({
             key: c.noteKey,
             name: c.name,
             disabled:
               disallowed.has(c.noteKey) || onMapCurricula.has(c.noteKey),
           })),
+      };
+    },
+    [libraryID],
+  );
+
+  const openPicker = useCallback(
+    async (target: PickerTarget) => {
+      const constraints = pickerConstraints(target.hostKey);
+      if (!constraints) {
+        return;
+      }
+      const { onMapCollections, onMapItems, documentFor, curricula } =
+        constraints;
+      const choice = await openAddNodeDialog({
+        libraryID,
+        disabledCollectionKeys: [...onMapCollections],
+        disabledItemKeys: [...onMapItems],
+        curricula,
         acceptLabels: {
           collection: (count) =>
             getString("select-collection-accept-collection", {
@@ -3016,7 +3057,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         },
       ]);
     },
-    [libraryID, addNodes],
+    [libraryID, addNodes, pickerConstraints],
   );
 
   const handleCreateMap = useCallback(async () => {
@@ -3042,6 +3083,125 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
       }));
     },
     [libraryID],
+  );
+
+  const handleReplaceNode = useCallback(
+    async (hostKey: string, nodeId: string) => {
+      const constraints = pickerConstraints(hostKey, nodeId);
+      const current = constraints?.host.document.nodes.find(
+        (n) => n.id === nodeId,
+      );
+      if (!constraints || !current) {
+        return;
+      }
+      const { onMapCollections, onMapItems, documentFor, curricula } =
+        constraints;
+      const choice = await openAddNodeDialog({
+        libraryID,
+        disabledCollectionKeys: [...onMapCollections],
+        disabledItemKeys: [...onMapItems],
+        curricula,
+        single: true,
+        title: getString("curriculum-replace-node-title"),
+        acceptLabels: {
+          collection: () => getString("curriculum-replace-accept"),
+          item: () => getString("curriculum-replace-accept"),
+          disabled: getString("select-collection-accept-already-on-map"),
+        },
+      });
+      if (!choice) {
+        return;
+      }
+      let next: CurriculumNode;
+      if (choice.type === "collections" || choice.type === "items") {
+        const key = choice.keys[0];
+        if (!key) {
+          return;
+        }
+        next =
+          choice.type === "collections"
+            ? { id: nodeId, kind: "collection", collectionKey: key }
+            : { id: nodeId, kind: "item", itemKey: key };
+      } else {
+        if (!canEmbedCurriculum(hostKey, choice.key, documentFor)) {
+          setErrorBanner(getString("curriculum-cycle-rejected"));
+          return;
+        }
+        next = { id: nodeId, kind: "curriculum", curriculumKey: choice.key };
+      }
+      const sameTarget =
+        (current.kind === "collection" &&
+          next.kind === "collection" &&
+          current.collectionKey === next.collectionKey) ||
+        (current.kind === "item" &&
+          next.kind === "item" &&
+          current.itemKey === next.itemKey) ||
+        (current.kind === "curriculum" &&
+          next.kind === "curriculum" &&
+          current.curriculumKey === next.curriculumKey);
+      if (sameTarget) {
+        return;
+      }
+      setErrorBanner(null);
+      const { rankOrder, row } = current;
+      const placed: CurriculumNode = {
+        ...next,
+        ...(rankOrder !== undefined ? { rankOrder } : {}),
+        ...(row !== undefined ? { row } : {}),
+      };
+      void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
+        document: {
+          ...rec.document,
+          nodes: rec.document.nodes.map((n) => (n.id === nodeId ? placed : n)),
+          // Class / item anchors belong to the old target.
+          edges: rec.document.edges.map((e) => {
+            if (e.from !== nodeId && e.to !== nodeId) {
+              return e;
+            }
+            const { fromAnchor: _fromAnchor, toAnchor: _toAnchor, ...rest } = e;
+            return {
+              ...rest,
+              ...(e.from !== nodeId && e.fromAnchor
+                ? { fromAnchor: e.fromAnchor }
+                : {}),
+              ...(e.to !== nodeId && e.toAnchor
+                ? { toAnchor: e.toAnchor }
+                : {}),
+            };
+          }),
+        },
+      }));
+    },
+    [libraryID, pickerConstraints],
+  );
+
+  const handleConfirmDeleteNode = useCallback(
+    (hostKey: string, nodeId: string) => {
+      const node = recordsByKey
+        .get(hostKey)
+        ?.document.nodes.find((n) => n.id === nodeId);
+      if (!node) {
+        return;
+      }
+      let name: string;
+      if (node.kind === "collection") {
+        name = getCollectionByKey(libraryID, node.collectionKey)?.name ?? "";
+      } else if (node.kind === "item") {
+        const item = getItemByKey(libraryID, node.itemKey);
+        name = item ? String(item.getField?.("title") || "") : "";
+      } else {
+        name = recordsByKey.get(node.curriculumKey)?.name ?? "";
+      }
+      const ok = Zotero.getMainWindow().confirm(
+        getString("curriculum-delete-node-confirm", {
+          args: { name: name || getString("untitled") },
+        }),
+      );
+      if (ok) {
+        handleDeleteNode(hostKey, nodeId);
+      }
+    },
+    [libraryID, recordsByKey, handleDeleteNode],
   );
 
   const handleDeleteEdge = useCallback(
@@ -3812,6 +3972,10 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               effectiveScale={exporting ? 1 : camera.scale}
               recordsByKey={recordsByKey}
               onDeleteNode={handleDeleteNode}
+              onReplaceNode={(hostKey, nodeId) =>
+                void handleReplaceNode(hostKey, nodeId)
+              }
+              onConfirmDeleteNode={handleConfirmDeleteNode}
               onDeleteEdge={handleDeleteEdge}
               onAddEdge={handleAddEdge}
               onZoomToFrame={handleZoomToFrame}
