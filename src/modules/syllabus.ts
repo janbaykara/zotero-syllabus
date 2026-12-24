@@ -53,7 +53,7 @@ import {
 } from "../utils/shareCollectionViaUrl";
 import { chromeSkinUrl, createXULElement } from "@janbaykara/zotero-chrome";
 import { renderComponent, unmountComponent } from "@janbaykara/zotero-preact";
-import { setMenuItemIcon } from "../utils/menuManager";
+import { type MenuitemOptions, setMenuItemIcon } from "../utils/menuManager";
 import { ItemPane } from "./ItemPane";
 import { openAddToClassDialog } from "./openAddToClassDialog";
 import {
@@ -2906,10 +2906,12 @@ export class SyllabusManager {
     );
   }
 
-  static menuChildrenForAddToClassGroup(group: AddToClassGroup) {
+  static menuChildrenForAddToClassGroup(
+    group: AddToClassGroup,
+  ): MenuitemOptions[] {
     const classRows = group.rows.filter((row) => row.kind === "class");
     const extraRows = group.rows.filter((row) => row.kind !== "class");
-    const children: any[] = classRows.map((row) => ({
+    const children: MenuitemOptions[] = classRows.map((row) => ({
       tag: "menuitem" as const,
       label: this.addToClassRowMenuLabel(row),
       commandListener: () =>
@@ -2969,7 +2971,7 @@ export class SyllabusManager {
 
     const current = groups.find((group) => group.isCurrent);
     const others = groups.filter((group) => !group.isCurrent);
-    const children: any[] = [];
+    const children: MenuitemOptions[] = [];
 
     if (current) {
       children.push(...this.menuChildrenForAddToClassGroup(current));

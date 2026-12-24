@@ -795,7 +795,7 @@ function AssignmentEditor({
                           onPriorityChange(
                             assignment.id!,
                             collectionId,
-                            isSelected ? ("" as any) : (opt.value as any),
+                            isSelected ? "" : opt.value,
                           )
                         }
                         disabled={isSaving}
@@ -824,7 +824,7 @@ function AssignmentEditor({
                 <button
                   type="button"
                   onClick={() =>
-                    onPriorityChange(assignment.id!, collectionId, "" as any)
+                    onPriorityChange(assignment.id!, collectionId, "")
                   }
                   disabled={isSaving || !assignment.priority}
                   className={twMerge(

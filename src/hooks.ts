@@ -18,6 +18,13 @@ import { registerUserGuideHelpMenu, showUserGuide } from "./modules/userGuide";
 import { maybeShowFeatureAnnouncements } from "./modules/featureAnnouncements";
 import { migrateCompactModeToItemDensity } from "./modules/react-zotero-sync/itemDensity";
 import { configureWorkspacePackages } from "./utils/configurePackages";
+import {
+  canRegisterEndpoints,
+  type EndpointDefinition,
+  jsonResponse,
+  registerEndpoint,
+  unregisterEndpoints,
+} from "./utils/localEndpoints";
 
 /** Local HTTP endpoints the plugin mounts on `Zotero.Server.Endpoints`. */
 const ENDPOINT_PATHS = {
@@ -82,10 +89,7 @@ function registerTalisMetadataEndpoint() {
   }
 
   // Check if Zotero.Server.Endpoints exists (available in Zotero 7+)
-  if (
-    typeof Zotero.Server === "undefined" ||
-    typeof Zotero.Server.Endpoints === "undefined"
-  ) {
+  if (!canRegisterEndpoints()) {
     ztoolkit.log(
       "Zotero.Server.Endpoints not available, skipping endpoint registration",
     );
@@ -93,28 +97,21 @@ function registerTalisMetadataEndpoint() {
   }
 
   // Register Hello World test endpoint
-  const HelloWorld = function () {};
-  HelloWorld.prototype = {
+  registerEndpoint(ENDPOINT_PATHS.hello, {
     supportedMethods: ["GET"],
     supportedDataTypes: ["application/json"],
     permitBookmarklet: true,
     allowRequestsFromUnsafeWebContent: true,
-
-    init: async function (req: any) {
+    init: async () => {
       ztoolkit.log("Hello World endpoint called!");
-      return [
-        200,
-        "application/json",
-        JSON.stringify({ message: "Hello World from Zotero Syllabus!" }),
-      ];
+      return jsonResponse(200, {
+        message: "Hello World from Zotero Syllabus!",
+      });
     },
-  };
-
-  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.hello] = HelloWorld;
+  });
   ztoolkit.log(`Registered ${ENDPOINT_PATHS.hello} endpoint`);
 
-  const SetTalisMetadata = function () {};
-  SetTalisMetadata.prototype = {
+  const setTalisMetadata: EndpointDefinition = {
     supportedMethods: ["POST"],
     supportedDataTypes: [
       "application/x-www-form-urlencoded",
@@ -123,28 +120,22 @@ function registerTalisMetadataEndpoint() {
     permitBookmarklet: true,
     allowRequestsFromUnsafeWebContent: true,
 
-    init: async function (req: any) {
+    init: async (req) => {
       ztoolkit.log("syllabus/setTalisMetadata endpoint called", req);
       try {
         // Get metadata from request body
         if (!req.data) {
           ztoolkit.log("No data in request body");
-          return [
-            400,
-            "application/json",
-            JSON.stringify({ error: "data required in request body" }),
-          ];
+          return jsonResponse(400, { error: "data required in request body" });
         }
 
-        const { metadata } = req.data;
+        const { metadata } = req.data as { metadata?: unknown };
 
         if (!metadata) {
           ztoolkit.log("No metadata in request body");
-          return [
-            400,
-            "application/json",
-            JSON.stringify({ error: "metadata required in request body" }),
-          ];
+          return jsonResponse(400, {
+            error: "metadata required in request body",
+          });
         }
 
         const validatedMetadataFileContents =
@@ -155,14 +146,10 @@ function registerTalisMetadataEndpoint() {
             validatedMetadataFileContents,
             validatedMetadataFileContents,
           );
-          return [
-            400,
-            "application/json",
-            JSON.stringify({
-              error: "Invalid metadata JSON",
-              details: validatedMetadataFileContents,
-            }),
-          ];
+          return jsonResponse(400, {
+            error: "Invalid metadata JSON",
+            details: validatedMetadataFileContents,
+          });
         }
 
         ztoolkit.log("Validated metadata:", validatedMetadataFileContents.data);
@@ -193,48 +180,32 @@ function registerTalisMetadataEndpoint() {
               "background",
             );
 
-          return [
-            200,
-            "application/json",
-            JSON.stringify({
-              collectionAndLibraryKey: collectionAndLibraryKey as string,
-              syllabusData: syllabusData as SettingsSyllabusMetadata,
-            }),
-          ];
+          return jsonResponse(200, {
+            collectionAndLibraryKey: collectionAndLibraryKey as string,
+            syllabusData: syllabusData as SettingsSyllabusMetadata,
+          });
         } catch (error) {
           ztoolkit.log("Error setting Talis syllabus metadata:", error);
-          return [
-            500,
-            "application/json",
-            JSON.stringify({
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          ];
+          return jsonResponse(500, {
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
       } catch (error) {
         ztoolkit.log("Error setting Talis syllabus metadata:", error);
-        return [
-          500,
-          "application/json",
-          JSON.stringify({
-            error: error instanceof Error ? error.message : String(error),
-          }),
-        ];
+        return jsonResponse(500, {
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     },
   };
 
-  // Register the endpoint
-  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.setTalisMetadata] =
-    SetTalisMetadata;
-  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.setReadingListMetadata] =
-    SetTalisMetadata;
+  registerEndpoint(ENDPOINT_PATHS.setTalisMetadata, setTalisMetadata);
+  registerEndpoint(ENDPOINT_PATHS.setReadingListMetadata, setTalisMetadata);
   ztoolkit.log(
     `Registered ${ENDPOINT_PATHS.setTalisMetadata} and ${ENDPOINT_PATHS.setReadingListMetadata} endpoints`,
   );
 
-  const StashReadingListFile = function () {};
-  StashReadingListFile.prototype = {
+  registerEndpoint(ENDPOINT_PATHS.stashReadingListFile, {
     supportedMethods: ["POST"],
     supportedDataTypes: [
       "application/x-www-form-urlencoded",
@@ -243,42 +214,24 @@ function registerTalisMetadataEndpoint() {
     permitBookmarklet: true,
     allowRequestsFromUnsafeWebContent: true,
 
-    init: async function (req: any) {
-      const payload = req?.data;
+    init: async (req) => {
+      const payload = req.data;
       if (!payload || typeof payload !== "object") {
-        return [
-          400,
-          "application/json",
-          JSON.stringify({ error: "JSON body required" }),
-        ];
+        return jsonResponse(400, { error: "JSON body required" });
       }
+      // stashReadingListFile validates every field itself.
+      const input = payload as Parameters<typeof stashReadingListFile>[0];
       const result = stashReadingListFile({
-        citationId: payload.citationId,
-        title: payload.title,
-        contentType: payload.contentType,
-        filename: payload.filename,
-        data: payload.data,
+        citationId: input.citationId,
+        title: input.title,
+        contentType: input.contentType,
+        filename: input.filename,
+        data: input.data,
       });
-      return [
-        result.ok ? 200 : 400,
-        "application/json",
-        JSON.stringify(result),
-      ];
+      return jsonResponse(result.ok ? 200 : 400, result);
     },
-  };
-  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.stashReadingListFile] =
-    StashReadingListFile;
+  });
   ztoolkit.log(`Registered ${ENDPOINT_PATHS.stashReadingListFile} endpoint`);
-}
-
-/** Remove our endpoints so a reload/uninstall does not leave dead handlers. */
-function unregisterEndpoints() {
-  const endpoints = Zotero.Server?.Endpoints as
-    Record<string, unknown> | undefined;
-  if (!endpoints) return;
-  for (const path of Object.values(ENDPOINT_PATHS)) {
-    delete endpoints[path];
-  }
 }
 
 function registerStyleSheet(win: _ZoteroTypes.MainWindow) {
@@ -412,7 +365,7 @@ async function onMainWindowUnload(win: _ZoteroTypes.MainWindow): Promise<void> {
 }
 
 function onShutdown(): void {
-  unregisterEndpoints();
+  unregisterEndpoints(Object.values(ENDPOINT_PATHS));
   SyllabusManager.onShutdown();
   zoteroCache.shutdown();
   ztoolkit.unregisterAll();
