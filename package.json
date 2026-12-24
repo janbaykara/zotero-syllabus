@@ -30,6 +30,7 @@
     "lint:fix": "prettier --write . && eslint . --fix",
     "release": "pnpm lint:check && NODE_ENV=production zotero-plugin release",
     "test": "zotero-plugin test --no-watch",
+    "test:unit": "vitest run",
     "update-deps": "pnpm update --save",
     "docs:dev": "pnpm --dir website dev",
     "docs:build": "pnpm --dir website build",
@@ -83,6 +84,7 @@
     "prettier": "^3.10.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
     "zotero-plugin-scaffold": "^0.9.4",
     "zotero-types": "^4.1.3"
   },

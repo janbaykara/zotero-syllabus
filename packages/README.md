@@ -19,3 +19,5 @@ Only `@janbaykara/zotero-preact` needs host wiring (`src/utils/configurePackages
 | [zotero-tailwind-theme](./zotero-tailwind-theme/) | Tailwind `@theme` → live Zotero CSS tokens                     |
 
 Dependency edges: `jotai-state` → `cache` → `annotations`. Everything else is independent of that chain.
+
+Tests: `packages/<name>/test/` runs as Mocha inside Zotero with `pnpm test` (like the root `test/` suite). `packages/<name>/test-unit/` holds plain-Node Vitest tests for logic that needs no running Zotero (`pnpm test:unit`; `zotero-jotai-state/test-unit/fakeZotero.ts` stubs `Zotero.Prefs` / `Zotero.Notifier`).

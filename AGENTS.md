@@ -33,6 +33,8 @@ User-facing docs live in [`website/`](website/) (Astro Starlight). From the repo
 
 Use **pnpm** only (`pnpm-lock.yaml`). CI runs `pnpm run lint:check` with a fresh install from that lockfile. After pulling dep changes, run `pnpm install` before linting. Prefer `pnpm lint:fix` locally, then confirm with `pnpm lint:check` (what CI runs). `@typescript-eslint/no-unused-vars` is on for `.ts`/`.tsx`: delete dead code, or prefix an intentionally unused arg/var with `_`. Do not introduce `package-lock.json`. The `website/` package has its own lockfile and is ignored by root Prettier/ESLint.
 
+Tests: `pnpm test` runs the Mocha suites inside Zotero (`test/`, `packages/*/test`). `pnpm test:unit` runs plain-Node Vitest tests in `packages/*/test-unit` — put pure package logic tests there (fast, no Zotero, run in CI).
+
 ## Shared UI / Zotero state (Jotai)
 
 Cross-root and cross-view live state uses Jotai’s **default store** (no `<Provider>` on Preact roots). External mirrors (selection, prefs, syllabus notes) go through `atomFromExternal` / `atomFamilyFromExternal` from `@janbaykara/zotero-jotai-state` (`atomFamily` from `jotai-family`, not `jotai/utils`). Domain hooks live under `src/modules/react-zotero-sync/`. Plugin-owned UI (e.g. syllabus assignment selection) uses plain atoms — write with `useSetAtom` / `getDefaultStore().set`, never `useState` + a sync effect.

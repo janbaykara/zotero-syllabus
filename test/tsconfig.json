@@ -1,6 +1,11 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["./**/*", "../packages/*/test", "../typings"],
+  "include": [
+    "./**/*",
+    "../packages/*/test",
+    "../packages/*/test-unit",
+    "../typings"
+  ],
   "compilerOptions": {
     "composite": false,
     "types": ["zotero-types/entries/sandbox", "mocha"]

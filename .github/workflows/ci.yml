@@ -28,6 +28,8 @@ jobs:
         uses: zotero-plugin-dev/workflows/setup-js@main
       - name: Run Build
         run: pnpm run build
+      - name: Run unit tests
+        run: pnpm run test:unit
       - name: Upload build result
         uses: actions/upload-artifact@v4
         with:

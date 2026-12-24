@@ -427,6 +427,7 @@ pnpm start
 | `pnpm start`                       | Run in development mode                                                |
 | `pnpm run build`                   | Production build (includes `lint:check`, `tsc` for `src/` and `test/`) |
 | `pnpm test`                        | Mocha suite in Zotero (`test/` + `packages/*/test`)                    |
+| `pnpm test:unit`                   | Vitest in plain Node (`packages/*/test-unit`, no Zotero needed)        |
 | `pnpm run lint:check` / `lint:fix` | Format and lint (same rules as CI)                                     |
 | `pnpm release patch --yes`         | Bump, commit, tag, and push a release (CI publishes)                   |
 
