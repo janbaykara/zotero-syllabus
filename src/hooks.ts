@@ -26,6 +26,8 @@ import {
   unregisterEndpoints,
 } from "./utils/localEndpoints";
 import { cancelPendingTimers } from "./utils/timing";
+import { shutdownPublishState } from "./modules/react-zotero-sync/publishState";
+import { getDefaultStore } from "jotai";
 
 /** Local HTTP endpoints the plugin mounts on `Zotero.Server.Endpoints`. */
 const ENDPOINT_PATHS = {
@@ -365,10 +367,24 @@ async function onMainWindowUnload(win: _ZoteroTypes.MainWindow): Promise<void> {
   SyllabusManager.onMainWindowUnload(win, { lastWindow: !otherWindowsOpen });
 }
 
+/**
+ * Jotai parks its default store on `globalThis`, which outlives a plugin
+ * reload. Release ours so the next instance neither keeps it alive nor trips
+ * Jotai's multiple-instance `console.warn` (no `console` in this sandbox).
+ */
+function releaseJotaiDefaultStore(): void {
+  const g = globalThis as { __JOTAI_DEFAULT_STORE__?: unknown };
+  if (g.__JOTAI_DEFAULT_STORE__ === getDefaultStore()) {
+    delete g.__JOTAI_DEFAULT_STORE__;
+  }
+}
+
 function onShutdown(): void {
   unregisterEndpoints(Object.values(ENDPOINT_PATHS));
   SyllabusManager.onShutdown();
   cancelPendingTimers();
+  shutdownPublishState();
+  releaseJotaiDefaultStore();
   zoteroCache.shutdown();
   ztoolkit.unregisterAll();
   addon.data.dialog?.window?.close();

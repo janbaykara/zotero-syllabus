@@ -78,7 +78,7 @@ export async function runCollectionPublish(opts: {
   institution?: string | null;
   cslStyle?: string | null;
   setStatus: (s: CollectionPublishUiStatus) => void;
-  onPublishedUrl: (url: string) => void;
+  onPublishedUrl?: (url: string) => void;
 }): Promise<boolean> {
   if (!isPublishApiConfigured()) {
     const message = getString("progress-publish-unconfigured");
@@ -157,7 +157,7 @@ export async function runCollectionPublish(opts: {
     });
 
     setPublishedSyllabusUrl(opts.collectionId, publicUrl);
-    opts.onPublishedUrl(publicUrl);
+    opts.onPublishedUrl?.(publicUrl);
     opts.setStatus({ kind: "done", url: publicUrl });
 
     try {
@@ -195,7 +195,7 @@ export async function runCollectionPublish(opts: {
 export async function runCollectionUnpublish(opts: {
   collectionId: number;
   setStatus: (s: CollectionPublishUiStatus) => void;
-  onCleared: () => void;
+  onCleared?: () => void;
 }): Promise<boolean> {
   const ok = confirmPrompt(
     getString("dialog-publish-unpublish-title"),
@@ -210,7 +210,7 @@ export async function runCollectionUnpublish(opts: {
   opts.setStatus({ kind: "unpublishing" });
   try {
     await unpublishCollectionFromCloud({ collectionId: opts.collectionId });
-    opts.onCleared();
+    opts.onCleared?.();
     opts.setStatus({ kind: "idle" });
     new ztoolkit.ProgressWindow(getString("app-name"), {
       closeOnClick: true,

@@ -55,13 +55,18 @@ import {
   type PublishedExpandVariant,
 } from "./exportCurriculum";
 import {
-  getPublishedCurriculumUrl,
   runCurriculumPublish,
   runCurriculumUnpublish,
 } from "./publishCurriculum";
 import { CurriculumPublishPopover } from "./CurriculumPublishPopover";
 import { copyStringToClipboard } from "../../utils/clipboard";
-import type { CollectionPublishUiStatus } from "../../utils/runCollectionPublish";
+import {
+  curriculumPublishKey,
+  publishStatusSetter,
+  setPublishStatus,
+  usePublishStatus,
+  usePublishedCurriculumUrl,
+} from "../react-zotero-sync/publishState";
 import { GalleryTile } from "../GalleryTile";
 import { TabManager } from "@janbaykara/zotero-preact";
 import {
@@ -2710,21 +2715,14 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
 
   const activeRecord = activeKey ? (recordsByKey.get(activeKey) ?? null) : null;
 
-  const [publishStatus, setPublishStatus] = useState<CollectionPublishUiStatus>(
-    { kind: "idle" },
+  const publishKey = activeRecord
+    ? curriculumPublishKey(activeRecord.libraryID, activeRecord.noteKey)
+    : null;
+  const publishStatus = usePublishStatus(publishKey);
+  const publishedUrl = usePublishedCurriculumUrl(
+    activeRecord?.libraryID,
+    activeRecord?.noteKey,
   );
-  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
-  useEffect(() => {
-    setPublishedUrl(
-      activeRecord
-        ? getPublishedCurriculumUrl(
-            activeRecord.libraryID,
-            activeRecord.noteKey,
-          )
-        : null,
-    );
-    setPublishStatus({ kind: "idle" });
-  }, [activeRecord?.libraryID, activeRecord?.noteKey]);
 
   useEffect(() => {
     const title =
@@ -3579,8 +3577,9 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         title: activeRecord.name,
         sync: options?.sync,
         takeSnapshots: takeAllModeSnapshots,
-        setStatus: setPublishStatus,
-        onPublishedUrl: setPublishedUrl,
+        setStatus: publishStatusSetter(
+          curriculumPublishKey(activeRecord.libraryID, activeRecord.noteKey),
+        ),
       });
     },
     [activeRecord, layout, takeAllModeSnapshots],
@@ -3593,8 +3592,9 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     await runCurriculumUnpublish({
       libraryID: activeRecord.libraryID,
       noteKey: activeRecord.noteKey,
-      setStatus: setPublishStatus,
-      onCleared: () => setPublishedUrl(null),
+      setStatus: publishStatusSetter(
+        curriculumPublishKey(activeRecord.libraryID, activeRecord.noteKey),
+      ),
     });
   }, [activeRecord]);
 
@@ -3866,7 +3866,11 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               }}
               onSync={() => void handlePublish({ sync: true })}
               onUnpublish={() => void handleUnpublish()}
-              onDismissStatus={() => setPublishStatus({ kind: "idle" })}
+              onDismissStatus={() => {
+                if (publishKey) {
+                  setPublishStatus(publishKey, { kind: "idle" });
+                }
+              }}
             />
 
             {activeRecord ? (

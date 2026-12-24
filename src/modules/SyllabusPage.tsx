@@ -73,12 +73,17 @@ import {
   saveSyllabusPdf,
   type SyllabusExportFormat,
 } from "../utils/exportSyllabus";
-import { getPublishedSyllabusUrl } from "../utils/publishUrls";
+import {
+  collectionPublishKey,
+  publishStatusSetter,
+  setPublishStatus,
+  usePublishStatus,
+  usePublishedSyllabusUrl,
+} from "./react-zotero-sync/publishState";
 import { copyStringToClipboard } from "../utils/clipboard";
 import {
   runCollectionPublish,
   runCollectionUnpublish,
-  type CollectionPublishUiStatus,
 } from "../utils/runCollectionPublish";
 import {
   useSyllabusClassGroups,
@@ -387,8 +392,6 @@ function scrollSyllabusIdentifierIntoView(
     container.scrollTop += cardRect.bottom - bottomBound;
   }
 }
-
-type PublishUiStatus = CollectionPublishUiStatus;
 
 function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
   // Sync with external Zotero stores using hooks
@@ -2487,17 +2490,9 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
     }
   };
 
-  const [publishStatus, setPublishStatus] = useState<PublishUiStatus>({
-    kind: "idle",
-  });
-  const [publishedUrl, setPublishedUrl] = useState<string | null>(() =>
-    getPublishedSyllabusUrl(collectionId),
-  );
-
-  useEffect(() => {
-    setPublishedUrl(getPublishedSyllabusUrl(collectionId));
-    setPublishStatus({ kind: "idle" });
-  }, [collectionId]);
+  const publishKey = collectionPublishKey(collectionId);
+  const publishStatus = usePublishStatus(publishKey);
+  const publishedUrl = usePublishedSyllabusUrl(collectionId);
 
   const handlePublish = async (options?: { skipConfirm?: boolean }) => {
     await runCollectionPublish({
@@ -2509,16 +2504,14 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
       courseCode: syllabusMetadata.courseCode || "",
       institution: syllabusMetadata.institution || "",
       cslStyle: syllabusMetadata.cslStyle || null,
-      setStatus: setPublishStatus,
-      onPublishedUrl: setPublishedUrl,
+      setStatus: publishStatusSetter(publishKey),
     });
   };
 
   const handleUnpublish = async () => {
     await runCollectionUnpublish({
       collectionId,
-      setStatus: setPublishStatus,
-      onCleared: () => setPublishedUrl(null),
+      setStatus: publishStatusSetter(publishKey),
     });
   };
 
@@ -2775,7 +2768,9 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
                   onUnpublish={() => {
                     void handleUnpublish();
                   }}
-                  onDismissStatus={() => setPublishStatus({ kind: "idle" })}
+                  onDismissStatus={() =>
+                    setPublishStatus(publishKey, { kind: "idle" })
+                  }
                 />
               </div>
               <div className="syllabus-collection-description mt-4">

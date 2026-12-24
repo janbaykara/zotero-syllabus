@@ -4,9 +4,11 @@ import { getCachedPref, zoteroCache } from "@janbaykara/zotero-cache";
 
 const PublishUrlMapSchema = z.record(z.string(), z.string());
 
-function prefKey(): string {
+export function publishedSyllabusUrlsPrefKey(): string {
   return `${config.prefsPrefix}.publishUrls`;
 }
+
+const prefKey = publishedSyllabusUrlsPrefKey;
 
 /** Last successful public URL for a syllabus collection, if any. */
 export function getPublishedSyllabusUrl(collectionId: number): string | null {

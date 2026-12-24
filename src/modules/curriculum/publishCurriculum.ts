@@ -33,9 +33,11 @@ import {
 
 const PublishUrlMapSchema = z.record(z.string(), z.string());
 
-function prefKey(): string {
+export function publishedCurriculumUrlsPrefKey(): string {
   return `${config.prefsPrefix}.publishCurriculumUrls`;
 }
+
+const prefKey = publishedCurriculumUrlsPrefKey;
 
 function urlMapKey(libraryID: number, noteKey: string): string {
   return `${libraryID}/${noteKey}`;
@@ -76,7 +78,7 @@ export async function runCurriculumPublish(opts: {
   sync?: boolean;
   takeSnapshots: () => Promise<CurriculumPublishedSnapshots>;
   setStatus: (s: CollectionPublishUiStatus) => void;
-  onPublishedUrl: (url: string) => void;
+  onPublishedUrl?: (url: string) => void;
 }): Promise<boolean> {
   if (!isPublishApiConfigured()) {
     const message = getString("progress-publish-unconfigured");
@@ -153,7 +155,7 @@ export async function runCurriculumPublish(opts: {
     writeUrlMap((map) => {
       map[urlMapKey(opts.libraryID, opts.noteKey)] = publicUrl;
     });
-    opts.onPublishedUrl(publicUrl);
+    opts.onPublishedUrl?.(publicUrl);
     opts.setStatus({ kind: "done", url: publicUrl });
 
     try {
@@ -190,7 +192,7 @@ export async function runCurriculumUnpublish(opts: {
   libraryID: number;
   noteKey: string;
   setStatus: (s: CollectionPublishUiStatus) => void;
-  onCleared: () => void;
+  onCleared?: () => void;
 }): Promise<boolean> {
   if (
     !confirmPrompt(
@@ -219,7 +221,7 @@ export async function runCurriculumUnpublish(opts: {
     writeUrlMap((map) => {
       delete map[urlMapKey(opts.libraryID, opts.noteKey)];
     });
-    opts.onCleared();
+    opts.onCleared?.();
     opts.setStatus({ kind: "idle" });
     new ztoolkit.ProgressWindow(getString("app-name"), {
       closeOnClick: true,

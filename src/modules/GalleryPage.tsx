@@ -34,12 +34,17 @@ import {
 } from "lucide-preact";
 import { PublishStatusBanner } from "./PublishStatusBanner";
 import { CollectionSaveFormatMenu } from "./CollectionSaveFormatMenu";
-import { getPublishedSyllabusUrl } from "../utils/publishUrls";
+import {
+  collectionPublishKey,
+  publishStatusSetter,
+  setPublishStatus,
+  usePublishStatus,
+  usePublishedSyllabusUrl,
+} from "./react-zotero-sync/publishState";
 import { copyStringToClipboard } from "../utils/clipboard";
 import {
   runCollectionPublish,
   runCollectionUnpublish,
-  type CollectionPublishUiStatus,
 } from "../utils/runCollectionPublish";
 import { renderComponent } from "@janbaykara/zotero-preact";
 import { isZotero8OrLater } from "../utils/zotero";
@@ -211,19 +216,10 @@ export function GalleryPage({
   const resolvedTreeViewID = treeViewID ?? (isCollectionScope ? "" : viewKey);
   const collectionIdOrZero = collectionId ?? 0;
 
-  const [publishStatus, setPublishStatus] = useState<CollectionPublishUiStatus>(
-    { kind: "idle" },
-  );
-  const [publishedUrl, setPublishedUrl] = useState<string | null>(() =>
-    collectionId != null ? getPublishedSyllabusUrl(collectionId) : null,
-  );
-
-  useEffect(() => {
-    setPublishedUrl(
-      collectionId != null ? getPublishedSyllabusUrl(collectionId) : null,
-    );
-    setPublishStatus({ kind: "idle" });
-  }, [collectionId]);
+  const publishKey =
+    collectionId != null ? collectionPublishKey(collectionId) : null;
+  const publishStatus = usePublishStatus(publishKey);
+  const publishedUrl = usePublishedSyllabusUrl(collectionId);
   const libraryID = useMemo(() => {
     if (collectionId != null) {
       return (
@@ -272,8 +268,7 @@ export function GalleryPage({
       initialKind: "gallery",
       sync,
       title: title || undefined,
-      setStatus: setPublishStatus,
-      onPublishedUrl: setPublishedUrl,
+      setStatus: publishStatusSetter(collectionPublishKey(collectionId)),
     });
   };
 
@@ -281,8 +276,7 @@ export function GalleryPage({
     if (collectionId == null) return;
     await runCollectionUnpublish({
       collectionId,
-      setStatus: setPublishStatus,
-      onCleared: () => setPublishedUrl(null),
+      setStatus: publishStatusSetter(collectionPublishKey(collectionId)),
     });
   };
 
@@ -1411,7 +1405,11 @@ export function GalleryPage({
                     onCopy={(url) => copyStringToClipboard(url)}
                     onSync={() => void handlePublish(true)}
                     onUnpublish={() => void handleUnpublish()}
-                    onDismissStatus={() => setPublishStatus({ kind: "idle" })}
+                    onDismissStatus={() => {
+                      if (publishKey) {
+                        setPublishStatus(publishKey, { kind: "idle" });
+                      }
+                    }}
                   />
                 </div>
               ) : null}

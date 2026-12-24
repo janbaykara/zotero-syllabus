@@ -69,6 +69,5 @@ export async function shareCollectionViaUrl(
     institution: meta?.institution || undefined,
     cslStyle: meta?.cslStyle || null,
     setStatus: () => {},
-    onPublishedUrl: () => {},
   });
 }
