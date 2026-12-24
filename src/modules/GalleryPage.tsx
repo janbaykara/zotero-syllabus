@@ -135,7 +135,6 @@ import { PersonalOrderCapture } from "./PersonalOrderCapture";
 import { PersonalOrderGallery } from "./PersonalOrderGallery";
 import {
   applyPersonalReadingOrder,
-  getPersonalReadingDoneKeys,
   releasePersonalReadingDone,
   setPersonalReadingOrder,
   setPersonalReadingOrderDescription,
@@ -151,8 +150,8 @@ import { useGallerySeparateDone } from "./gallerySeparateDone";
 /** Stable identity — a fresh `[RestrictToVerticalAxis]` each render remounts DnD. */
 const PERSONAL_ORDER_CARD_MODIFIERS = [RestrictToVerticalAxis];
 import {
+  usePersonalReadingDoneKeys,
   usePersonalReadingOrderDescription,
-  usePersonalReadingOrderGeneration,
   usePersonalReadingOrderKeys,
 } from "./react-zotero-sync/personalReadingOrder";
 import { TextInput } from "./syllabusInputs";
@@ -356,14 +355,9 @@ export function GalleryPage({
     : groupBy;
   const [separateDone, setSeparateDone, separateDoneGlobal] =
     useGallerySeparateDone(viewKey);
-  const personalOrderGeneration = usePersonalReadingOrderGeneration();
-  const doneKeys = useMemo(() => {
-    if (!separateDone || collectionId == null) {
-      return [] as string[];
-    }
-    void personalOrderGeneration;
-    return getPersonalReadingDoneKeys(collectionId);
-  }, [collectionId, personalOrderGeneration, separateDone]);
+  const doneKeys = usePersonalReadingDoneKeys(
+    separateDone ? collectionId : null,
+  );
   const doneKeySet = useMemo(() => new Set(doneKeys), [doneKeys]);
   const commitReadingOrder = useCallback(
     (keys: string[], undoingDoneKeys: string[] = []) => {

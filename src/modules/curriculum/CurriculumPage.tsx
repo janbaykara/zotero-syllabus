@@ -2624,8 +2624,6 @@ function CurriculumFrame(props: CurriculumFrameProps) {
 export function CurriculumPage({ libraryID }: { libraryID: number }) {
   const curricula = useCurriculaForLibrary(libraryID);
   const requestedCurriculum = useRequestedCurriculum(libraryID);
-  // Subscribe to PRO changes so cover ordering updates live.
-  usePersonalReadingOrderGeneration();
 
   const [activeKey, setActiveKey] = useState<string | null>(() => {
     const requested = requestedCurriculum?.noteKey;

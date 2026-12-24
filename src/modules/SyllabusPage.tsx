@@ -535,24 +535,6 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
     getCachedCollectionById(collectionId)?.libraryID ??
     Zotero.Libraries.userLibraryID;
 
-  const isPinned = useIsPinnedSyllabus(collectionId);
-
-  const handleTogglePin = async () => {
-    const collection =
-      getCachedCollectionById(collectionId) ||
-      Zotero.Collections.get(collectionId);
-    if (!collection) {
-      return;
-    }
-    const next = !isPinned;
-    const ok = await setPinnedSyllabus(collection, next);
-    if (ok) {
-      enqueuePinnedReadingScheduleSync();
-    } else if (next) {
-      ztoolkit.log("Could not pin collection");
-    }
-  };
-
   // Settings popout (DialogHelper window)
   useEffect(() => {
     const win = Zotero.getMainWindow();
@@ -568,9 +550,6 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
       win.removeEventListener(TOUR_EVENT_CLOSE_SETTINGS, closeSettings);
     };
   }, [collectionId]);
-
-  // Table of Contents state
-  const [showTOC, setShowTOC] = useState(false);
 
   // Selection (separate from Zotero): page-local ids, Jotai default store for ItemPane.
   // Format: "assignment:${assignmentId}" or "item:${itemId}"
@@ -2648,32 +2627,10 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
               )}
               <div className="flex flex-row items-center gap-2 justify-between">
                 <div className="flex flex-row items-center gap-2 flex-1 relative">
-                  {/* Table of Contents Icon */}
-                  <div className="shrink-0 absolute right-full mr-2! in-[.print]:hidden">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowTOC((prev) => !prev);
-                      }}
-                      onMouseOver={() => {
-                        setShowTOC(true);
-                      }}
-                      className="text-secondary hover:text-primary p-1 rounded hover:bg-quinary transition-colors bg-transparent! border-none"
-                      title={getString("page-toc-title")}
-                      aria-label={getString("page-toc-title")}
-                      data-toc-button="true"
-                    >
-                      <List size={20} />
-                    </button>
-                    {showTOC && (
-                      <TableOfContents
-                        collectionId={collectionId}
-                        classGroups={visibleClassGroups}
-                        isOpen={showTOC}
-                        onClose={() => setShowTOC(false)}
-                      />
-                    )}
-                  </div>
+                  <SyllabusTocButton
+                    collectionId={collectionId}
+                    classGroups={visibleClassGroups}
+                  />
                   <div className="flex-1 text-3xl font-semibold grow shrink-0">
                     <TextInput
                       elementType="input"
@@ -2762,33 +2719,7 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
                       />
                     )}
                   </div>
-                  <div
-                    className="grow-0 shrink-0 flex items-center in-[.print]:hidden cursor-pointer"
-                    title={
-                      isPinned
-                        ? getString("pinned-menu-unpin-syllabus")
-                        : getString("pinned-menu-pin-syllabus")
-                    }
-                    aria-label={
-                      isPinned
-                        ? getString("pinned-menu-unpin-syllabus")
-                        : getString("pinned-menu-pin-syllabus")
-                    }
-                    aria-pressed={isPinned}
-                    onClick={() => void handleTogglePin()}
-                  >
-                    {isPinned ? (
-                      <PinOff
-                        size={20}
-                        className="text-primary hover:text-primary hover:bg-quinary rounded p-1"
-                      />
-                    ) : (
-                      <Pin
-                        size={20}
-                        className="text-secondary hover:text-primary hover:bg-quinary rounded p-1"
-                      />
-                    )}
-                  </div>
+                  <SyllabusPinButton collectionId={collectionId} />
                 </div>
               </div>
             </div>
@@ -3468,6 +3399,90 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
     <AnnotationSelectionProvider>{page}</AnnotationSelectionProvider>
   ) : (
     page
+  );
+}
+
+/** Owns its open state so toggling the TOC does not re-render the page. */
+function SyllabusTocButton({
+  collectionId,
+  classGroups,
+}: {
+  collectionId: number;
+  classGroups: ReturnType<typeof useSyllabusClassGroups>["classGroups"];
+}) {
+  const [showTOC, setShowTOC] = useState(false);
+  return (
+    <div className="shrink-0 absolute right-full mr-2! in-[.print]:hidden">
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowTOC((prev) => !prev);
+        }}
+        onMouseOver={() => {
+          setShowTOC(true);
+        }}
+        className="text-secondary hover:text-primary p-1 rounded hover:bg-quinary transition-colors bg-transparent! border-none"
+        title={getString("page-toc-title")}
+        aria-label={getString("page-toc-title")}
+        data-toc-button="true"
+      >
+        <List size={20} />
+      </button>
+      {showTOC && (
+        <TableOfContents
+          collectionId={collectionId}
+          classGroups={classGroups}
+          isOpen={showTOC}
+          onClose={() => setShowTOC(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SyllabusPinButton({ collectionId }: { collectionId: number }) {
+  const isPinned = useIsPinnedSyllabus(collectionId);
+
+  const handleTogglePin = async () => {
+    const collection =
+      getCachedCollectionById(collectionId) ||
+      Zotero.Collections.get(collectionId);
+    if (!collection) {
+      return;
+    }
+    const next = !isPinned;
+    const ok = await setPinnedSyllabus(collection, next);
+    if (ok) {
+      enqueuePinnedReadingScheduleSync();
+    } else if (next) {
+      ztoolkit.log("Could not pin collection");
+    }
+  };
+
+  const label = isPinned
+    ? getString("pinned-menu-unpin-syllabus")
+    : getString("pinned-menu-pin-syllabus");
+
+  return (
+    <div
+      className="grow-0 shrink-0 flex items-center in-[.print]:hidden cursor-pointer"
+      title={label}
+      aria-label={label}
+      aria-pressed={isPinned}
+      onClick={() => void handleTogglePin()}
+    >
+      {isPinned ? (
+        <PinOff
+          size={20}
+          className="text-primary hover:text-primary hover:bg-quinary rounded p-1"
+        />
+      ) : (
+        <Pin
+          size={20}
+          className="text-secondary hover:text-primary hover:bg-quinary rounded p-1"
+        />
+      )}
+    </div>
   );
 }
 

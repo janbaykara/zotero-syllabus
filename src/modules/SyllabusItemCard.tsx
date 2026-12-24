@@ -34,8 +34,7 @@ import type { ItemDensity } from "./react-zotero-sync/itemDensity";
 import { openGalleryNoteByCollectionId } from "./galleryNote";
 import { useGalleryNoteText } from "./useGalleryNoteText";
 import { TextInput } from "./syllabusInputs";
-import { usePersonalReadingOrderGeneration } from "./react-zotero-sync/personalReadingOrder";
-import { isAssignmentReadingDone } from "./personalReadingOrder";
+import { useAssignmentReadingDone } from "./react-zotero-sync/personalReadingOrder";
 import { useSyllabusPageDnd } from "./SyllabusPageDnd";
 
 /** Sticky-note yellow for the permanent Class Note priority chip. */
@@ -549,15 +548,12 @@ export function SyllabusItemCard({
     (p: Priority) => p.id === priority,
   ) || { color: "#AAA" };
 
-  const personalOrderGeneration = usePersonalReadingOrderGeneration();
-  void personalOrderGeneration;
-  const assignmentStatus = isAssignmentReadingDone(
+  const assignmentDone = useAssignmentReadingDone(
     collectionId,
     item.key,
     assignment?.id,
-  )
-    ? "done"
-    : null;
+  );
+  const assignmentStatus = assignmentDone ? "done" : null;
 
   const colors = priority
     ? {

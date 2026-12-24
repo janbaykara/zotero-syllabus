@@ -41,9 +41,8 @@ import {
   readingChromeEqual,
   type ReadingTileChrome,
 } from "./readingAssignmentChrome";
-import { isItemReadingDone } from "./personalReadingOrder";
 import { PersonalOrderCaptureItem } from "./PersonalOrderCapture";
-import { usePersonalReadingOrderGeneration } from "./react-zotero-sync/personalReadingOrder";
+import { useItemReadingDone } from "./react-zotero-sync/personalReadingOrder";
 
 type GalleryTileProps = {
   item: Zotero.Item;
@@ -127,11 +126,8 @@ const GalleryTileInner = memo(function GalleryTileInner({
   const instruction = chrome?.assignment?.classInstruction?.trim() || "";
   const priorityId =
     chrome?.showPriority === false ? "" : chrome?.assignment?.priority || "";
-  const personalOrderGeneration = usePersonalReadingOrderGeneration();
-  void personalOrderGeneration;
-  const done =
-    Boolean(chrome?.readerMode && chrome.collectionId) &&
-    isItemReadingDone(chrome!.collectionId, item.key);
+  const itemDone = useItemReadingDone(chrome?.collectionId, item.key);
+  const done = Boolean(chrome?.readerMode && chrome.collectionId) && itemDone;
 
   const printUrl = (() => {
     const raw = String(item.getField("url") || "").trim();

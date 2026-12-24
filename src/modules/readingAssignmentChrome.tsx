@@ -3,8 +3,7 @@ import { twMerge } from "tailwind-merge";
 import { getString } from "../utils/locale";
 import type { ItemSyllabusAssignment } from "../utils/schemas";
 import { SyllabusManager } from "./syllabus";
-import { usePersonalReadingOrderGeneration } from "./react-zotero-sync/personalReadingOrder";
-import { isItemReadingDone } from "./personalReadingOrder";
+import { useItemReadingDone } from "./react-zotero-sync/personalReadingOrder";
 
 export type ReadingTileChrome = {
   collectionId: number;
@@ -33,10 +32,9 @@ export function ReadingDoneCheckbox({
   onReaderCheck?: () => void | Promise<void>;
   className?: string;
 }) {
-  const generation = usePersonalReadingOrderGeneration();
-  void generation;
   // Gallery / tile chrome: always item-level (covers every assignment).
-  const done = !onReaderCheck && isItemReadingDone(collectionId, item.key);
+  const itemDone = useItemReadingDone(collectionId, item.key);
+  const done = !onReaderCheck && itemDone;
 
   const handleChange = async (e: JSX.TargetedEvent<HTMLInputElement>) => {
     e.stopPropagation();

@@ -1,9 +1,12 @@
 import { useAtomValue } from "jotai";
 import {
+  getPersonalReadingDoneKeys,
   getPersonalReadingOrderDescription,
   getPersonalReadingOrderGeneration,
   getPersonalReadingOrderKeys,
   hasPersonalReadingOrder,
+  isAssignmentReadingDone,
+  isItemReadingDone,
   subscribePersonalReadingOrderChanges,
 } from "../personalReadingOrder";
 import { isClassDone } from "../classDone";
@@ -16,6 +19,7 @@ import { getCachedCollectionById } from "@janbaykara/zotero-cache";
 import {
   atomFamilyFromExternal,
   atomFromExternal,
+  subscribeNotifier,
 } from "@janbaykara/zotero-jotai-state";
 
 const personalReadingOrderGenerationAtom = atomFromExternal({
@@ -28,24 +32,120 @@ export function usePersonalReadingOrderGeneration(): number {
   return useAtomValue(personalReadingOrderGenerationAtom) ?? 0;
 }
 
-/** Reactive ordered keys for a collection (empty when unset). */
-export function usePersonalReadingOrderKeys(
-  collectionId: number | null | undefined,
-): string[] {
-  const generation = usePersonalReadingOrderGeneration();
+function sameKeys(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((key, i) => key === b[i]);
+}
+
+/**
+ * Personal Reading Order changes plus collection membership: order and done
+ * keys are pruned to the items currently in the collection.
+ */
+function subscribePersonalReadingOrderKeySources(
+  onStoreChange: () => void,
+): () => void {
+  const unsubPro = subscribePersonalReadingOrderChanges(onStoreChange);
+  const unsubMembers = subscribeNotifier(["item", "collection-item"], () =>
+    onStoreChange(),
+  );
+  return () => {
+    unsubPro();
+    unsubMembers();
+  };
+}
+
+function readOrderKeys(collectionId: number): string[] {
   if (!collectionId) {
     return [];
   }
-  // generation is a dependency for re-render; read is from cache.
-  void generation;
   const collection =
     getCachedCollectionById(collectionId) ||
     Zotero.Collections.get(collectionId) ||
     null;
-  if (!collection) {
-    return [];
-  }
-  return getPersonalReadingOrderKeys(collection);
+  return collection ? getPersonalReadingOrderKeys(collection) : [];
+}
+
+const personalReadingOrderKeysAtomFamily = atomFamilyFromExternal(
+  (collectionId: number) => ({
+    getSnapshot: () => readOrderKeys(collectionId),
+    subscribe: subscribePersonalReadingOrderKeySources,
+    equal: sameKeys,
+    initial: [],
+  }),
+);
+
+const personalReadingDoneKeysAtomFamily = atomFamilyFromExternal(
+  (collectionId: number) => ({
+    getSnapshot: () =>
+      collectionId ? getPersonalReadingDoneKeys(collectionId) : [],
+    subscribe: subscribePersonalReadingOrderKeySources,
+    equal: sameKeys,
+    initial: [],
+  }),
+);
+
+/** Reactive ordered keys for a collection (empty when unset). */
+export function usePersonalReadingOrderKeys(
+  collectionId: number | null | undefined,
+): string[] {
+  return useAtomValue(personalReadingOrderKeysAtomFamily(collectionId || 0));
+}
+
+/** Reactive done item keys for a collection (empty when unset). */
+export function usePersonalReadingDoneKeys(
+  collectionId: number | null | undefined,
+): string[] {
+  return useAtomValue(personalReadingDoneKeysAtomFamily(collectionId || 0));
+}
+
+type ReadingDoneKey = {
+  collectionId: number;
+  itemKey: string;
+  assignmentId?: string | null;
+};
+
+function readingDoneKeyString(key: ReadingDoneKey): string {
+  return `${key.collectionId}:${key.itemKey}:${key.assignmentId ?? ""}`;
+}
+
+const readingDoneAtomFamily = atomFamilyFromExternal(
+  (key: ReadingDoneKey) => ({
+    getSnapshot: () =>
+      key.assignmentId
+        ? isAssignmentReadingDone(
+            key.collectionId,
+            key.itemKey,
+            key.assignmentId,
+          )
+        : isItemReadingDone(key.collectionId, key.itemKey),
+    subscribe: subscribePersonalReadingOrderChanges,
+    initial: false,
+  }),
+  (a, b) => readingDoneKeyString(a) === readingDoneKeyString(b),
+);
+
+/** Reactive item-level done tick in a collection's Personal Reading Order. */
+export function useItemReadingDone(
+  collectionId: number | null | undefined,
+  itemKey: string,
+): boolean {
+  return useAtomValue(
+    readingDoneAtomFamily({ collectionId: collectionId || 0, itemKey }),
+  );
+}
+
+/** Reactive syllabus assignment done (item-level tick or this assignment). */
+export function useAssignmentReadingDone(
+  collectionId: number | null | undefined,
+  itemKey: string,
+  assignmentId: string | null | undefined,
+): boolean {
+  return useAtomValue(
+    readingDoneAtomFamily({
+      collectionId: collectionId || 0,
+      itemKey,
+      assignmentId: assignmentId ?? null,
+    }),
+  );
 }
 
 export function useHasPersonalReadingOrder(

@@ -30,7 +30,7 @@ import {
 } from "@janbaykara/zotero-cache";
 import { useZoteroClassMetadata } from "./react-zotero-sync/classMetadata";
 import { useSyllabusDocumentGeneration } from "./react-zotero-sync/collectionDocument";
-import { usePersonalReadingOrderGeneration } from "./react-zotero-sync/personalReadingOrder";
+import { useAssignmentReadingDone } from "./react-zotero-sync/personalReadingOrder";
 import { formatReadingDate } from "../utils/dates";
 import { getString, getUiDir, compareLocale } from "../utils/locale";
 import { TextInput } from "./syllabusInputs";
@@ -585,8 +585,11 @@ function AssignmentEditor({
 }: AssignmentEditorProps) {
   const [cls, _, __] = useZoteroClassMetadata(collectionId);
   const selectedIdentifiers = useSelectedSyllabusIdentifiers();
-  const personalOrderGeneration = usePersonalReadingOrderGeneration();
-  void personalOrderGeneration;
+  const isDone = useAssignmentReadingDone(
+    collectionId,
+    item.key,
+    assignment.id,
+  );
   const assignmentClass = classByNumber(cls, assignment.classNumber);
 
   if (!assignment.id) {
@@ -625,12 +628,6 @@ function AssignmentEditor({
       args: { nomenclature: singularCapitalized, number: classNumber },
     });
   };
-
-  const isDone = SyllabusManager.isAssignmentReadingDone(
-    collectionId,
-    item.key,
-    assignment.id,
-  );
 
   const handleNavigateToSyllabus = useCallback(
     (e: JSX.TargetedMouseEvent<HTMLElement>) => {

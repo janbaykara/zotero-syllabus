@@ -42,8 +42,7 @@ import {
   readingChromeEqual,
   type ReadingTileChrome,
 } from "./readingAssignmentChrome";
-import { isItemReadingDone } from "./personalReadingOrder";
-import { usePersonalReadingOrderGeneration } from "./react-zotero-sync/personalReadingOrder";
+import { useItemReadingDone } from "./react-zotero-sync/personalReadingOrder";
 import { NoteHtml } from "./NoteHtml";
 import {
   galleryNoteFingerprint,
@@ -179,11 +178,8 @@ const MagazineTileInner = memo(function MagazineTileInner({
   const instruction = chrome?.assignment?.classInstruction?.trim() || "";
   const priorityId =
     chrome?.showPriority === false ? "" : chrome?.assignment?.priority || "";
-  const personalOrderGeneration = usePersonalReadingOrderGeneration();
-  void personalOrderGeneration;
-  const done =
-    Boolean(chrome?.readerMode && chrome.collectionId) &&
-    isItemReadingDone(chrome!.collectionId, item.key);
+  const itemDone = useItemReadingDone(chrome?.collectionId, item.key);
+  const done = Boolean(chrome?.readerMode && chrome.collectionId) && itemDone;
 
   const handleGalleryNoteClick = (e: JSX.TargetedMouseEvent<HTMLElement>) => {
     e.stopPropagation();
