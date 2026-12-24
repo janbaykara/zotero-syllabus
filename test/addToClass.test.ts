@@ -153,14 +153,16 @@ describe("addToClass", function () {
 
     it("adds an item from another collection to the chosen class", async function () {
       const classId = generateClassId();
-      source = new Zotero.Collection();
-      source.libraryID = Zotero.Libraries.userLibraryID;
-      source.name = "AddToClass Source";
+      source = new Zotero.Collection({
+        libraryID: Zotero.Libraries.userLibraryID,
+        name: "AddToClass Source",
+      });
       await source.saveTx();
 
-      destination = new Zotero.Collection();
-      destination.libraryID = Zotero.Libraries.userLibraryID;
-      destination.name = "AddToClass Destination";
+      destination = new Zotero.Collection({
+        libraryID: Zotero.Libraries.userLibraryID,
+        name: "AddToClass Destination",
+      });
       await destination.saveTx();
 
       await mutateCollectionDocument(

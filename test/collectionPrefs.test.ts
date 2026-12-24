@@ -186,9 +186,10 @@ describe("collectionPrefs", function () {
     });
 
     it("drops view-mode prefs for collections that no longer exist", async function () {
-      const collection = new Zotero.Collection();
-      collection.libraryID = Zotero.Libraries.userLibraryID;
-      collection.name = "Stale pref collection";
+      const collection = new Zotero.Collection({
+        libraryID: Zotero.Libraries.userLibraryID,
+        name: "Stale pref collection",
+      });
       await collection.saveTx();
       collections.push(collection);
 

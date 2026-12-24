@@ -10,7 +10,9 @@ import {
 
 describe("startup", function () {
   it("should have plugin instance defined", function () {
-    assert.isNotEmpty(Zotero[config.addonInstance]);
+    assert.isNotEmpty(
+      (Zotero as unknown as Record<string, unknown>)[config.addonInstance],
+    );
   });
 
   it("getSelectedCollections returns an array", function () {

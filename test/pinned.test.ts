@@ -156,9 +156,10 @@ describe("pinned", function () {
     await second.saveTx();
     items.push(second);
 
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "Pinned next-up course";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Pinned next-up course",
+    });
     await collection.saveTx();
 
     try {
@@ -218,9 +219,10 @@ describe("pinned", function () {
     await book.saveTx();
     items.push(book);
 
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "Caught-up course";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Caught-up course",
+    });
     await collection.saveTx();
 
     try {
@@ -261,9 +263,10 @@ describe("pinned", function () {
   });
 
   it("still shows a pinned syllabus with no classes", async function () {
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "Empty class list";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Empty class list",
+    });
     await collection.saveTx();
 
     try {
@@ -302,9 +305,10 @@ describe("pinned", function () {
     await second.saveTx();
     items.push(second);
 
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "Further-reading course";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Further-reading course",
+    });
     await collection.saveTx();
 
     try {
@@ -355,9 +359,10 @@ describe("pinned", function () {
     await book.saveTx();
     items.push(book);
 
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "All items done";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "All items done",
+    });
     await collection.saveTx();
 
     try {
@@ -406,9 +411,10 @@ describe("pinned", function () {
     await furtherBook.saveTx();
     items.push(furtherBook);
 
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "Class then further";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Class then further",
+    });
     await collection.saveTx();
 
     try {
@@ -580,9 +586,10 @@ describe("pinned", function () {
   });
 
   it("pins a non-syllabus collection via a marker note", async function () {
-    const collection = new Zotero.Collection();
-    collection.libraryID = Zotero.Libraries.userLibraryID;
-    collection.name = "Pinned plain collection";
+    const collection = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Pinned plain collection",
+    });
     await collection.saveTx();
 
     try {

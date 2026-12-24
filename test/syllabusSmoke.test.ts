@@ -16,6 +16,7 @@ import {
 import { generateClassId } from "../src/utils/schemas";
 
 const CLASS_ID = generateClassId();
+const ASSIGNMENT_ID = "assignment-smoke";
 
 function childCollections(collection: Zotero.Collection): Zotero.Collection[] {
   const children = collection.getChildCollections();
@@ -38,9 +39,10 @@ function descendantCollections(
 }
 
 async function createCollection(name: string): Promise<Zotero.Collection> {
-  const collection = new Zotero.Collection();
-  collection.libraryID = Zotero.Libraries.userLibraryID;
-  collection.name = name;
+  const collection = new Zotero.Collection({
+    libraryID: Zotero.Libraries.userLibraryID,
+    name: name,
+  });
   await collection.saveTx();
   return collection;
 }
@@ -49,9 +51,10 @@ async function createChildCollection(
   name: string,
   parent: Zotero.Collection,
 ): Promise<Zotero.Collection> {
-  const collection = new Zotero.Collection();
-  collection.libraryID = parent.libraryID;
-  collection.name = name;
+  const collection = new Zotero.Collection({
+    libraryID: parent.libraryID,
+    name: name,
+  });
   collection.parentID = parent.id;
   await collection.saveTx();
   return collection;
@@ -84,7 +87,7 @@ function childItemIds(collection: Zotero.Collection): number[] {
   if (typeof asIds[0] === "number") {
     return asIds as number[];
   }
-  return (asIds as Zotero.Item[]).map((item) => item.id);
+  return (asIds as unknown as Zotero.Item[]).map((item) => item.id);
 }
 
 async function eraseCreated(
@@ -152,7 +155,7 @@ describe("syllabus smoke", function () {
     assert.isTrue(collectionHasSyllabusNote(collection));
     const noteId = getSyllabusNoteId(collection);
     assert.isNumber(noteId);
-    const note = Zotero.Items.get(noteId!);
+    const note = Zotero.Items.get(noteId!) as Zotero.Item;
     assert.isTrue(note.isNote());
     assert.isTrue(note.hasTag(SYLLABUS_NOTE_TAG));
     assert.include(note.getCollections(), collection.id);
@@ -190,6 +193,7 @@ describe("syllabus smoke", function () {
         items: {
           [book.key]: [
             {
+              id: ASSIGNMENT_ID,
               classId: CLASS_ID,
               priority: "essential",
               classInstruction: "Read pp. 1-20",
@@ -209,7 +213,9 @@ describe("syllabus smoke", function () {
     assert.equal(assignments[0]?.classInstruction, "Read pp. 1-20");
     assert.equal(document.classes?.[CLASS_ID]?.title, "Intro");
 
-    const note = Zotero.Items.get(getSyllabusNoteId(collection)!);
+    const note = Zotero.Items.get(
+      getSyllabusNoteId(collection)!,
+    ) as Zotero.Item;
     const parsed = parseSyllabusNote(note.getNote());
     assert.isNotNull(parsed);
     assert.equal(parsed!.courseCode, "EDU202");
@@ -237,7 +243,9 @@ describe("syllabus smoke", function () {
           },
         },
         items: {
-          [book.key]: [{ classId: CLASS_ID, priority: "essential" }],
+          [book.key]: [
+            { id: ASSIGNMENT_ID, classId: CLASS_ID, priority: "essential" },
+          ],
         },
       }),
       { createNote: "always" },
@@ -297,7 +305,9 @@ describe("syllabus smoke", function () {
           [CLASS_ID]: { number: 1, title: "Seminar", status: null },
         },
         items: {
-          [book.key]: [{ classId: CLASS_ID, priority: "essential" }],
+          [book.key]: [
+            { id: ASSIGNMENT_ID, classId: CLASS_ID, priority: "essential" },
+          ],
         },
       }),
       { createNote: "always" },
@@ -334,7 +344,9 @@ describe("syllabus smoke", function () {
           [extraClassId]: { number: 2, title: "Drop", status: null },
         },
         items: {
-          [book.key]: [{ classId: CLASS_ID, priority: "essential" }],
+          [book.key]: [
+            { id: ASSIGNMENT_ID, classId: CLASS_ID, priority: "essential" },
+          ],
         },
       }),
       { createNote: "always" },
@@ -385,6 +397,7 @@ describe("syllabus smoke", function () {
         items: {
           [loser.key]: [
             {
+              id: ASSIGNMENT_ID,
               classId: CLASS_ID,
               priority: "essential",
               classInstruction: "Read before class",
@@ -417,7 +430,7 @@ describe("syllabus smoke", function () {
     let document = getCollectionDocument(collection);
     while (Date.now() < deadline) {
       try {
-        const note = Zotero.Items.get(noteId!);
+        const note = Zotero.Items.get(noteId!) as Zotero.Item;
         const parsed = parseSyllabusNote(note.getNote());
         if (parsed) {
           document = parsed;
@@ -543,7 +556,7 @@ describe("syllabus smoke", function () {
     assert.isTrue(collectionHasSyllabusNote(collection));
     const noteId = getSyllabusNoteId(collection);
     assert.isNumber(noteId);
-    const note = Zotero.Items.get(noteId!);
+    const note = Zotero.Items.get(noteId!) as Zotero.Item;
     assert.ok(note);
     items.push(note);
 
@@ -558,6 +571,6 @@ describe("syllabus smoke", function () {
       createNote: "legacy",
     });
     assert.isFalse(collectionHasSyllabusNote(collection));
-    assert.isTrue(Zotero.Items.get(noteId!)!.deleted);
+    assert.isTrue((Zotero.Items.get(noteId!) as Zotero.Item).deleted);
   });
 });

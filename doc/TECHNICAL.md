@@ -422,13 +422,15 @@ cp .env.example .env   # set your Zotero installation path
 pnpm start
 ```
 
-| Command                            | Purpose                                              |
-| ---------------------------------- | ---------------------------------------------------- |
-| `pnpm start`                       | Run in development mode                              |
-| `pnpm run build`                   | Production build (includes `lint:check`)             |
-| `pnpm test`                        | Mocha suite in Zotero (`test/` + `packages/*/test`)  |
-| `pnpm run lint:check` / `lint:fix` | Format and lint (same rules as CI)                   |
-| `pnpm release patch --yes`         | Bump, commit, tag, and push a release (CI publishes) |
+| Command                            | Purpose                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm start`                       | Run in development mode                                                |
+| `pnpm run build`                   | Production build (includes `lint:check`, `tsc` for `src/` and `test/`) |
+| `pnpm test`                        | Mocha suite in Zotero (`test/` + `packages/*/test`)                    |
+| `pnpm run lint:check` / `lint:fix` | Format and lint (same rules as CI)                                     |
+| `pnpm release patch --yes`         | Bump, commit, tag, and push a release (CI publishes)                   |
+
+Test files are type-checked too: [`test/tsconfig.json`](../test/tsconfig.json) covers `test/` and `packages/*/test` with Mocha types (`pnpm tsc -p test --noEmit`, run by `pnpm run build`). [`test/cloudflareGlobals.d.ts`](../test/cloudflareGlobals.d.ts) stubs the Worker bindings that `cloud/src` modules reference, because `@cloudflare/workers-types` is only installed under `cloud/`.
 
 Use **pnpm** only (`packageManager` + `pnpm-lock.yaml`). After pulling dependency changes, run `pnpm install` so local `lint:fix` / `lint:check` match CI. Do not commit `package-lock.json`.
 

@@ -86,6 +86,6 @@ Locally this runs `lint:check`, then `zotero-plugin release`, which bumps `packa
 
 Before running it:
 
-1. Be on `main` and run `pnpm run build` (which runs `build:css`, `lint:check`, `zotero-plugin build`, and `tsc --noEmit` — the same build CI runs).
+1. Be on `main` and run `pnpm run build` (which runs `build:css`, `lint:check`, `zotero-plugin build`, `tsc --noEmit`, and `tsc -p test --noEmit` — the same build CI runs).
 2. If formatting/lint fails, run `pnpm lint:fix` and re-run `pnpm run build` to confirm it passes.
 3. Commit any pending work (including formatting or rebuilt CSS) so the working tree is clean, then run `pnpm release`.

@@ -57,15 +57,17 @@ describe("galleryNote", function () {
     await book.saveTx();
     items.push(book);
 
-    const collectionA = new Zotero.Collection();
-    collectionA.libraryID = Zotero.Libraries.userLibraryID;
-    collectionA.name = "Gallery notes A";
+    const collectionA = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Gallery notes A",
+    });
     await collectionA.saveTx();
     collections.push(collectionA);
 
-    const collectionB = new Zotero.Collection();
-    collectionB.libraryID = Zotero.Libraries.userLibraryID;
-    collectionB.name = "Gallery notes B";
+    const collectionB = new Zotero.Collection({
+      libraryID: Zotero.Libraries.userLibraryID,
+      name: "Gallery notes B",
+    });
     await collectionB.saveTx();
     collections.push(collectionB);
 

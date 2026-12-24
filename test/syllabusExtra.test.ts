@@ -12,9 +12,10 @@ import {
 import { isSyllabusMemberItem } from "../src/utils/items";
 
 async function createCollection(name: string): Promise<Zotero.Collection> {
-  const collection = new Zotero.Collection();
-  collection.libraryID = Zotero.Libraries.userLibraryID;
-  collection.name = name;
+  const collection = new Zotero.Collection({
+    libraryID: Zotero.Libraries.userLibraryID,
+    name: name,
+  });
   await collection.saveTx();
   return collection;
 }

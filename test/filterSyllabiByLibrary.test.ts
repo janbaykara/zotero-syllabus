@@ -11,7 +11,7 @@ import type { SyllabusData } from "../src/modules/react-zotero-sync/useSyllabi";
 function syllabusInLibrary(libraryID: number): SyllabusData {
   return {
     collection: { libraryID } as Zotero.Collection,
-    metadata: {},
+    metadata: {} as SyllabusData["metadata"],
     items: [],
   };
 }

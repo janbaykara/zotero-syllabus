@@ -1,5 +1,6 @@
 import { assert } from "chai";
 import {
+  type ClassListDocument,
   classesToNumberKeyed,
   findClassIdByNumber,
   getClassNumberById,
@@ -14,7 +15,7 @@ describe("class order", function () {
     const id3 = "class-week-3";
     const id5 = "class-week-5";
     const id8 = "class-week-8";
-    const normalized = normalizeClassList({
+    const normalized = normalizeClassList<ClassListDocument>({
       classes: {
         [id3]: { number: 3, title: "Three" },
         [id5]: { number: 5, title: "Five" },
@@ -61,7 +62,7 @@ describe("class order", function () {
   it("fills number gaps with unnumbered classes before creating empty placeholders", function () {
     const numbered = "class-n";
     const extra = "class-extra";
-    const normalized = normalizeClassList({
+    const normalized = normalizeClassList<ClassListDocument>({
       classes: {
         [numbered]: { number: 2, title: "Two" },
         [extra]: { title: "Loose" },
@@ -86,7 +87,7 @@ describe("class order", function () {
     const week2 = "class-week-2";
     const week3 = "class-week-3";
     const week4 = "class-week-4";
-    const normalized = normalizeClassList({
+    const normalized = normalizeClassList<ClassListDocument>({
       classes: {
         [week1]: { title: "Week 1: What is play?" },
         [week2]: { title: "Week 2: What is play for?" },
@@ -111,7 +112,7 @@ describe("class order", function () {
   it("keeps the first class when two share a number and appends the duplicate", function () {
     const first = "class-first";
     const dup = "class-dup";
-    const normalized = normalizeClassList({
+    const normalized = normalizeClassList<ClassListDocument>({
       classes: {
         [first]: { number: 1, title: "First" },
         [dup]: { number: 1, title: "Duplicate" },
@@ -134,7 +135,7 @@ describe("class order", function () {
   it("respects an existing classOrder and does not re-pad from leftover numbers", function () {
     const a = "class-a";
     const b = "class-b";
-    const normalized = normalizeClassList({
+    const normalized = normalizeClassList<ClassListDocument>({
       classOrder: [b, a],
       classes: {
         [a]: { number: 9, title: "A" },
@@ -166,7 +167,7 @@ describe("class order", function () {
 
   it("hydrates assignment classNumber from list index", function () {
     const id = "class-three";
-    const normalized = normalizeClassList({
+    const normalized = normalizeClassList<ClassListDocument>({
       classes: { [id]: { number: 3, title: "Three" } },
     });
     const hydrated = hydrateAssignment(
@@ -180,7 +181,7 @@ describe("class order", function () {
   it("inserts an empty class at an index and shifts later classes", function () {
     const first = "class-first";
     const second = "class-second";
-    const classes = {
+    const classes: NonNullable<ClassListDocument["classes"]> = {
       [first]: { title: "First" },
       [second]: { title: "Second" },
     };

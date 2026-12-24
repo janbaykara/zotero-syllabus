@@ -17,7 +17,7 @@ import {
 } from "../src/utils/items";
 
 async function createItem(
-  type: string,
+  type: ConstructorParameters<typeof Zotero.Item>[0],
   fields: Record<string, string>,
 ): Promise<Zotero.Item> {
   const item = new Zotero.Item(type);

@@ -55,7 +55,7 @@ describe("classSubcollections", function () {
     const meta = {
       number: 1,
       title: "Seminar",
-      status: null as const,
+      status: null,
       readingDate: "2026-08-28",
     };
 

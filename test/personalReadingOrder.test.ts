@@ -23,6 +23,7 @@ describe("personal reading order", function () {
       order: ["aaa", "bbb"],
       done: ["aaa"],
       assignmentDone: ["asg-1"],
+      classDone: [],
     });
     assert.include(
       html,
@@ -47,6 +48,7 @@ describe("personal reading order", function () {
         order: [],
         done: [],
         assignmentDone: [],
+        classDone: [],
       },
       collection,
     );
@@ -59,6 +61,7 @@ describe("personal reading order", function () {
       order: ["key1", "key2"],
       done: ["key2"],
       assignmentDone: ["asg-9"],
+      classDone: [],
     });
     const parsed = parsePersonalReadingOrderNote(html);
     assert.isNotNull(parsed);
@@ -75,6 +78,7 @@ describe("personal reading order", function () {
         order: ["a", "d1", "b"],
         done: ["d1", "d2"],
         assignmentDone: ["asg-d1", "asg-keep"],
+        classDone: [],
       },
       [{ itemKey: "d1", siblingAssignmentIds: ["asg-d1"] }],
       ["d1", "a", "b"],
@@ -107,6 +111,7 @@ describe("personal reading order", function () {
       order: ["a"],
       done: [],
       assignmentDone: [],
+      classDone: [],
       description: "A reading list for Zen.",
     });
     assert.include(html, "A reading list for Zen.");
@@ -162,6 +167,7 @@ describe("personal reading order", function () {
         order: ["old"],
         done: ["old", "keep"],
         assignmentDone: ["asg-1"],
+        classDone: [],
       },
       { old: "new" },
     );
@@ -207,6 +213,7 @@ describe("personal reading order", function () {
         order: ["old", "keep", "old2"],
         done: [],
         assignmentDone: [],
+        classDone: [],
       },
       { old: "new", old2: "new" },
     );

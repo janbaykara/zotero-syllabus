@@ -60,7 +60,7 @@ describe("library view helpers (Zotero 11 multi-tab)", function () {
 
   it("setMenuItemIcon sets both the Zotero 11 variable and list-style-image", function () {
     const doc = Zotero.getMainWindow().document;
-    const item = doc.createXULElement("menuitem");
+    const item = doc.createXULElement("menuitem") as XULElement;
     setMenuItemIcon(item, "chrome://zotero/skin/16/universal/folder.svg");
     assert.include(
       item.style.getPropertyValue("--menuitem-icon"),

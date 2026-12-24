@@ -30,14 +30,20 @@ describe("nativeFileDrop", function () {
       const withIncludes = { includes: (type: string) => type === "Files" };
       const withContains = { contains: (type: string) => type === "Files" };
       assert.isTrue(
-        dataTransferHasType(withIncludes as DataTransfer["types"], "Files"),
+        dataTransferHasType(
+          withIncludes as unknown as DataTransfer["types"],
+          "Files",
+        ),
       );
       assert.isTrue(
-        dataTransferHasType(withContains as DataTransfer["types"], "Files"),
+        dataTransferHasType(
+          withContains as unknown as DataTransfer["types"],
+          "Files",
+        ),
       );
       assert.isFalse(
         dataTransferHasType(
-          withIncludes as DataTransfer["types"],
+          withIncludes as unknown as DataTransfer["types"],
           "zotero/item",
         ),
       );
@@ -134,7 +140,7 @@ describe("nativeFileDrop", function () {
       const child = { nodeType: 1 } as unknown as EventTarget;
       const parent = {
         contains: (node: Node) => node === (child as unknown as Node),
-      };
+      } as unknown as Parameters<typeof isLeavingDropTarget>[0];
       assert.isTrue(isLeavingDropTarget(parent, null));
       assert.isFalse(isLeavingDropTarget(parent, child));
     });
@@ -142,7 +148,7 @@ describe("nativeFileDrop", function () {
 
   describe("resolveNativeFileDropDestination", function () {
     it("returns a destination or null without throwing", function () {
-      let dest: ReturnType<typeof resolveNativeFileDropDestination> = null;
+      let dest = null as ReturnType<typeof resolveNativeFileDropDestination>;
       assert.doesNotThrow(() => {
         dest = resolveNativeFileDropDestination();
       });
