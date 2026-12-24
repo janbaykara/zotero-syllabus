@@ -54,6 +54,11 @@ import {
 const JWT_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
 const OAUTH_STATE_TTL = 60 * 15; // 15 minutes
 
+const PUBLISH_DOCS_URL =
+  "https://janbaykara.github.io/zotero-syllabus/how-to/print-export-publish/#publish-online";
+const PUBLISH_DOCS_404_URL =
+  "https://janbaykara.github.io/zotero-syllabus/how-to/print-export-publish/?not-found=1#publish-online";
+
 const CORS_ALLOW_HEADERS = [
   "authorization",
   "content-type",
@@ -224,6 +229,38 @@ function text(body: string, status = 200): Response {
   });
 }
 
+function redirect(location: string, status = 302): Response {
+  return new Response(null, {
+    status,
+    headers: {
+      location,
+      "cache-control": "no-store",
+    },
+  });
+}
+
+const NON_HTML_ASSET_RE =
+  /\.(?:js|mjs|css|json|ris|bib|rdf|xml|pdf|epub|png|jpe?g|gif|webp|svg|ico|txt|md)$/i;
+
+function wantsHtmlRedirect(request: Request, pathname: string): boolean {
+  if (request.method !== "GET") return false;
+  if (
+    pathname === "/health" ||
+    pathname.startsWith("/v1/") ||
+    pathname.startsWith("/auth/") ||
+    pathname.startsWith("/admin")
+  ) {
+    return false;
+  }
+  if (pathname.includes("/files/") || NON_HTML_ASSET_RE.test(pathname)) {
+    return false;
+  }
+  const secFetchDest = (request.headers.get("sec-fetch-dest") || "").toLowerCase();
+  if (secFetchDest === "document") return true;
+  const accept = (request.headers.get("accept") || "").toLowerCase();
+  return accept.includes("text/html");
+}
+
 function corsPreflight(): Response {
   return new Response(null, {
     status: 204,
@@ -280,6 +317,10 @@ export default {
       }
       const url = new URL(request.url);
       const path = url.pathname.replace(/\/+$/, "") || "/";
+
+      if (path === "/" && request.method === "GET") {
+        return redirect(PUBLISH_DOCS_URL, 302);
+      }
 
       if (path === "/health" && request.method === "GET") {
         return json({ ok: true });
@@ -351,6 +392,10 @@ export default {
 
       if (path.startsWith("/u/") && request.method === "GET") {
         return handlePublicGet(request, env);
+      }
+
+      if (wantsHtmlRedirect(request, path)) {
+        return redirect(PUBLISH_DOCS_404_URL, 302);
       }
 
       return json({ error: "not_found" }, 404);
@@ -957,15 +1002,21 @@ async function handlePublicGet(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const parsed = parsePublicPath(url.pathname);
   if (!parsed) {
-    return text("Not found", 404);
+    return wantsHtmlRedirect(request, url.pathname)
+      ? redirect(PUBLISH_DOCS_404_URL, 302)
+      : text("Not found", 404);
   }
   if (isPrivateRelPath(parsed.relPath)) {
-    return text("Not found", 404);
+    return wantsHtmlRedirect(request, url.pathname)
+      ? redirect(PUBLISH_DOCS_404_URL, 302)
+      : text("Not found", 404);
   }
   const key = r2KeyForPublicPath(parsed);
   const obj = await env.BUCKET.get(key);
   if (!obj) {
-    return text("Not found", 404);
+    return wantsHtmlRedirect(request, url.pathname)
+      ? redirect(PUBLISH_DOCS_404_URL, 302)
+      : text("Not found", 404);
   }
   // Analytics: use collectionKey or item/{itemKey} as the 4th blob.
   recordPublicHit(env, {

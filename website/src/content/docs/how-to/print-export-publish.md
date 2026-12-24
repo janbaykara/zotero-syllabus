@@ -13,6 +13,24 @@ Use this for handouts, VLE uploads, or offline copies.
 
 ## Publish online
 
+<aside id="publish-404-notice" class="starlight-aside starlight-aside--note" hidden>
+  <p class="starlight-aside__title">Published link not found</p>
+  <div class="starlight-aside__content">
+    <p>
+      The <code>read.zotero-syllabus.workers.dev</code> page you followed wasn’t found — it may have been unpublished by its author, or the link may be incomplete.
+    </p>
+    <p>
+      <code>read.zotero-syllabus.workers.dev</code> hosts public reading lists, syllabi, and shared items published with <strong>Zotero Syllabus</strong>. If someone sent you this link, ask them for an updated URL; otherwise, read on to see how online publishing works or <a href="/zotero-syllabus/getting-started/">install Zotero Syllabus</a> to publish your own.
+    </p>
+  </div>
+</aside>
+<script is:inline>
+  if (new URLSearchParams(window.location.search).get("not-found") === "1") {
+    var el = document.getElementById("publish-404-notice");
+    if (el) el.hidden = false;
+  }
+</script>
+
 **Publish online** creates a public URL on Cloudflare-hosted storage. You may be asked to authorize with your Zotero account. Each collection has **one** public link; republishing replaces that page.
 
 A short wizard walks through:
