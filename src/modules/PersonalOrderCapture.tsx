@@ -56,6 +56,22 @@ export function PersonalOrderCaptureItem({
   if (!ctx) {
     return <>{children}</>;
   }
+  return (
+    <CaptureSortableItem item={item} ctx={ctx}>
+      {children}
+    </CaptureSortableItem>
+  );
+}
+
+function CaptureSortableItem({
+  item,
+  ctx,
+  children,
+}: {
+  item: Zotero.Item;
+  ctx: CaptureContextValue;
+  children: ComponentChildren;
+}) {
   const index = ctx.indexByKey.get(item.key) ?? 0;
   const { ref, isDragSource } = useSortable({
     id: item.key,

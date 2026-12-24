@@ -590,6 +590,20 @@ function AssignmentEditor({
     item.key,
     assignment.id,
   );
+  const handleNavigateToSyllabus = useCallback(
+    (e: JSX.TargetedMouseEvent<HTMLElement>) => {
+      const target = e.target as HTMLElement;
+      if (
+        target.closest(
+          "button, input, select, textarea, a, label, [role='button']",
+        )
+      ) {
+        return;
+      }
+      openSyllabusAssignmentInCollection(collectionId, item.id, assignment);
+    },
+    [assignment, collectionId, item.id],
+  );
   const assignmentClass = classByNumber(cls, assignment.classNumber);
 
   if (!assignment.id) {
@@ -628,21 +642,6 @@ function AssignmentEditor({
       args: { nomenclature: singularCapitalized, number: classNumber },
     });
   };
-
-  const handleNavigateToSyllabus = useCallback(
-    (e: JSX.TargetedMouseEvent<HTMLElement>) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.closest(
-          "button, input, select, textarea, a, label, [role='button']",
-        )
-      ) {
-        return;
-      }
-      openSyllabusAssignmentInCollection(collectionId, item.id, assignment);
-    },
-    [assignment, collectionId, item.id],
-  );
 
   return (
     <div
