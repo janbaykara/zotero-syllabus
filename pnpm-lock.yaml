@@ -55,9 +55,6 @@ importers:
       '@janbaykara/zotero-tailwind-theme':
         specifier: workspace:*
         version: link:packages/zotero-tailwind-theme
-      concurrently:
-        specifier: ^10.0.5
-        version: 10.1.0
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -131,6 +128,9 @@ importers:
       chai:
         specifier: ^6.3.0
         version: 6.3.0
+      concurrently:
+        specifier: ^10.0.5
+        version: 10.1.0
       eslint:
         specifier: ^9.39.2
         version: 9.39.2(jiti@2.7.0)
