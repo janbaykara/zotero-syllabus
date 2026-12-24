@@ -25,7 +25,7 @@ export async function registerSyllabusClassInstructionColumn() {
     pluginID: addon.data.config.addonID,
     dataKey: field,
     label: getString("column-reading-instructions"),
-    dataProvider: (item: Zotero.Item, dataKey: string) => {
+    dataProvider: (item: Zotero.Item) => {
       const selectedCollection = getSelectedCollection();
 
       if (selectedCollection) {
@@ -53,7 +53,7 @@ export async function registerSyllabusStatusColumn() {
     iconPath: chromeSkinUrl("16/universal/tick.svg"),
     width: "100px",
     fixedWidth: true,
-    dataProvider: (item: Zotero.Item, dataKey: string) => {
+    dataProvider: (item: Zotero.Item) => {
       const selectedCollection = getSelectedCollection();
 
       if (selectedCollection) {
@@ -123,7 +123,7 @@ export async function registerReadingTimeColumn() {
     label: getString("column-reading-time"),
     // width: "100px",
     // fixedWidth: true,
-    dataProvider: (item: Zotero.Item, dataKey: string) => {
+    dataProvider: (item: Zotero.Item) => {
       const readingTime = getReadingTimeSync(item, { roundUp: true });
       if (readingTime === null) {
         return "";
@@ -274,7 +274,7 @@ export async function registerSyllabusPriorityColumn() {
     dataKey: field,
     label: getString("column-syllabus-priority"),
     hidden: true,
-    dataProvider: (item: Zotero.Item, dataKey: string) => {
+    dataProvider: (item: Zotero.Item) => {
       if (isPluginManagedCollectionNote(item)) {
         return "";
       }
@@ -327,17 +327,12 @@ export async function registerSyllabusPriorityColumn() {
 
 export async function registerSyllabusInfoColumn() {
   const field = "syllabus-info";
-  // Track previous class number and collection to detect first item in each class group
-  // These persist across renderCell calls within the same column registration
-  let previousClassNumber: string | null = null;
-  let previousCollectionId: string | null = null;
-  let previousSortKey: string | null = null;
 
   await Zotero.ItemTreeManager.registerColumns({
     pluginID: addon.data.config.addonID,
     dataKey: field,
     label: getString("column-syllabus-info"),
-    dataProvider: (item: Zotero.Item, dataKey: string) => {
+    dataProvider: (item: Zotero.Item) => {
       if (isPluginManagedCollectionNote(item)) {
         return "";
       }
@@ -392,7 +387,6 @@ export async function registerSyllabusInfoColumn() {
 
       // Generate color for left border based on class number
       let currentClassNumber: string | null = null;
-      let isFirstInClassGroup = false;
 
       if (parts.length >= 5) {
         const priority = parts[1];
@@ -400,27 +394,6 @@ export async function registerSyllabusInfoColumn() {
         const classTitle = parts[3];
         const collectionId = parts[4];
         currentClassNumber = classNumber || null;
-        const currentCollectionId = collectionId || null;
-
-        // Check if this is the first item in a class group
-        // Reset tracking if collection changed
-        if (currentCollectionId !== previousCollectionId) {
-          previousClassNumber = null;
-          previousCollectionId = currentCollectionId;
-          previousSortKey = null;
-        }
-
-        // Extract sort key - if present, indicates this column is being used for sorting
-        const sortKey = parts[0] || "";
-
-        // Check if class number changed (first item in new class group)
-        // When sorted by this column, items are grouped by class number
-        // Only add border if we have a sortKey (indicating sorting) and class number changed
-        if (sortKey && currentClassNumber !== previousClassNumber) {
-          isFirstInClassGroup = true;
-        }
-        previousClassNumber = currentClassNumber;
-        previousSortKey = sortKey;
 
         appendSyllabusInfoParts(doc, container, {
           priority,
@@ -434,17 +407,6 @@ export async function registerSyllabusInfoColumn() {
         const classNumber = parts[2];
         const classTitle = parts[3];
         currentClassNumber = classNumber || null;
-
-        // Extract sort key - if present, indicates this column is being used for sorting
-        const sortKey = parts[0] || "";
-
-        // Check if class number changed (first item in new class group)
-        // When sorted by this column, items are grouped by class number
-        // Only add border if we have a sortKey (indicating sorting) and class number changed
-        if (sortKey && currentClassNumber !== previousClassNumber) {
-          isFirstInClassGroup = true;
-        }
-        previousClassNumber = currentClassNumber;
 
         appendSyllabusInfoParts(doc, container, {
           priority,
@@ -513,14 +475,6 @@ export async function registerSyllabusInfoColumn() {
           container.style.marginLeft = "-2px"; // Compensate for border width
 
           container.style.background = `hsla(${hue}, ${saturation}%, ${lightness}%, 20%)`;
-
-          // // Add top border to first item in each class group when sorted by this column
-          // // isFirstInClassGroup is only true when sortKey is present (indicating sorting)
-          // if (isFirstInClassGroup && index > 0) {
-          //   container.style.borderTop = `2px solid ${borderColor}`;
-          //   container.style.paddingTop = "4px";
-          //   container.style.marginTop = "2px";
-          // }
         }
       }
 

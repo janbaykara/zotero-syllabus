@@ -31,7 +31,7 @@ User-facing docs live in [`website/`](website/) (Astro Starlight). From the repo
 
 ## Lint / package manager
 
-Use **pnpm** only (`pnpm-lock.yaml`). CI runs `pnpm run lint:check` with a fresh install from that lockfile. After pulling dep changes, run `pnpm install` before linting. Prefer `pnpm lint:fix` locally, then confirm with `pnpm lint:check` (what CI runs). Do not introduce `package-lock.json`. The `website/` package has its own lockfile and is ignored by root Prettier/ESLint.
+Use **pnpm** only (`pnpm-lock.yaml`). CI runs `pnpm run lint:check` with a fresh install from that lockfile. After pulling dep changes, run `pnpm install` before linting. Prefer `pnpm lint:fix` locally, then confirm with `pnpm lint:check` (what CI runs). `@typescript-eslint/no-unused-vars` is on for `.ts`/`.tsx`: delete dead code, or prefix an intentionally unused arg/var with `_`. Do not introduce `package-lock.json`. The `website/` package has its own lockfile and is ignored by root Prettier/ESLint.
 
 ## Shared UI / Zotero state (Jotai)
 

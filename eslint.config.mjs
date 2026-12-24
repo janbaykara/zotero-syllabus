@@ -7,10 +7,23 @@ export default [
   ...zotero({
     overrides: [
       {
-        files: ["**/*.ts"],
+        files: ["**/*.{ts,tsx}"],
         rules: {
-          // We disable this rule here because the template
-          // contains some unused examples and variables
+          "@typescript-eslint/no-unused-vars": [
+            "error",
+            {
+              argsIgnorePattern: "^_",
+              varsIgnorePattern: "^_",
+              caughtErrors: "none",
+              ignoreRestSiblings: true,
+            },
+          ],
+        },
+      },
+      {
+        // Vendored from zotero/translators; its ambient `import Z = Zotero` aliases look unused.
+        files: ["addon/content/translators/**"],
+        rules: {
           "@typescript-eslint/no-unused-vars": "off",
         },
       },

@@ -3500,7 +3500,7 @@ export class SyllabusManager {
   static async addClass(
     collectionId: number | GetByLibraryAndKeyArgs,
     classNumber: number,
-    source: "page",
+    _source: "page",
   ): Promise<void> {
     ztoolkit.log("SyllabusManager.addClass", collectionId, classNumber);
     await mutateCollectionDocument(
@@ -3522,7 +3522,7 @@ export class SyllabusManager {
   static async insertClassBefore(
     collectionId: number | GetByLibraryAndKeyArgs,
     classNumber: number,
-    source: "page",
+    _source: "page",
   ): Promise<void> {
     ztoolkit.log(
       "SyllabusManager.insertClassBefore",
@@ -3548,7 +3548,7 @@ export class SyllabusManager {
   static async deleteClass(
     collectionId: number | GetByLibraryAndKeyArgs,
     classNumber: number,
-    source: "page",
+    _source: "page",
   ): Promise<void> {
     ztoolkit.log("SyllabusManager.deleteClass", collectionId, classNumber);
     const classId = SyllabusManager.getClassIdByNumber(

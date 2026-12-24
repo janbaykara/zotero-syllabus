@@ -330,7 +330,7 @@ export class TabManager<TParams = any> {
   /**
    * Clean up a specific tab
    */
-  cleanup(params?: TParams): void {}
+  cleanup(_params?: TParams): void {}
 
   /**
    * Clean up all tabs (for window unload)

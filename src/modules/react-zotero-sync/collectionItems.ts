@@ -65,17 +65,6 @@ function shouldIncludeSubcollections(
   return false;
 }
 
-function assignedDocumentItemKeys(collection: Zotero.Collection): Set<string> {
-  const document = getCollectionDocument(collection);
-  const keys = new Set<string>();
-  for (const [key, assignments] of Object.entries(document.items || {})) {
-    if (assignments?.length) {
-      keys.add(key);
-    }
-  }
-  return keys;
-}
-
 function isSyllabusViewItem(
   item: Zotero.Item,
   includeAssignedClassNotes: boolean,

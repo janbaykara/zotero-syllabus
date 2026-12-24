@@ -1,5 +1,4 @@
 import { ZoteroToolkit } from "zotero-plugin-toolkit/ztoolkit";
-import { BasicTool, unregister, UITool } from "zotero-plugin-toolkit";
 import { config } from "../../package.json";
 import { MenuManager } from "./menuManager";
 
@@ -31,17 +30,4 @@ function initZToolkit(_ztoolkit: SyllabusToolkit) {
     "default",
     `chrome://${config.addonRef}/content/icons/favicon.png`,
   );
-}
-
-class MyToolkit extends BasicTool {
-  UI: UITool;
-
-  constructor() {
-    super();
-    this.UI = new UITool(this);
-  }
-
-  unregisterAll() {
-    unregister(this);
-  }
 }

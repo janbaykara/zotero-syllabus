@@ -90,7 +90,6 @@ import { refreshManagedCollectionTrees } from "./managedCollectionTree";
 import { absorbSyllabusExtraFromItems } from "./syllabusExtra";
 import {
   PLUGIN_JSON_HEADING,
-  isSyllabusNoteFile,
   isUnsupportedFutureNote,
   noteNeedsFormatPatch,
   parseSyllabusNote,
@@ -1512,17 +1511,6 @@ function itemHasSyllabusTag(item: Zotero.Item): boolean | null {
     // Tags often aren't loaded on collection children.
     return null;
   }
-}
-
-function isSyllabusNote(item: Zotero.Item): boolean {
-  try {
-    if (!item.isNote() || !item.isTopLevelItem()) {
-      return false;
-    }
-  } catch {
-    return false;
-  }
-  return itemHasSyllabusTag(item) === true;
 }
 
 function isLiveSyllabusNote(
