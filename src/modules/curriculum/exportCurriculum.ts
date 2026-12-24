@@ -12,6 +12,7 @@ import { config } from "../../../package.json";
 import { getString } from "../../utils/locale";
 import { saveToFile } from "../../utils/file";
 import { READ_STATUS_ATTR } from "../../utils/readStatusMarker";
+import type { CurriculumDisplayMode, CurriculumLayout } from "./layout";
 import {
   escapeHtml,
   openSyllabusPrintDialog,
@@ -39,6 +40,83 @@ export type CurriculumSnapshot = {
   width: number;
   height: number;
 };
+
+export type PublishedLayoutNode = {
+  id: string;
+  width: number;
+  height: number;
+  row?: number;
+  childFrame?: PublishedLayoutFrame;
+};
+
+export type PublishedLayoutEdge = {
+  id: string;
+  from: string;
+  to: string;
+};
+
+export type PublishedLayoutFrame = {
+  key: string;
+  entryNodeId: string | null;
+  columns: PublishedLayoutNode[][];
+  edges: PublishedLayoutEdge[];
+};
+
+export type PublishedExpandVariant = {
+  collapsedWidth: number;
+  collapsedHeight: number;
+  expandedWidth: number;
+  expandedHeight: number;
+  expandedHtml: string;
+};
+
+export type CurriculumPublishedModeSnapshot = {
+  htmlMarkup: string;
+  width: number;
+  height: number;
+  layout?: PublishedLayoutFrame;
+  expandVariants?: Record<string, PublishedExpandVariant>;
+};
+
+export type CurriculumPublishedSnapshots = {
+  css: string;
+  initialMode: CurriculumDisplayMode;
+  initialExpandedIds?: string[];
+  modes: Record<CurriculumDisplayMode, CurriculumPublishedModeSnapshot>;
+};
+
+export function serializePublishedLayout(
+  layout: CurriculumLayout,
+): PublishedLayoutFrame {
+  const columns: PublishedLayoutNode[][] = [];
+  for (let r = 0; r <= layout.maxRank; r++) {
+    const bucket = layout.ranks.get(r) ?? [];
+    if (bucket.length === 0) {
+      continue;
+    }
+    columns.push(
+      bucket.map((ln) => ({
+        id: ln.id,
+        width: ln.width,
+        height: ln.height,
+        ...(typeof ln.node.row === "number" ? { row: ln.node.row } : null),
+        ...(ln.childLayout
+          ? { childFrame: serializePublishedLayout(ln.childLayout) }
+          : null),
+      })),
+    );
+  }
+  return {
+    key: layout.curriculumKey,
+    entryNodeId: layout.entryNodeId,
+    columns,
+    edges: layout.edges.map((e) => ({
+      id: e.id,
+      from: e.from,
+      to: e.to,
+    })),
+  };
+}
 
 async function readChromeText(path: string): Promise<string> {
   try {
@@ -298,25 +376,19 @@ function stripReadStatus(root: HTMLElement): void {
   }
 }
 
-/**
- * Snapshot the rendered map at its natural size. `frameEl` is the root
- * `CurriculumFrame` container (untransformed by the camera).
- */
-export async function snapshotCurriculumMap(
-  frameEl: HTMLElement,
-  pageEl: HTMLElement,
-  size: { width: number; height: number },
+async function cloneAndInlineSubtree(
+  el: HTMLElement,
   opts?: { stripReadStatus?: boolean },
-): Promise<CurriculumSnapshot> {
-  await waitForImages(frameEl);
-  const doc = frameEl.ownerDocument;
+): Promise<HTMLElement> {
+  await waitForImages(el);
+  const doc = el.ownerDocument;
   const win = doc.defaultView!;
-  const clone = frameEl.cloneNode(true) as HTMLElement;
+  const clone = el.cloneNode(true) as HTMLElement;
   const inline = createImageInliner();
 
   const sourceEls = [
-    frameEl,
-    ...(Array.from(frameEl.querySelectorAll("*")) as Element[]),
+    el,
+    ...(Array.from(el.querySelectorAll("*")) as Element[]),
   ];
   const cloneEls = [
     clone,
@@ -400,13 +472,44 @@ export async function snapshotCurriculumMap(
   });
 
   await Promise.all(pending);
-  for (const el of toRemove) {
-    el.remove();
+  for (const elToRemove of toRemove) {
+    elToRemove.remove();
   }
-  clone.querySelectorAll("svg title").forEach((el) => el.remove());
+  clone
+    .querySelectorAll("svg title")
+    .forEach((elToRemove) => elToRemove.remove());
   if (opts?.stripReadStatus) {
     stripReadStatus(clone);
   }
+  return clone;
+}
+
+/**
+ * Snapshot a single rendered node's inner HTML (with inlined images/icons),
+ * used to capture expanded node variants for the interactive published page.
+ */
+export async function snapshotCurriculumNode(
+  nodeEl: HTMLElement,
+  opts?: { stripReadStatus?: boolean },
+): Promise<string> {
+  const clone = await cloneAndInlineSubtree(nodeEl, opts);
+  const htmlDoc = nodeEl.ownerDocument.implementation.createHTMLDocument("");
+  return (htmlDoc.importNode(clone, true) as HTMLElement).innerHTML;
+}
+
+/**
+ * Snapshot the rendered map at its natural size. `frameEl` is the root
+ * `CurriculumFrame` container (untransformed by the camera).
+ */
+export async function snapshotCurriculumMap(
+  frameEl: HTMLElement,
+  pageEl: HTMLElement,
+  size: { width: number; height: number },
+  opts?: { stripReadStatus?: boolean },
+): Promise<CurriculumSnapshot> {
+  const doc = frameEl.ownerDocument;
+  const win = doc.defaultView!;
+  const clone = await cloneAndInlineSubtree(frameEl, opts);
 
   const cssChunks = await Promise.all(STYLESHEETS.map(readChromeText));
   const sheetCss = lightOnlyCss(cssChunks.filter(Boolean).join("\n\n"));
@@ -438,8 +541,6 @@ body,
   position: relative;
   box-sizing: content-box;
   padding: ${EXPORT_PADDING}px;
-  width: ${size.width}px;
-  height: ${size.height}px;
   overflow: visible;
 }
 .syllabus-curriculum-export * {
@@ -453,6 +554,8 @@ body,
     "class",
     "syllabus-page syllabus-curriculum-page syllabus-curriculum-export bg-background text-neutral-900",
   );
+  wrapper.style.width = `${size.width}px`;
+  wrapper.style.height = `${size.height}px`;
   wrapper.appendChild(clone);
   // Zotero's window is an XHTML document, whose outerHTML uses XML rules
   // (`<div/>`); an HTML document re-serializes with HTML void-element rules.
@@ -486,6 +589,515 @@ ${snapshot.css}
 </head>
 <body>
 ${snapshot.htmlMarkup}
+</body>
+</html>
+`;
+}
+
+/**
+ * Interactive published curriculum page: header with title, Compact / Card /
+ * Cover switcher and zoom / Fit controls, over a pan-and-zoom canvas.
+ */
+export function buildCurriculumPublishedHtml(
+  title: string,
+  published: CurriculumPublishedSnapshots,
+): string {
+  const modes: ReadonlyArray<{ mode: CurriculumDisplayMode; label: string }> = [
+    { mode: "compact", label: getString("curriculum-view-compact") },
+    { mode: "card", label: getString("curriculum-view-card") },
+    { mode: "cover", label: getString("curriculum-view-cover") },
+  ];
+  const modeButtons = modes
+    .map(({ mode, label }) => {
+      const active = mode === published.initialMode;
+      return `<button type="button" role="radio" aria-checked="${active ? "true" : "false"}" data-mode="${mode}" class="pub-mode-btn${active ? " is-active" : ""}">${escapeHtml(label)}</button>`;
+    })
+    .join("");
+
+  const panels = modes
+    .map(({ mode }) => {
+      const snap = published.modes[mode];
+      const active = mode === published.initialMode;
+      return `<div class="pub-panel" data-panel-mode="${mode}" data-width="${snap.width}" data-height="${snap.height}" style="display:${active ? "block" : "none"}">${snap.htmlMarkup}</div>`;
+    })
+    .join("\n");
+
+  const expandData = {
+    initialExpanded: published.initialExpandedIds ?? [],
+    modes: Object.fromEntries(
+      modes
+        .map(({ mode }) => {
+          const snap = published.modes[mode];
+          if (!snap.layout || !snap.expandVariants) {
+            return null;
+          }
+          return [mode, { layout: snap.layout, variants: snap.expandVariants }];
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
+    ),
+  };
+  const expandDataJson = JSON.stringify(expandData).replace(/<\//g, "<\\/");
+
+  const zoomOutLabel = escapeHtml(getString("curriculum-zoom-out"));
+  const zoomInLabel = escapeHtml(getString("curriculum-zoom-in"));
+  const fitLabel = escapeHtml(getString("curriculum-fit-view"));
+  const displayModeLabel = escapeHtml(getString("curriculum-display-mode"));
+
+  return `<!DOCTYPE html>
+<html style="color-scheme:only light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <style type="text/css">
+${published.css}
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.pub-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--material-background, #fff);
+  color: #171717;
+}
+.pub-header {
+  flex: 0 0 auto;
+  height: 48px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #e5e5e5;
+  background: rgba(250, 250, 250, 0.9);
+  box-sizing: border-box;
+}
+.pub-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #171717;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pub-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pub-segmented {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(229, 229, 229, 0.7);
+  border: 1px solid rgba(212, 212, 212, 0.7);
+  box-sizing: border-box;
+}
+.pub-mode-btn {
+  appearance: none;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 0;
+  margin: 0;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  background: transparent;
+  color: #525252;
+}
+.pub-mode-btn:hover {
+  color: #171717;
+}
+.pub-mode-btn.is-active {
+  background: #fff;
+  color: #171717;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.pub-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 212, 212, 0.9);
+  background: rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.pub-zoom-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-width: 28px;
+  padding: 0 6px;
+  margin: 0;
+  border: 0;
+  border-right: 1px solid #e5e5e5;
+  background: transparent;
+  color: #525252;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pub-zoom-btn:last-child {
+  border-right: 0;
+  padding: 0 10px;
+  color: #404040;
+}
+.pub-zoom-btn:hover {
+  background: rgba(229, 229, 229, 0.6);
+  color: #171717;
+}
+.pub-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.pub-viewport.is-panning {
+  cursor: grabbing;
+}
+.pub-camera {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.pub-viewport .cursor-pointer {
+  cursor: inherit !important;
+}
+.pub-viewport [data-curriculum-expand-toggle] {
+  cursor: pointer !important;
+}
+  </style>
+</head>
+<body>
+  <div class="pub-shell">
+    <header class="pub-header">
+      <h1 class="pub-title">${escapeHtml(title)}</h1>
+      <div class="pub-controls">
+        <div class="pub-segmented" role="radiogroup" aria-label="${displayModeLabel}">${modeButtons}</div>
+        <div class="pub-zoom-group">
+          <button type="button" class="pub-zoom-btn" data-zoom="out" title="${zoomOutLabel}" aria-label="${zoomOutLabel}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+          </button>
+          <button type="button" class="pub-zoom-btn" data-zoom="in" title="${zoomInLabel}" aria-label="${zoomInLabel}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+          </button>
+          <button type="button" class="pub-zoom-btn" data-zoom="fit">${fitLabel}</button>
+        </div>
+      </div>
+    </header>
+    <div class="pub-viewport" id="pub-viewport">
+      <div class="pub-camera" id="pub-camera">
+${panels}
+      </div>
+    </div>
+  </div>
+  <script type="application/json" id="pub-expand-data">${expandDataJson}</script>
+  <script>
+(function () {
+  var MIN_SCALE = 0.15;
+  var MAX_SCALE = 2.5;
+  var CANVAS_PADDING = 32;
+  var RANK_GAP_X = 72;
+  var NODE_GAP_Y = 28;
+  var FRAME_HEADER_H = 54;
+  var FRAME_PADDING = 20;
+  var FRAME_EMPTY_WIDTH = 220;
+  var FRAME_EMPTY_HEIGHT = 110;
+  var NODE_ANCHOR_MAX_Y = 200;
+  var EXPORT_PADDING = ${EXPORT_PADDING};
+
+  var vp = document.getElementById("pub-viewport");
+  var cam = document.getElementById("pub-camera");
+  var modeBtns = Array.prototype.slice.call(document.querySelectorAll(".pub-mode-btn"));
+  var panels = Array.prototype.slice.call(document.querySelectorAll(".pub-panel"));
+  var expandDataEl = document.getElementById("pub-expand-data");
+  var expandData = expandDataEl ? JSON.parse(expandDataEl.textContent || "{}") : { initialExpanded: [], modes: {} };
+  var expandedSet = {};
+  (expandData.initialExpanded || []).forEach(function (id) { expandedSet[id] = true; });
+  var collapsedHtmlCache = {};
+  var state = { x: 0, y: 0, scale: 1 };
+  var activeMode = ${JSON.stringify(published.initialMode)};
+  var pan = null;
+
+  function apply() {
+    cam.style.transform = "translate(" + state.x + "px, " + state.y + "px) scale(" + state.scale + ")";
+  }
+  function panelForMode(mode) {
+    for (var i = 0; i < panels.length; i++) {
+      if (panels[i].getAttribute("data-panel-mode") === mode) return panels[i];
+    }
+    return panels[0];
+  }
+  function activePanel() {
+    return panelForMode(activeMode);
+  }
+  function edgeBezierPath(sx, sy, ex, ey) {
+    var dx = Math.max(36, Math.abs(ex - sx) * 0.45);
+    return "M " + sx + " " + sy + " C " + (sx + dx) + " " + sy + ", " + (ex - dx) + " " + ey + ", " + ex + " " + ey;
+  }
+  function anchorY(h) {
+    return Math.min(h / 2, NODE_ANCHOR_MAX_Y);
+  }
+  function layoutFrame(frame, variants, panelEl) {
+    var sizes = {};
+    for (var c = 0; c < frame.columns.length; c++) {
+      var col = frame.columns[c];
+      for (var i = 0; i < col.length; i++) {
+        var n = col[i];
+        if (n.childFrame) {
+          var childRes = layoutFrame(n.childFrame, variants, panelEl);
+          sizes[n.id] = {
+            w: childRes.width + FRAME_PADDING * 2,
+            h: FRAME_HEADER_H + childRes.height + FRAME_PADDING * 2,
+            childRes: childRes
+          };
+        } else if (variants[n.id]) {
+          var v = variants[n.id];
+          var isExp = !!expandedSet[n.id];
+          sizes[n.id] = {
+            w: isExp ? v.expandedWidth : v.collapsedWidth,
+            h: isExp ? v.expandedHeight : v.collapsedHeight,
+            childRes: null
+          };
+        } else {
+          sizes[n.id] = { w: n.width, h: n.height, childRes: null };
+        }
+      }
+    }
+    var rowTops = [];
+    for (var c2 = 0; c2 < frame.columns.length; c2++) {
+      var col2 = frame.columns[c2];
+      var naturalY = CANVAS_PADDING;
+      for (var i2 = 0; i2 < col2.length; i2++) {
+        rowTops[i2] = Math.max(rowTops[i2] != null ? rowTops[i2] : CANVAS_PADDING, naturalY);
+        naturalY += sizes[col2[i2].id].h + NODE_GAP_Y;
+      }
+    }
+    var cursorX = CANVAS_PADDING;
+    var maxBottom = CANVAS_PADDING;
+    var placed = {};
+    for (var c3 = 0; c3 < frame.columns.length; c3++) {
+      var col3 = frame.columns[c3];
+      if (!col3.length) continue;
+      var colW = 0;
+      var cursorY = CANVAS_PADDING;
+      for (var i3 = 0; i3 < col3.length; i3++) {
+        var n3 = col3[i3];
+        var sz = sizes[n3.id];
+        var pinned = typeof n3.row === "number" && n3.row > i3 && rowTops.length > 0
+          ? Math.min(n3.row, rowTops.length - 1)
+          : null;
+        var y = pinned !== null
+          ? Math.max(cursorY, rowTops[pinned] != null ? rowTops[pinned] : cursorY)
+          : cursorY;
+        placed[n3.id] = { x: cursorX, y: y, w: sz.w, h: sz.h, childRes: sz.childRes };
+        if (sz.w > colW) colW = sz.w;
+        cursorY = y + sz.h + NODE_GAP_Y;
+        if (y + sz.h > maxBottom) maxBottom = y + sz.h;
+      }
+      cursorX += colW + RANK_GAP_X;
+    }
+    var totalW = Math.max(FRAME_EMPTY_WIDTH, cursorX - RANK_GAP_X + CANVAS_PADDING);
+    var totalH = Math.max(FRAME_EMPTY_HEIGHT, maxBottom + CANVAS_PADDING);
+
+    var frameEl = panelEl.querySelector('[data-curriculum-frame="' + frame.key + '"]');
+    if (frameEl) {
+      frameEl.style.width = totalW + "px";
+      frameEl.style.height = totalH + "px";
+      for (var ch = 0; ch < frameEl.children.length; ch++) {
+        var child = frameEl.children[ch];
+        if (child.tagName && child.tagName.toLowerCase() === "svg") {
+          child.setAttribute("width", String(totalW));
+          child.setAttribute("height", String(totalH));
+        }
+      }
+      for (var id in placed) {
+        if (!Object.prototype.hasOwnProperty.call(placed, id)) continue;
+        var p = placed[id];
+        var nodeEl = frameEl.querySelector('[data-curriculum-node="' + id + '"]');
+        if (nodeEl) {
+          nodeEl.style.left = p.x + "px";
+          nodeEl.style.top = p.y + "px";
+          nodeEl.style.width = p.w + "px";
+          nodeEl.style.height = p.h + "px";
+        }
+      }
+      for (var eIdx = 0; eIdx < frame.edges.length; eIdx++) {
+        var edge = frame.edges[eIdx];
+        var from = placed[edge.from];
+        var to = placed[edge.to];
+        if (!from || !to) continue;
+        var sx = from.x + from.w;
+        var sy = from.y + anchorY(from.h);
+        var ex = to.x;
+        var ey = to.y + anchorY(to.h);
+        if (to.childRes && to.childRes.entryNode) {
+          var inner = to.childRes.entryNode;
+          ex = to.x + FRAME_PADDING + inner.x;
+          ey = to.y + FRAME_HEADER_H + FRAME_PADDING + inner.y + anchorY(inner.h);
+        }
+        var d = edgeBezierPath(sx, sy, ex, ey);
+        var edgeG = frameEl.querySelector('[data-curriculum-edge="' + edge.id + '"]');
+        if (edgeG) {
+          var paths = edgeG.querySelectorAll("path");
+          for (var pi = 0; pi < paths.length; pi++) {
+            paths[pi].setAttribute("d", d);
+          }
+        }
+      }
+    }
+    return {
+      width: totalW,
+      height: totalH,
+      entryNode: frame.entryNodeId ? placed[frame.entryNodeId] : null
+    };
+  }
+  function applyExpandState(mode) {
+    var modeData = expandData.modes && expandData.modes[mode];
+    if (!modeData || !modeData.layout || !modeData.variants) return;
+    var panelEl = panelForMode(mode);
+    if (!panelEl) return;
+    if (!collapsedHtmlCache[mode]) collapsedHtmlCache[mode] = {};
+    var cache = collapsedHtmlCache[mode];
+    var variants = modeData.variants;
+    for (var id in variants) {
+      if (!Object.prototype.hasOwnProperty.call(variants, id)) continue;
+      var nodeEl = panelEl.querySelector('[data-curriculum-node="' + id + '"]');
+      if (!nodeEl) continue;
+      if (cache[id] == null) cache[id] = nodeEl.innerHTML;
+      var wantExpanded = !!expandedSet[id];
+      var currentlyExpanded = nodeEl.getAttribute("data-pub-expanded") === "true";
+      if (wantExpanded !== currentlyExpanded) {
+        nodeEl.innerHTML = wantExpanded ? variants[id].expandedHtml : cache[id];
+        nodeEl.setAttribute("data-pub-expanded", wantExpanded ? "true" : "false");
+      }
+    }
+    var res = layoutFrame(modeData.layout, variants, panelEl);
+    var wrap = panelEl.querySelector(".syllabus-curriculum-export");
+    if (wrap) {
+      wrap.style.width = res.width + "px";
+      wrap.style.height = res.height + "px";
+    }
+    panelEl.setAttribute("data-width", String(res.width + EXPORT_PADDING * 2));
+    panelEl.setAttribute("data-height", String(res.height + EXPORT_PADDING * 2));
+  }
+  function fit(maxScale) {
+    var p = activePanel();
+    if (!p) return;
+    var w = Number(p.getAttribute("data-width")) || 800;
+    var h = Number(p.getAttribute("data-height")) || 500;
+    var vw = vp.clientWidth || 800;
+    var vh = vp.clientHeight || 500;
+    var pad = 32;
+    var scale = Math.min(maxScale, Math.max(MIN_SCALE, Math.min((vw - pad * 2) / w, (vh - pad * 2) / h)));
+    state.scale = scale;
+    state.x = (vw - w * scale) / 2;
+    state.y = (vh - h * scale) / 2;
+    apply();
+  }
+  function zoomAt(factor, px, py) {
+    var next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, state.scale * factor));
+    var ratio = next / state.scale;
+    state.scale = next;
+    state.x = px - (px - state.x) * ratio;
+    state.y = py - (py - state.y) * ratio;
+    apply();
+  }
+  function setMode(mode) {
+    activeMode = mode;
+    for (var i = 0; i < panels.length; i++) {
+      panels[i].style.display = panels[i].getAttribute("data-panel-mode") === mode ? "block" : "none";
+    }
+    for (var j = 0; j < modeBtns.length; j++) {
+      var on = modeBtns[j].getAttribute("data-mode") === mode;
+      modeBtns[j].classList.toggle("is-active", on);
+      modeBtns[j].setAttribute("aria-checked", on ? "true" : "false");
+    }
+    applyExpandState(mode);
+    fit(1);
+  }
+
+  for (var i = 0; i < modeBtns.length; i++) {
+    modeBtns[i].addEventListener("click", function (e) {
+      setMode(e.currentTarget.getAttribute("data-mode"));
+    });
+  }
+  document.querySelector('[data-zoom="out"]').addEventListener("click", function () {
+    zoomAt(0.85, vp.clientWidth / 2, vp.clientHeight / 2);
+  });
+  document.querySelector('[data-zoom="in"]').addEventListener("click", function () {
+    zoomAt(1.15, vp.clientWidth / 2, vp.clientHeight / 2);
+  });
+  document.querySelector('[data-zoom="fit"]').addEventListener("click", function () {
+    fit(MAX_SCALE);
+  });
+
+  vp.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest("[data-curriculum-expand-toggle]") : null;
+    if (!btn) return;
+    e.stopPropagation();
+    var nodeId = btn.getAttribute("data-curriculum-expand-toggle");
+    if (!nodeId) return;
+    if (expandedSet[nodeId]) delete expandedSet[nodeId];
+    else expandedSet[nodeId] = true;
+    applyExpandState(activeMode);
+  });
+
+  vp.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest("[data-curriculum-expand-toggle]")) return;
+    pan = { sx: e.clientX, sy: e.clientY, ox: state.x, oy: state.y };
+    vp.classList.add("is-panning");
+    if (vp.setPointerCapture) vp.setPointerCapture(e.pointerId);
+  });
+  vp.addEventListener("pointermove", function (e) {
+    if (!pan) return;
+    state.x = pan.ox + (e.clientX - pan.sx);
+    state.y = pan.oy + (e.clientY - pan.sy);
+    apply();
+  });
+  function endPan() {
+    pan = null;
+    vp.classList.remove("is-panning");
+  }
+  vp.addEventListener("pointerup", endPan);
+  vp.addEventListener("pointercancel", endPan);
+  vp.addEventListener("dblclick", function (e) {
+    if (e.target && e.target.closest && e.target.closest("[data-curriculum-expand-toggle]")) return;
+    var r = vp.getBoundingClientRect();
+    zoomAt(1.5, e.clientX - r.left, e.clientY - r.top);
+  });
+  vp.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var r = vp.getBoundingClientRect();
+    zoomAt(e.deltaY < 0 ? 1.1 : 0.9, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  applyExpandState(activeMode);
+  fit(1);
+})();
+  </script>
 </body>
 </html>
 `;

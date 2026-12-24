@@ -47,8 +47,12 @@ import { GalleryCover } from "../GalleryCover";
 import { ExportFormatMenu } from "../CollectionSaveFormatMenu";
 import {
   exportCurriculum,
+  serializePublishedLayout,
   snapshotCurriculumMap,
+  snapshotCurriculumNode,
   type CurriculumExportFormat,
+  type CurriculumPublishedModeSnapshot,
+  type PublishedExpandVariant,
 } from "./exportCurriculum";
 import {
   getPublishedCurriculumUrl,
@@ -729,6 +733,7 @@ function SyllabusCollapsedCoverRail({
       {overflowCount > 0 ? (
         <button
           type="button"
+          data-curriculum-expand-toggle={nodeId}
           title={getString("curriculum-show-all")}
           aria-label={getString("curriculum-show-all")}
           className="appearance-none text-sm font-semibold px-2.5 py-1.5 rounded-md border-0 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 shrink-0 cursor-pointer"
@@ -926,6 +931,7 @@ function CollectionNodeCard(props: NodeCardProps) {
     return (
       <button
         type="button"
+        data-curriculum-expand-toggle={layoutNode.id}
         className="appearance-none self-start flex items-center h-[28px] px-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline border-0 bg-transparent cursor-pointer"
         onClick={(e) => {
           e.stopPropagation();
@@ -1267,6 +1273,7 @@ function CollectionNodeCard(props: NodeCardProps) {
                 {overflowCount > 0 ? (
                   <button
                     type="button"
+                    data-curriculum-expand-toggle={layoutNode.id}
                     title={getString("curriculum-show-all")}
                     aria-label={getString("curriculum-show-all")}
                     className="appearance-none text-sm font-semibold px-2.5 py-1.5 rounded-md border-0 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 shrink-0 cursor-pointer"
@@ -2384,6 +2391,7 @@ function CurriculumFrame(props: CurriculumFrameProps) {
     return (
       <g
         key={edge.id}
+        data-curriculum-edge={edge.id}
         className={
           "transition-opacity " +
           (anchored
@@ -2470,6 +2478,7 @@ function CurriculumFrame(props: CurriculumFrameProps) {
   return (
     <div
       ref={containerRef}
+      data-curriculum-frame={layout.curriculumKey}
       style={{
         position: "relative",
         width: `${layout.width}px`,
@@ -2638,13 +2647,18 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   const pageRef = useRef<HTMLDivElement | null>(null);
   // While exporting, render at full scale so covers mount regardless of zoom.
   const [exporting, setExporting] = useState(false);
+  const [exportMode, setExportMode] = useState<CurriculumDisplayMode | null>(
+    null,
+  );
+  const [exportExpandedIds, setExportExpandedIds] =
+    useState<Set<string> | null>(null);
   const exportReadyRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (exporting) {
       exportReadyRef.current?.();
       exportReadyRef.current = null;
     }
-  }, [exporting]);
+  }, [exporting, exportMode, exportExpandedIds]);
   const panStateRef = useRef<{
     startX: number;
     startY: number;
@@ -2712,9 +2726,11 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   );
 
   const [displayMode, setDisplayMode] = useCurriculumDisplayMode();
+  const effectiveDisplayMode = exportMode ?? displayMode;
   const [expandedNodeIds, setExpandedNodeIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const effectiveExpandedNodeIds = exportExpandedIds ?? expandedNodeIds;
   const handleToggleExpand = useCallback((nodeId: string) => {
     setExpandedNodeIds((prev) => {
       const next = new Set(prev);
@@ -2761,22 +2777,28 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
       hasItem: (itemKey) => Boolean(getItemByKey(libraryID, itemKey)),
       isSyllabusCollection: (collectionKey) =>
         collectionFacts.get(collectionKey)?.isSyllabus ?? false,
-      isNodeExpanded: (nodeId) => expandedNodeIds.has(nodeId),
+      isNodeExpanded: (nodeId) => effectiveExpandedNodeIds.has(nodeId),
       getMeasuredBodyHeight: (nodeId) =>
         measuredBodies.get(
-          bodyMeasureKey(nodeId, displayMode, expandedNodeIds.has(nodeId)),
+          bodyMeasureKey(
+            nodeId,
+            effectiveDisplayMode,
+            effectiveExpandedNodeIds.has(nodeId),
+          ),
         ),
-      displayMode,
+      displayMode: effectiveDisplayMode,
     });
   }, [
     activeRecord,
     getDocument,
     collectionFacts,
     libraryID,
-    displayMode,
-    expandedNodeIds,
+    effectiveDisplayMode,
+    effectiveExpandedNodeIds,
     measuredBodies,
   ]);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   const framePaths = useMemo(() => {
     const map = new Map<string, BreadcrumbItem[]>();
@@ -3252,6 +3274,123 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     [],
   );
 
+  const takeAllModeSnapshots = useCallback(async () => {
+    const initialMode = displayMode;
+    const initialExpandedIds = Array.from(expandedNodeIds);
+    const modeOrder: CurriculumDisplayMode[] = ["compact", "card", "cover"];
+    const win = viewportRef.current?.ownerDocument.defaultView;
+    const waitFrames = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        await new Promise<void>((resolve) =>
+          win ? win.requestAnimationFrame(() => resolve()) : resolve(),
+        );
+      }
+    };
+    const collectNodeSizes = (
+      root: CurriculumLayout | null,
+      out = new Map<string, { width: number; height: number }>(),
+    ) => {
+      if (!root) {
+        return out;
+      }
+      for (const ln of root.nodes) {
+        out.set(ln.id, { width: ln.width, height: ln.height });
+        if (ln.childLayout) {
+          collectNodeSizes(ln.childLayout, out);
+        }
+      }
+      return out;
+    };
+    const modes = {} as Record<
+      CurriculumDisplayMode,
+      CurriculumPublishedModeSnapshot
+    >;
+    let css = "";
+    try {
+      for (const mode of modeOrder) {
+        await new Promise<void>((resolve) => {
+          exportReadyRef.current = resolve;
+          setExportMode(mode);
+          setExportExpandedIds(new Set());
+          setExporting(true);
+        });
+        await waitFrames(4);
+        const frameEl = frameRef.current?.firstElementChild as
+          HTMLElement | null | undefined;
+        if (!frameEl || !pageRef.current) {
+          throw new Error("Curriculum frame not rendered");
+        }
+        const collapsedLayout = layoutRef.current;
+        const collapsedSizes = collectNodeSizes(collapsedLayout);
+        const snap = await snapshotCurriculumMap(
+          frameEl,
+          pageRef.current,
+          { width: frameEl.offsetWidth, height: frameEl.offsetHeight },
+          { stripReadStatus: true },
+        );
+        if (!css) {
+          css = snap.css;
+        }
+        const expandableIds = (
+          Array.from(
+            frameEl.querySelectorAll("[data-curriculum-expand-toggle]"),
+          ) as Element[]
+        )
+          .map((el) => el.getAttribute("data-curriculum-expand-toggle"))
+          .filter((id): id is string => Boolean(id));
+
+        let expandVariants: Record<string, PublishedExpandVariant> | undefined;
+        if (expandableIds.length > 0) {
+          await new Promise<void>((resolve) => {
+            exportReadyRef.current = resolve;
+            setExportExpandedIds(new Set(expandableIds));
+          });
+          await waitFrames(4);
+          const expandedFrameEl = frameRef.current?.firstElementChild as
+            HTMLElement | null | undefined;
+          const expandedSizes = collectNodeSizes(layoutRef.current);
+          if (expandedFrameEl) {
+            expandVariants = {};
+            for (const nodeId of expandableIds) {
+              const nodeEl = expandedFrameEl.querySelector(
+                `[data-curriculum-node="${nodeId}"]`,
+              ) as HTMLElement | null;
+              const colSz = collapsedSizes.get(nodeId);
+              const expSz = expandedSizes.get(nodeId);
+              if (!nodeEl || !colSz || !expSz) {
+                continue;
+              }
+              const expandedHtml = await snapshotCurriculumNode(nodeEl, {
+                stripReadStatus: true,
+              });
+              expandVariants[nodeId] = {
+                collapsedWidth: colSz.width,
+                collapsedHeight: colSz.height,
+                expandedWidth: expSz.width,
+                expandedHeight: expSz.height,
+                expandedHtml,
+              };
+            }
+          }
+        }
+        modes[mode] = {
+          htmlMarkup: snap.htmlMarkup,
+          width: snap.width,
+          height: snap.height,
+          layout: collapsedLayout
+            ? serializePublishedLayout(collapsedLayout)
+            : undefined,
+          expandVariants,
+        };
+      }
+      return { css, initialMode, initialExpandedIds, modes };
+    } finally {
+      setExportMode(null);
+      setExportExpandedIds(null);
+      setExporting(false);
+    }
+  }, [displayMode, expandedNodeIds]);
+
   const handlePublish = useCallback(
     async (options?: { sync?: boolean }) => {
       if (!activeRecord || !layout) {
@@ -3262,12 +3401,12 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
         noteKey: activeRecord.noteKey,
         title: activeRecord.name,
         sync: options?.sync,
-        takeSnapshot: () => takeSnapshot({ stripReadStatus: true }),
+        takeSnapshots: takeAllModeSnapshots,
         setStatus: setPublishStatus,
         onPublishedUrl: setPublishedUrl,
       });
     },
-    [activeRecord, layout, takeSnapshot],
+    [activeRecord, layout, takeAllModeSnapshots],
   );
 
   const handleUnpublish = useCallback(async () => {
@@ -3666,8 +3805,8 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
             <CurriculumFrame
               layout={layout}
               libraryID={libraryID}
-              displayMode={displayMode}
-              expandedNodeIds={expandedNodeIds}
+              displayMode={effectiveDisplayMode}
+              expandedNodeIds={effectiveExpandedNodeIds}
               onToggleExpand={handleToggleExpand}
               onMeasureBody={handleMeasureBody}
               effectiveScale={exporting ? 1 : camera.scale}

@@ -27,8 +27,8 @@ import {
 import { isDevelopmentEnv } from "../../utils/env";
 import { alertPrompt, confirmPrompt } from "../../utils/window";
 import {
-  buildCurriculumHtml,
-  type CurriculumSnapshot,
+  buildCurriculumPublishedHtml,
+  type CurriculumPublishedSnapshots,
 } from "./exportCurriculum";
 
 const PublishUrlMapSchema = z.record(z.string(), z.string());
@@ -74,7 +74,7 @@ export async function runCurriculumPublish(opts: {
   title: string;
   /** Sync: re-upload without the first-publish confirmation. */
   sync?: boolean;
-  takeSnapshot: () => Promise<CurriculumSnapshot>;
+  takeSnapshots: () => Promise<CurriculumPublishedSnapshots>;
   setStatus: (s: CollectionPublishUiStatus) => void;
   onPublishedUrl: (url: string) => void;
 }): Promise<boolean> {
@@ -121,8 +121,8 @@ export async function runCurriculumPublish(opts: {
 
   try {
     const title = opts.title.trim() || getString("curriculum-default-name");
-    const snapshot = await opts.takeSnapshot();
-    const html = buildCurriculumHtml(title, snapshot);
+    const snapshots = await opts.takeSnapshots();
+    const html = buildCurriculumPublishedHtml(title, snapshots);
 
     opts.setStatus({ kind: "uploading", current: 1, total: 1 });
     progress.changeLine({
