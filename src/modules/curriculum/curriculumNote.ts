@@ -732,6 +732,54 @@ export async function renameCurriculum(
 }
 
 /**
+ * Deep-clone a curriculum document with fresh node and edge IDs so the copy
+ * is independent of the source map.
+ */
+export function cloneCurriculumDocument(
+  doc: CurriculumDocument,
+): CurriculumDocument {
+  const normalized = normalizeCurriculumDocument(doc);
+  const idMap = new Map<string, string>();
+  const nodes: CurriculumNode[] = normalized.nodes.map((node) => {
+    const nextId = newCurriculumNodeId();
+    idMap.set(node.id, nextId);
+    return { ...node, id: nextId };
+  });
+  const edges: CurriculumEdge[] = normalized.edges.map((edge) => ({
+    ...edge,
+    id: newCurriculumNodeId(),
+    from: idMap.get(edge.from) ?? edge.from,
+    to: idMap.get(edge.to) ?? edge.to,
+    ...(edge.fromAnchor ? { fromAnchor: { ...edge.fromAnchor } } : {}),
+    ...(edge.toAnchor ? { toAnchor: { ...edge.toAnchor } } : {}),
+  }));
+  const entryNodeId = normalized.entryNodeId
+    ? idMap.get(normalized.entryNodeId)
+    : undefined;
+  return {
+    version: CURRICULUM_DOCUMENT_VERSION,
+    ...(normalized.description ? { description: normalized.description } : {}),
+    nodes,
+    edges,
+    ...(entryNodeId ? { entryNodeId } : {}),
+  };
+}
+
+export async function duplicateCurriculum(
+  libraryID: number,
+  noteKey: string,
+  newName?: string,
+): Promise<CurriculumRecord | null> {
+  const existing = getCurriculumRecord(libraryID, noteKey);
+  if (!existing) {
+    return null;
+  }
+  const targetName = newName?.trim() || `${existing.name} (Copy)`;
+  const cloned = cloneCurriculumDocument(existing.document);
+  return createCurriculum(libraryID, targetName, cloned);
+}
+
+/**
  * Trash a curriculum note. Other curricula that embed `noteKey` keep their
  * embed node as a missing-target stub until the user removes it.
  */

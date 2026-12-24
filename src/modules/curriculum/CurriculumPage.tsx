@@ -32,6 +32,7 @@ import {
 import type { JSX } from "preact";
 import {
   CodeXml,
+  Copy,
   Download,
   ExternalLink,
   FileText,
@@ -107,6 +108,7 @@ import { getString } from "../../utils/locale";
 import {
   createCurriculum,
   deleteCurriculum,
+  duplicateCurriculum,
   findCurriculaCollection,
   listCurricula,
   mutateCurriculumOptimistic,
@@ -3070,6 +3072,24 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     }
   }, [libraryID, curricula.length, openPicker]);
 
+  const handleDuplicateMap = useCallback(async () => {
+    if (!activeRecord) {
+      return;
+    }
+    const copyName = getString("curriculum-copy-name", {
+      args: { name: activeRecord.name },
+    });
+    const created = await duplicateCurriculum(
+      libraryID,
+      activeRecord.noteKey,
+      copyName,
+    );
+    if (created) {
+      setActiveKey(created.noteKey);
+      setFocusedKey(created.noteKey);
+    }
+  }, [libraryID, activeRecord]);
+
   const handleDeleteNode = useCallback(
     (hostKey: string, nodeId: string) => {
       void mutateCurriculumOptimistic(libraryID, hostKey, (rec) => ({
@@ -3691,6 +3711,15 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
                   }}
                 >
                   <Pencil size={13} />
+                </button>
+                <button
+                  type="button"
+                  className={TOOLBAR_ICON_BUTTON}
+                  title={getString("curriculum-duplicate-map")}
+                  aria-label={getString("curriculum-duplicate-map")}
+                  onClick={() => void handleDuplicateMap()}
+                >
+                  <Copy size={13} />
                 </button>
                 <button
                   type="button"

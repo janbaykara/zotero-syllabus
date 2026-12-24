@@ -39,9 +39,9 @@ In Card and Cover modes, hover over a class in a syllabus or over an item's cove
 
 So you can say that week 3 of one course leads on to a particular reading, or that a reading leads into a specific class of another syllabus. An arrow from one class or item to another class or item is a side connection: it is drawn over the boxes but does not move them into a new column. If the class or item is hidden because its node is collapsed, the arrow is drawn dashed from the node's edge instead. Click **Show all** to see where it attaches.
 
-## Renaming a map
+## Renaming or duplicating a map
 
-Use the pencil icon next to the map menu to rename a map.
+Use the pencil icon next to the map menu to rename a map, or the copy icon next to it to duplicate the active map (with all its nodes, arrows, and anchors) into a new independent copy.
 
 ## Nesting maps
 
