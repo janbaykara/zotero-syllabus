@@ -974,6 +974,7 @@ curriculum-publish-confirm-text = 表紙画像を含むマップのスナップ�
 curriculum-unpublish-title = カリキュラムマップの公開を取り消しますか？
 curriculum-unpublish-confirm = このカリキュラムマップのオンラインコピーを削除しますか？公開リンクは使えなくなります。
 curriculum-unpublish-failed = カリキュラムマップの公開を取り消せませんでした
+curriculum-publish-status-button = 公開リンク
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

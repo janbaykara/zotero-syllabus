@@ -999,6 +999,7 @@ curriculum-publish-confirm-text = Esto sube una instantánea del mapa, incluidas
 curriculum-unpublish-title = ¿Despublicar el mapa curricular?
 curriculum-unpublish-confirm = ¿Eliminar la copia en línea de este mapa curricular? El enlace público dejará de funcionar.
 curriculum-unpublish-failed = No se pudo despublicar el mapa curricular
+curriculum-publish-status-button = Enlace público
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

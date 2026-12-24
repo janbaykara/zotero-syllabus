@@ -997,6 +997,7 @@ curriculum-publish-confirm-text = This uploads a snapshot of the map, including 
 curriculum-unpublish-title = Unpublish curriculum map?
 curriculum-unpublish-confirm = Remove the online copy of this curriculum map? The public link will stop working.
 curriculum-unpublish-failed = Could not unpublish curriculum map
+curriculum-publish-status-button = Public link
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

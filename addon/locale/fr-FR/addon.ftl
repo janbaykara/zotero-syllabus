@@ -999,6 +999,7 @@ curriculum-publish-confirm-text = Cela téléverse un instantané de la carte, y
 curriculum-unpublish-title = Dépublier la carte du cursus ?
 curriculum-unpublish-confirm = Supprimer la copie en ligne de cette carte du cursus ? Le lien public ne fonctionnera plus.
 curriculum-unpublish-failed = Impossible de dépublier la carte du cursus
+curriculum-publish-status-button = Lien public
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

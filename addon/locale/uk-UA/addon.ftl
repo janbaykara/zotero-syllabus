@@ -1014,6 +1014,7 @@ curriculum-publish-confirm-text = Знімок карти, включно з о�
 curriculum-unpublish-title = Скасувати публікацію карти навчальної програми?
 curriculum-unpublish-confirm = Видалити онлайн-копію цієї карти навчальної програми? Загальнодоступне посилання перестане працювати.
 curriculum-unpublish-failed = Не вдалося скасувати публікацію карти навчальної програми
+curriculum-publish-status-button = Публічне посилання
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

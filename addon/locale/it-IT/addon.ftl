@@ -999,6 +999,7 @@ curriculum-publish-confirm-text = Verrà caricata un’istantanea della mappa, c
 curriculum-unpublish-title = Annullare la pubblicazione della mappa del curriculum?
 curriculum-unpublish-confirm = Rimuovere la copia online di questa mappa del curriculum? Il link pubblico smetterà di funzionare.
 curriculum-unpublish-failed = Impossibile annullare la pubblicazione della mappa del curriculum
+curriculum-publish-status-button = Link pubblico
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

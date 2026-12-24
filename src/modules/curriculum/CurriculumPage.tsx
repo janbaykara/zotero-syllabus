@@ -60,7 +60,7 @@ import {
   runCurriculumPublish,
   runCurriculumUnpublish,
 } from "./publishCurriculum";
-import { PublishStatusBanner } from "../PublishStatusBanner";
+import { CurriculumPublishPopover } from "./CurriculumPublishPopover";
 import { copyStringToClipboard } from "../../utils/clipboard";
 import type { CollectionPublishUiStatus } from "../../utils/runCollectionPublish";
 import { GalleryTile } from "../GalleryTile";
@@ -3851,6 +3851,27 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               />
             ) : null}
 
+            <CurriculumPublishPopover
+              status={publishStatus}
+              publishedUrl={publishedUrl}
+              onOpen={(url) => Zotero.launchURL(url)}
+              onCopy={(url) => {
+                copyStringToClipboard(url);
+                new ztoolkit.ProgressWindow(getString("app-name"), {
+                  closeOnClick: true,
+                  closeTime: 2000,
+                })
+                  .createLine({
+                    text: getString("publish-status-copied"),
+                    type: "success",
+                  })
+                  .show();
+              }}
+              onSync={() => void handlePublish({ sync: true })}
+              onUnpublish={() => void handleUnpublish()}
+              onDismissStatus={() => setPublishStatus({ kind: "idle" })}
+            />
+
             {activeRecord ? (
               <button
                 type="button"
@@ -3867,34 +3888,6 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
           </div>
         </div>
       </div>
-
-      {publishStatus.kind !== "idle" || publishedUrl ? (
-        <div
-          className="px-3 py-2 border-b border-neutral-200 dark:border-neutral-800"
-          style={{ flex: "0 0 auto" }}
-        >
-          <PublishStatusBanner
-            status={publishStatus}
-            publishedUrl={publishedUrl}
-            onOpen={(url) => Zotero.launchURL(url)}
-            onCopy={(url) => {
-              copyStringToClipboard(url);
-              new ztoolkit.ProgressWindow(getString("app-name"), {
-                closeOnClick: true,
-                closeTime: 2000,
-              })
-                .createLine({
-                  text: getString("publish-status-copied"),
-                  type: "success",
-                })
-                .show();
-            }}
-            onSync={() => void handlePublish({ sync: true })}
-            onUnpublish={() => void handleUnpublish()}
-            onDismissStatus={() => setPublishStatus({ kind: "idle" })}
-          />
-        </div>
-      ) : null}
 
       {breadcrumbs.length > 1 ? (
         <div

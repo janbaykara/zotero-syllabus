@@ -999,6 +999,7 @@ curriculum-publish-confirm-text = Hiermee wordt een momentopname van de kaart, i
 curriculum-unpublish-title = Publicatie van curriculumkaart intrekken?
 curriculum-unpublish-confirm = De online kopie van deze curriculumkaart verwijderen? De openbare link werkt dan niet meer.
 curriculum-unpublish-failed = Kan publicatie van curriculumkaart niet intrekken
+curriculum-publish-status-button = Openbare link
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

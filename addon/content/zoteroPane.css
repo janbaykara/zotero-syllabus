@@ -3335,6 +3335,20 @@ button.syllabus-personal-order-done-toggle[aria-expanded="false"]
   padding: 0.35rem 0;
 }
 
+.syllabus-curriculum-publish-popover {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  width: min(30rem, 90vw);
+  padding: 0.5rem;
+  border: 1px solid
+    color-mix(in srgb, var(--fill-primary, #111) 16%, transparent);
+  border-radius: 10px;
+  background: var(--material-background, Canvas);
+  box-shadow: 0 10px 28px
+    color-mix(in srgb, var(--fill-primary, #111) 18%, transparent);
+}
+
 .syllabus-save-format-option {
   display: flex;
   align-items: center;

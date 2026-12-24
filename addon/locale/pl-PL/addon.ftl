@@ -1014,6 +1014,7 @@ curriculum-publish-confirm-text = Spowoduje to przesłanie migawki mapy, w tym o
 curriculum-unpublish-title = Cofnąć publikację mapy programu?
 curriculum-unpublish-confirm = Usunąć kopię online tej mapy programu? Publiczny link przestanie działać.
 curriculum-unpublish-failed = Nie udało się cofnąć publikacji mapy programu
+curriculum-publish-status-button = Publiczny link
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

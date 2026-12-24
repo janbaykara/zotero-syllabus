@@ -999,6 +999,7 @@ curriculum-publish-confirm-text = Bu işlem, kapak görselleri dahil haritanın 
 curriculum-unpublish-title = Müfredat haritasının yayını kaldırılsın mı?
 curriculum-unpublish-confirm = Bu müfredat haritasının çevrimiçi kopyası kaldırılsın mı? Herkese açık bağlantı artık çalışmayacak.
 curriculum-unpublish-failed = Müfredat haritasının yayını kaldırılamadı
+curriculum-publish-status-button = Herkese açık bağlantı
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

@@ -999,6 +999,7 @@ curriculum-publish-confirm-text = Thao tác này tải ảnh chụp của bản 
 curriculum-unpublish-title = Hủy xuất bản bản đồ chương trình học?
 curriculum-unpublish-confirm = Xóa bản trực tuyến của bản đồ chương trình học này? Liên kết công khai sẽ ngừng hoạt động.
 curriculum-unpublish-failed = Không thể hủy xuất bản bản đồ chương trình học
+curriculum-publish-status-button = Liên kết công khai
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

@@ -114,6 +114,7 @@ export type FluentMessageId =
   | 'curriculum-select-map'
   | 'curriculum-show-all'
   | 'curriculum-show-all-more'
+  | 'curriculum-publish-status-button'
   | 'curriculum-show-less'
   | 'curriculum-syllabus-badge'
   | 'curriculum-unpublish-confirm'
