@@ -25,6 +25,8 @@ export type OpenTagsBoxPopupOptions = {
    * Used to dismiss an existing host popup before opening another.
    */
   panelClass?: string;
+  /** Open with an empty new-tag row even when the item already has tags. */
+  startNewTag?: boolean;
   /** Called after the popup hides (before the panel is removed). */
   onHidden?: (item: TagsBoxItem) => void;
   /** Document to mount into (default: main window document). */
@@ -136,7 +138,7 @@ export function openTagsBoxPopup(options: OpenTagsBoxPopupOptions): void {
   tagsPopup.addEventListener("popupshown", () => {
     tagsbox.open = true;
     tagsbox.collapsible = false;
-    if (tagsbox.count === 0) {
+    if (tagsbox.count === 0 || options.startNewTag) {
       tagsbox.newTag();
     }
   });

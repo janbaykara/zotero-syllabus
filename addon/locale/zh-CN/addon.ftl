@@ -104,6 +104,10 @@ feature-announcement-curriculum-desc =
     Connect your collections into a branching reading graph — arrows say what to read next, and maps can nest inside each other. Track progress as you go. Turn it on to add a Curriculum button to the top bar; you can change this anytime in Preferences.
 feature-announcement-enable = Turn on
 feature-announcement-dismiss = Not now
+feature-announcement-kanban-board-title = New: Board view in Gallery
+feature-announcement-kanban-board-desc =
+    Organize any collection as a Kanban board with columns by tags or subcollections. Drag items between columns to retag or move them, reorder columns by dragging their headers, and hide columns you don’t need. Switch to Board from the Gallery view menu.
+feature-announcement-got-it = Got it
 userGuide-collection-title = 从分类开始
 userGuide-collection-desc =
     教学大纲建立在分类上。我们将打开一个“Syllabus Tour”练习分类，并放入几篇示例阅读。
@@ -455,6 +459,32 @@ gallery-preview-none-heading = 无预览
 gallery-annotations-show-empty = 显示无批注的条目
 gallery-layout-magazine = 预览
 gallery-layout-magazine-title = 封面与摘录预览
+gallery-layout-board = Board
+gallery-layout-board-title = Kanban board: drag items between columns
+gallery-board-unsorted = Unsorted
+gallery-board-columns = Columns
+gallery-board-columns-tags = Tags
+gallery-board-columns-tags-title = One column per tag. Dragging an item swaps its column tag.
+gallery-board-columns-subcollections = Subcollections
+gallery-board-columns-subcollections-title = One column per subcollection. Dragging an item moves it there.
+gallery-board-columns-subcollections-hint = Each subcollection of this collection is a column. Use “Add column” on the board to create another.
+gallery-board-add-column = Add column
+gallery-board-add-subcollection-placeholder = New subcollection name
+gallery-board-remove-column = Remove column
+gallery-board-column-actions = Column options
+gallery-board-hide-column = Hide column
+gallery-board-hidden-columns = Hidden columns
+gallery-board-show-column = Show column
+gallery-board-move-left = Move column left
+gallery-board-move-right = Move column right
+gallery-board-drop-here = Drop items here
+gallery-board-empty-setup = Add a column for each stage, such as “To read”, “Reading” and “Done”. Dragging an item into a column gives it that tag.
+gallery-board-empty-setup-subcollections = This collection has no subcollections yet. Add a column to create one; dragging an item into it moves the item there.
+gallery-board-count =
+    { $count ->
+        [one] 1 item
+       *[other] { $count } items
+    }
 gallery-menu-packing = 排布
 gallery-packing-vertical = 纵向
 gallery-packing-vertical-title = 封面与摘要的阅读列表

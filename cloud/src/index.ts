@@ -255,7 +255,9 @@ function wantsHtmlRedirect(request: Request, pathname: string): boolean {
   if (pathname.includes("/files/") || NON_HTML_ASSET_RE.test(pathname)) {
     return false;
   }
-  const secFetchDest = (request.headers.get("sec-fetch-dest") || "").toLowerCase();
+  const secFetchDest = (
+    request.headers.get("sec-fetch-dest") || ""
+  ).toLowerCase();
   if (secFetchDest === "document") return true;
   const accept = (request.headers.get("accept") || "").toLowerCase();
   return accept.includes("text/html");

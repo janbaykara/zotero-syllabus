@@ -72,6 +72,7 @@ export const PLUGIN_PREF_DEFAULTS: {
   galleryIncludeAutomaticTags: false,
   galleryShowNotes: true,
   defaultGallerySeparateDone: true,
+  defaultGalleryBoardLanes: "",
   syllabusShowClassNotes: true,
   magazineTypeSize: "small",
   magazinePacking: "packed",

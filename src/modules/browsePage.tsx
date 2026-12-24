@@ -1,4 +1,4 @@
-import { useCallback, useState } from "preact/hooks";
+import { useCallback, useRef, useState } from "preact/hooks";
 import type { ComponentChildren, JSX } from "preact";
 import { twMerge } from "tailwind-merge";
 import { Maximize2, Rows2, Rows3 } from "lucide-preact";
@@ -223,16 +223,108 @@ export function shouldClearSelectionOnPointer(event: Event): boolean {
   return true;
 }
 
-export function useItemIdentifierSelection() {
+export type SelectionClickKind = "single" | "toggle" | "range";
+
+/** Cmd on macOS / Ctrl elsewhere toggles; Shift extends a range. */
+export function selectionClickKind(
+  e: { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean } | undefined,
+  isMac: boolean,
+): SelectionClickKind {
+  if (e?.shiftKey) {
+    return "range";
+  }
+  if (isMac ? e?.metaKey : e?.ctrlKey) {
+    return "toggle";
+  }
+  return "single";
+}
+
+/**
+ * Ids from `anchor` to `target` inclusive, in display order. Falls back to
+ * just the target when either end is not on screen.
+ */
+export function selectionRange(
+  orderedIds: readonly number[],
+  anchorId: number | null,
+  targetId: number,
+): number[] {
+  const to = orderedIds.indexOf(targetId);
+  const from = anchorId == null ? -1 : orderedIds.indexOf(anchorId);
+  if (to < 0 || from < 0) {
+    return [targetId];
+  }
+  const [start, end] = from <= to ? [from, to] : [to, from];
+  return orderedIds.slice(start, end + 1);
+}
+
+export type ItemSelectionOptions = {
+  /**
+   * Standard list selection: Cmd/Ctrl-click toggles, Shift-click selects the
+   * range from the last clicked item. Needs `getOrderedItemIds` for ranges.
+   * Off: Shift-click toggles (legacy behaviour on Syllabus / Home pages).
+   */
+  standardModifiers?: boolean;
+  /** Item ids in on-screen order. */
+  getOrderedItemIds?: () => number[];
+};
+
+export function useItemIdentifierSelection(options: ItemSelectionOptions = {}) {
+  const { standardModifiers = false, getOrderedItemIds } = options;
   const selectedItemIds = useZoteroSelectedItemIds();
   const [selectedIdentifiers, setSelectedIdentifiers] = useState<Set<string>>(
     new Set(),
   );
+  const anchorRef = useRef<number | null>(null);
+  const getOrderedRef = useRef(getOrderedItemIds);
+  getOrderedRef.current = getOrderedItemIds;
 
   const clearSelection = useCallback(() => {
     setSelectedIdentifiers(new Set());
+    anchorRef.current = null;
     clearZoteroItemSelection();
   }, []);
+
+  const handleStandardClick = useCallback(
+    (item: Zotero.Item, e?: JSX.TargetedMouseEvent<HTMLElement>) => {
+      const kind = selectionClickKind(e, Zotero.isMac);
+      const current = new Set(selectedItemIds ?? []);
+      let next: number[];
+      if (kind === "range") {
+        // Keyboard nav selects through Zotero directly — fall back to that.
+        const anchor =
+          anchorRef.current != null && current.has(anchorRef.current)
+            ? anchorRef.current
+            : (selectedItemIds?.[0] ?? null);
+        anchorRef.current = anchor;
+        next = selectionRange(getOrderedRef.current?.() ?? [], anchor, item.id);
+      } else if (kind === "toggle") {
+        if (current.has(item.id)) {
+          current.delete(item.id);
+        } else {
+          current.add(item.id);
+        }
+        next = [...current];
+        anchorRef.current = item.id;
+      } else {
+        next = [item.id];
+        anchorRef.current = item.id;
+      }
+      setSelectedIdentifiers(new Set(next.map((id) => `item:${id}`)));
+      try {
+        const pane = ztoolkit.getGlobal("ZoteroPane");
+        if (next.length === 0) {
+          clearZoteroItemSelection();
+        } else if (next.length === 1) {
+          pane.selectItem(next[0]);
+        } else {
+          pane.selectItems(next);
+        }
+      } catch (err) {
+        ztoolkit.log("Error selecting items:", err);
+      }
+    },
+    [selectedItemIds],
+  );
 
   const handleIdentifierClick = useCallback(
     (
@@ -240,6 +332,10 @@ export function useItemIdentifierSelection() {
       _assignmentId: string | undefined,
       e?: JSX.TargetedMouseEvent<HTMLElement>,
     ) => {
+      if (standardModifiers) {
+        handleStandardClick(item, e);
+        return;
+      }
       const identifier = `item:${item.id}`;
 
       setSelectedIdentifiers((prev) => {
@@ -281,7 +377,7 @@ export function useItemIdentifierSelection() {
         ztoolkit.log("Error selecting item:", err);
       }
     },
-    [selectedItemIds],
+    [handleStandardClick, selectedItemIds, standardModifiers],
   );
 
   return {
@@ -376,10 +472,12 @@ export function SlimSyllabusItemCard({
   onContextMenu,
   showGalleryNote = false,
   readerMode = false,
+  compactAttachments = false,
 }: {
   item: Zotero.Item;
   collectionId: number;
   keyPrefix: string;
+  compactAttachments?: boolean;
   density: ItemDensity;
   selectedIdentifiers: Set<string>;
   selectedItemIds: number[] | null;
@@ -412,6 +510,7 @@ export function SlimSyllabusItemCard({
         onContextMenu={onContextMenu}
         isZoteroSelected={selectedItemIds?.includes(item.id) || false}
         isIdentifierSelected={selectedIdentifiers.has(`item:${item.id}`)}
+        compactAttachments={compactAttachments}
       />
     </PersonalOrderCaptureItem>
   );

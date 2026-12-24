@@ -18,7 +18,7 @@ Gallery and syllabus on the same collection are independent slots. Class-folder 
 ## Per-view (Save as default)
 
 - **Pane shown** (`collectionViewModes`) — per collection / special row. No globe (no global default pane). Class folders with no saved mode inherit the parent.
-- **Gallery:** layout, sort, group, magazine packing, card density, quote order, colour filter, show items without annotations
+- **Gallery:** layout, sort, group, magazine packing, card density, quote order, colour filter, show items without annotations, Board columns (`galleryBoardLanes` / `defaultGalleryBoardLanes`; collection ids only)
 - **Syllabus / Reading Schedule:** layout, magazine packing, density, reader-mode checkboxes, quote order, colour filter, show items without annotations, further-reading sort
 
 Colour-filter and batch-recolour swatches show [Highlight Descriptions](https://github.com/paulMrG2/zotero-highlight-descriptions) names when that plugin is installed (`extensions.highlightdescriptions.color_*`); otherwise they stay colour-only with hex tooltips. Implementation: [TECHNICAL.md — Highlight Descriptions](TECHNICAL.md#highlight-descriptions).

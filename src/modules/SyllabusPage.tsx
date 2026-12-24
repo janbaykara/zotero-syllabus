@@ -110,7 +110,7 @@ import {
 } from "./readingScheduleCollection";
 import { useSyllabusDocumentGeneration } from "./react-zotero-sync/collectionDocument";
 import { SyllabusViewMenu } from "./SyllabusViewMenu";
-import { useGalleryLayout } from "./galleryLayout";
+import { itemsLayout, useGalleryLayout } from "./galleryLayout";
 import { useMagazinePacking } from "./magazinePacking";
 import { useShowItemsWithoutAnnotations } from "./showItemsWithoutAnnotations";
 import { useShowClassNotes } from "./showClassNotes";
@@ -530,7 +530,7 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
     useGalleryLayout(displayViewKey);
   const [magazinePacking, setMagazinePacking, magazinePackingGlobal] =
     useMagazinePacking(displayViewKey);
-  const effectiveLayout = isLocked ? browseLayout : "card";
+  const effectiveLayout = isLocked ? itemsLayout(browseLayout) : "card";
   const isAnnotationsLayout = isLocked && effectiveLayout === "annotations";
   const [showItemsWithoutAnnotations] =
     useShowItemsWithoutAnnotations(displayViewKey);

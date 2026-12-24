@@ -13,6 +13,7 @@ Turn each surface on or off: Syllabus, Gallery, Home, Reading Schedule, Annotati
 
 - Default **density** for card layouts
 - Default **Gallery** layout (used when a collection has not set its own)
+- Default **Board columns** — comma-separated tags used as [Kanban board](/zotero-syllabus/how-to/kanban-board/) columns in collections that have not chosen their own
 - Quote-copy options shared with Annotation Feed (Markdown blockquotes, Pandoc cite keys)
 
 ## Reading Schedule collection

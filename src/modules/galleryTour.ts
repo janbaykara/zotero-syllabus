@@ -100,6 +100,9 @@ function appendChoiceButtons(
   row.style.width = "100%";
   row.style.alignItems = "stretch";
   for (const mode of GALLERY_LAYOUT_MODES) {
+    if (mode === "board") {
+      continue;
+    }
     const button = doc.createElement("button");
     button.type = "button";
     button.textContent = getString(

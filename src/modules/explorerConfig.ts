@@ -9,6 +9,7 @@ import {
   GALLERY_LAYOUT_MODES,
   coerceGalleryLayout,
   type GalleryLayout,
+  type ItemsLayout,
 } from "./galleryLayout";
 import {
   coerceGalleryGroupBy,
@@ -168,13 +169,14 @@ export function defaultLayoutForShelfType(
 }
 
 /** Gallery-only layouts that do not apply to Explorer shelves. */
-const EXPLORER_SHELF_LAYOUTS = GALLERY_LAYOUT_MODES.filter(
-  (mode) => mode !== "annotations",
-);
+const EXPLORER_SHELF_LAYOUTS: readonly ItemsLayout[] =
+  GALLERY_LAYOUT_MODES.filter(
+    (mode): mode is ItemsLayout => mode !== "annotations" && mode !== "board",
+  );
 
 export function layoutsForExplorerShelf(
   type: ExplorerShelfType,
-): readonly GalleryLayout[] {
+): readonly ItemsLayout[] {
   switch (type) {
     case "pinned":
     case "watch-now":
@@ -197,7 +199,9 @@ function resolveShelfLayout(
   if (allowed.length === 0) {
     return defaultLayoutForShelfType(type);
   }
-  return allowed.includes(layout) ? layout : allowed[0];
+  return (allowed as readonly GalleryLayout[]).includes(layout)
+    ? layout
+    : allowed[0];
 }
 
 export function defaultExplorerShelves(): ExplorerShelf[] {

@@ -67,7 +67,7 @@ import {
 import { useSyllabi } from "./react-zotero-sync/useSyllabi";
 import { openZoteroItemContextMenu } from "../utils/itemContextMenu";
 import type { FluentMessageId } from "../../typings/i10n";
-import type { GalleryLayout } from "./galleryLayout";
+import type { GalleryLayout, ItemsLayout } from "./galleryLayout";
 import type { GalleryGroupBy } from "./galleryGroupBy";
 import type { GallerySortBy } from "./gallerySort";
 import { GalleryTile } from "./GalleryPage";
@@ -260,21 +260,21 @@ function moveCatalogItem(
   return next;
 }
 
-const LAYOUT_LABEL_IDS: Record<GalleryLayout, FluentMessageId> = {
+const LAYOUT_LABEL_IDS: Record<ItemsLayout, FluentMessageId> = {
   cover: "gallery-layout-cover",
   magazine: "gallery-layout-magazine",
   card: "gallery-layout-card",
   annotations: "gallery-layout-annotations",
 };
 
-const LAYOUT_TITLE_IDS: Record<GalleryLayout, FluentMessageId> = {
+const LAYOUT_TITLE_IDS: Record<ItemsLayout, FluentMessageId> = {
   cover: "gallery-layout-cover-title",
   magazine: "gallery-layout-magazine-title",
   card: "gallery-layout-card-title",
   annotations: "gallery-layout-annotations-title",
 };
 
-const LAYOUT_ICONS: Record<GalleryLayout, typeof Image> = {
+const LAYOUT_ICONS: Record<ItemsLayout, typeof Image> = {
   card: LayoutList,
   cover: Image,
   annotations: Highlighter,
@@ -368,7 +368,9 @@ function explorerShelfLayout(shelf: ExplorerShelf): GalleryLayout {
   if (allowed.length === 0) {
     return shelf.layout;
   }
-  return allowed.includes(shelf.layout) ? shelf.layout : allowed[0];
+  return (allowed as readonly GalleryLayout[]).includes(shelf.layout)
+    ? shelf.layout
+    : allowed[0];
 }
 
 function useExplorerPopover(

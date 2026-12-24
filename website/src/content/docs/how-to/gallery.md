@@ -11,7 +11,7 @@ Covers come from attached images, EPUB/PDF art, ISBN lookups, or type-specific p
 
 Open **View options** from the `(view / sort / group)` control in the header. Choices are stored per collection. The globe button (**Save as default**) copies the current choice to collections that have not set their own. When you group items, a pill strip under the title jumps to each section.
 
-Click a cover or card to select it in Zotero; double-click opens the best attachment.
+Click a cover or card to select it in Zotero; double-click opens the best attachment. **⌘-click** (macOS) or **Ctrl-click** (Windows / Linux) adds or removes an item from the selection, and **Shift-click** selects a range. Drag any selected item to move the whole selection.
 
 Under the title you can **Add a description…** — a short blurb for the reading list. It is stored on the collection’s Personal Reading Order note (not the Syllabus note) and appears at the top of Gallery exports and published gallery pages. If you later turn the collection into a syllabus, that blurb is copied onto the Syllabus description when the syllabus is created.
 
@@ -23,6 +23,7 @@ An empty collection shows a **Start a reading list** prompt with a short how-to 
 - **Card** — reading cards (title, creators, notes) in a narrower column. **Density** (Row / Standard / Expanded) is available in this mode.
 - **Preview** — covers with excerpt blurbs beside them, using the same layout as Annotations. Items without a preview sit in a horizontal cover row.
 - **Annotations** — covers with every highlight and note on the item. **Quotes** orders those excerpts by location in the document or by date added. Check **Show items with no annotations** to keep items without highlights in the list.
+- **Board** — Kanban columns by tag or subcollection; drag cards between columns and reorder them within one. Collections only. See [Kanban board](/zotero-syllabus/how-to/kanban-board/).
 
 ## Sort
 

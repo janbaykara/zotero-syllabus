@@ -15,6 +15,11 @@ import {
 } from "../utils/publishAuth";
 import { confirmPrompt } from "../utils/window";
 import { refreshOptionalFeatureChrome } from "./optionalFeatures";
+import {
+  getDefaultBoardLanes,
+  parseBoardTagList,
+  setDefaultBoardLanes,
+} from "./galleryBoardLanes";
 
 type PrefKey = Parameters<typeof getPrefValue>[0];
 
@@ -47,6 +52,7 @@ async function updatePrefsUI() {
   if (!win) return;
   ztoolkit.log("Preference window loaded");
   syncWpmInput(win);
+  syncBoardTagsInput(win);
   void updatePublishStorageRow(win);
 }
 
@@ -141,6 +147,18 @@ function syncWpmInput(win: Window) {
   input.value = String(Number.isFinite(wpm) && wpm > 0 ? wpm : 220);
 }
 
+function boardTagsInput(win: Window): HTMLInputElement | null {
+  return win.document.getElementById(
+    `zotero-prefpane-${config.addonRef}-defaultBoardTags`,
+  ) as HTMLInputElement | null;
+}
+
+function syncBoardTagsInput(win: Window) {
+  const input = boardTagsInput(win);
+  if (!input) return;
+  input.value = getDefaultBoardLanes().tags.join(", ");
+}
+
 function bindPrefEvents() {
   const win = addon.data.prefs?.window;
   if (!win) return;
@@ -163,6 +181,19 @@ function bindPrefEvents() {
     };
     wpmInput.addEventListener("change", commit);
     wpmInput.addEventListener("blur", commit);
+  }
+
+  const boardInput = boardTagsInput(win);
+  if (boardInput && !boardInput.dataset.syllabusBound) {
+    boardInput.dataset.syllabusBound = "1";
+    const commit = () => {
+      setDefaultBoardLanes({
+        ...getDefaultBoardLanes(),
+        tags: parseBoardTagList(boardInput.value),
+      });
+      syncBoardTagsInput(win);
+    };
+    boardInput.addEventListener("change", commit);
   }
 
   bindLaunchLink(
@@ -231,6 +262,7 @@ async function handleResetPlugin() {
 
   if (prefsWin) {
     syncWpmInput(prefsWin);
+    syncBoardTagsInput(prefsWin);
     syncBoundControls(prefsWin);
   }
 

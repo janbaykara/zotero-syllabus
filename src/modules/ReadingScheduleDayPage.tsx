@@ -23,7 +23,7 @@ import {
   filterSyllabiByLibrary,
 } from "./classReadings";
 import { getString, getUiDir } from "../utils/locale";
-import { useGalleryLayout } from "./galleryLayout";
+import { itemsLayout, useGalleryLayout } from "./galleryLayout";
 import { useMagazinePacking } from "./magazinePacking";
 import { GalleryViewportProvider } from "./galleryVisibility";
 import { READING_SCHEDULE_VIEW_KEY } from "../utils/viewScope";
@@ -57,7 +57,8 @@ export function ReadingScheduleDayPage({
   collectionId: number;
 }) {
   const [density] = useItemDensity(READING_SCHEDULE_LAYOUT_KEY);
-  const [layout] = useGalleryLayout(READING_SCHEDULE_LAYOUT_KEY);
+  const [storedLayout] = useGalleryLayout(READING_SCHEDULE_LAYOUT_KEY);
+  const layout = itemsLayout(storedLayout);
   const [magazinePacking] = useMagazinePacking(READING_SCHEDULE_LAYOUT_KEY);
   const pageRef = useRef<HTMLDivElement>(null);
   const allSyllabi = useSyllabi();

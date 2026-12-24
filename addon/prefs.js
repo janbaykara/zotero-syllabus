@@ -37,6 +37,7 @@ pref("galleryShowItemsWithoutAnnotations", true);
 pref("galleryIncludeAutomaticTags", false);
 pref("galleryShowNotes", true);
 pref("defaultGallerySeparateDone", true);
+pref("defaultGalleryBoardLanes", "");
 pref("syllabusShowClassNotes", true);
 pref("magazineTypeSize", "small");
 pref("magazinePacking", "packed");

@@ -170,14 +170,21 @@ export class DropIndicatorPlugin extends CorePlugin<
       let paintEl = el;
       let targetId = target.id;
       // “After this” and “before next” are the same gap. Always paint on the
-      // later host as `before` so CSS half-gap math can’t draw two lines.
+      // later host as `before` so CSS half-gap math can’t draw two lines—unless
+      // the next host is the dragged source itself (or excluded by canIndicate),
+      // in which case painting on it would move the line with the dragged item.
       if (edge === "after") {
         const next = nextSortableInGroup(manager, {
           id: target.id,
           sortable,
         });
         const nextEl = next ? elementOfSortable(next) : undefined;
-        if (next && nextEl) {
+        const canUseNext =
+          next &&
+          nextEl &&
+          next.id !== source.id &&
+          (!can || can({ source, target: next.droppable }));
+        if (canUseNext) {
           edge = "before";
           paintEl = nextEl;
           targetId = next.id;

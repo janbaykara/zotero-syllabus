@@ -11,6 +11,7 @@ import { twMerge } from "tailwind-merge";
 import {
   ArrowDownAZ,
   BookOpen,
+  Kanban,
   Calendar,
   CalendarPlus,
   Folder,
@@ -105,10 +106,17 @@ import {
   openZoteroItemContextMenu,
 } from "../utils/itemContextMenu";
 import {
+  itemsLayout,
   useGalleryLayout,
   type GalleryGlobalSetting,
   type GalleryLayout,
 } from "./galleryLayout";
+import {
+  useGalleryBoardLanes,
+  type BoardLaneSource,
+  type BoardLanesConfig,
+} from "./galleryBoardLanes";
+import { GalleryBoard, GalleryBoardColumnsControl } from "./GalleryBoard";
 import { useMagazinePacking, type MagazinePacking } from "./magazinePacking";
 import { useViewQuoteOrder } from "./myAnnotationsPrefs";
 import { useShowItemsWithoutAnnotations } from "./showItemsWithoutAnnotations";
@@ -162,6 +170,7 @@ import {
 import { TextInput } from "./syllabusInputs";
 import { pinnedGenerationAtom } from "./react-zotero-sync/pinned";
 import { useReaderMode } from "./react-zotero-sync/readerMode";
+import { FEATURE_FLAG } from "./featureFlags";
 import { isOptionalFeatureEnabled } from "./optionalFeatures";
 import { getPinnedItemOrderKeys, setPinnedItemOrderKeys } from "./pinned";
 import { isManagedPinnedCollection } from "./readingScheduleCollection";
@@ -203,6 +212,8 @@ export type GalleryPageProps = {
   /** Optional intro under the title bar for special galleries. */
   header?: ComponentChildren;
 };
+
+const EMPTY_DONE_KEYS: ReadonlySet<string> = new Set();
 
 export function GalleryPage({
   viewKey,
@@ -293,11 +304,21 @@ export function GalleryPage({
     }
     return collectionLibraryIsEditable(getCachedCollectionById(collectionId));
   }, [isCollectionScope, collectionId]);
-  const [layout, setLayout, layoutGlobal] = useGalleryLayout(viewKey);
+  const [storedLayout, setLayout, layoutGlobal] = useGalleryLayout(viewKey);
   const [syllabusMetadata] = useZoteroSyllabusMetadata(collectionIdOrZero);
   // Class folders already mirror syllabus structure — don't also group by them.
   const allowSubcollections =
     isCollectionScope && !shouldCreateSubcollections(syllabusMetadata);
+  /** Board needs a collection to write tags / membership against. */
+  const boardMode =
+    storedLayout === "board" && isCollectionScope && collectionId != null;
+  /** Board cards and options drop reader-mode checkboxes when the flag is on. */
+  const boardCheckboxesHidden = boardMode && FEATURE_FLAG.HIDE_BOARD_CHECKBOXES;
+  const layout = itemsLayout(storedLayout);
+  const [boardLanes, setBoardLanes, boardLanesGlobal] = useGalleryBoardLanes(
+    viewKey,
+    allowSubcollections,
+  );
   const [groupBy, setGroupBy, groupByGlobal] = useGalleryGroupBy(viewKey, {
     subcollections: allowSubcollections,
     magazine: layout === "magazine",
@@ -350,7 +371,7 @@ export function GalleryPage({
   const [separateDone, setSeparateDone, separateDoneGlobal] =
     useGallerySeparateDone(viewKey);
   const doneKeys = usePersonalReadingDoneKeys(
-    separateDone ? collectionId : null,
+    separateDone || boardMode ? collectionId : null,
   );
   const doneKeySet = useMemo(() => new Set(doneKeys), [doneKeys]);
   const commitReadingOrder = useCallback(
@@ -436,13 +457,25 @@ export function GalleryPage({
     syllabusMetadata,
     0,
   );
+  const pageRef = useRef<HTMLDivElement>(null);
+  const getOrderedItemIds = useCallback((): number[] => {
+    const container = pageRef.current;
+    if (!container) {
+      return [];
+    }
+    return getGalleryNavElements(container)
+      .map((el) => Number(el.dataset.itemId))
+      .filter((id) => Number.isFinite(id) && id > 0);
+  }, []);
   const {
     selectedIdentifiers,
     selectedItemIds,
     handleIdentifierClick,
     clearSelection,
-  } = useItemIdentifierSelection();
-  const pageRef = useRef<HTMLDivElement>(null);
+  } = useItemIdentifierSelection({
+    standardModifiers: true,
+    getOrderedItemIds,
+  });
   const stickyRef = useRef<HTMLDivElement>(null);
   const pillsRef = useRef<HTMLElement>(null);
   const navStateRef = useRef({
@@ -694,7 +727,7 @@ export function GalleryPage({
   const splittingDone = doneFlatItems.length > 0;
 
   const navGroups = useMemo((): GalleryNavGroup[] => {
-    if (preferPersonalSort || effectiveGroupBy === "none") {
+    if (boardMode || preferPersonalSort || effectiveGroupBy === "none") {
       return [];
     }
     if (effectiveGroupBy === "type") {
@@ -752,6 +785,7 @@ export function GalleryPage({
     }
     return [];
   }, [
+    boardMode,
     effectiveGroupBy,
     preferPersonalSort,
     visibleCreatorGroups,
@@ -860,13 +894,9 @@ export function GalleryPage({
 
   const handleClick = useCallback(
     (item: Zotero.Item, e: JSX.TargetedMouseEvent<HTMLElement>) => {
-      if (e.shiftKey) {
-        handleIdentifierClick(item, undefined, e);
-        return;
-      }
-      selectGalleryItem(item);
+      handleIdentifierClick(item, undefined, e);
     },
-    [handleIdentifierClick, selectGalleryItem],
+    [handleIdentifierClick],
   );
 
   const handleDoubleClick = useCallback((item: Zotero.Item) => {
@@ -1060,7 +1090,14 @@ export function GalleryPage({
     for (const el of els) {
       el.tabIndex = el === tabStop ? 0 : -1;
     }
-  }, [selectedItemIds, layout, effectiveGroupBy, syllabusItems, splittingDone]);
+  }, [
+    selectedItemIds,
+    layout,
+    boardMode,
+    effectiveGroupBy,
+    syllabusItems,
+    splittingDone,
+  ]);
 
   const readerChromeForItems = (
     items: Zotero.Item[],
@@ -1313,14 +1350,81 @@ export function GalleryPage({
     );
   };
 
-  const isAnnotationsLayout = layout === "annotations";
+  const sortBoardItems = useCallback(
+    (items: Zotero.Item[]) => sortItems(uniqueItems(items), sortBy),
+    [sortBy],
+  );
+  const boardItems = useMemo(
+    () =>
+      sortBoardItems(visibleFlatItems.filter((item) => !isClassNoteItem(item))),
+    [sortBoardItems, visibleFlatItems],
+  );
+
+  const renderAddItemsButton = (className?: string) => (
+    <AddReadingButton
+      className={className}
+      label={getString("gallery-add-items")}
+      title={getString("gallery-add-readings-aria")}
+      ariaLabel={getString("gallery-add-readings-aria")}
+      onClick={handleAddItems}
+    />
+  );
+
+  const renderBoardBody = () => {
+    if (collectionId == null) {
+      return null;
+    }
+    if (showReadingListEmpty && boardLanes.source === "tags") {
+      return readingListEmptyState;
+    }
+    return (
+      <GalleryBoard
+        collectionId={collectionId}
+        libraryID={libraryID}
+        lanesConfig={boardLanes}
+        onLanesConfig={setBoardLanes}
+        items={boardItems}
+        subcollectionRoot={subcollectionRoot}
+        resolveItems={resolveSubcollectionItems}
+        sortItems={sortBoardItems}
+        doneKeys={
+          readerMode && !boardCheckboxesHidden ? doneKeySet : EMPTY_DONE_KEYS
+        }
+        editable={canAddReading}
+        selectedItemIds={selectedItemIds}
+        renderCard={(item: Zotero.Item) => (
+          <SlimSyllabusItemCard
+            item={item}
+            collectionId={collectionIdOrZero}
+            keyPrefix="board"
+            density={density}
+            compactAttachments
+            readerMode={readerMode && !boardCheckboxesHidden}
+            showGalleryNote={showGalleryNotes}
+            selectedIdentifiers={selectedIdentifiers}
+            selectedItemIds={selectedItemIds}
+            onIdentifierClick={handleIdentifierClick}
+            onContextMenu={handleContextMenu}
+          />
+        )}
+        footer={
+          canAddReading && !showReadingListEmpty
+            ? renderAddItemsButton()
+            : undefined
+        }
+      />
+    );
+  };
+
+  const isAnnotationsLayout = !boardMode && layout === "annotations";
 
   const page = (
     <div
       className={twMerge(
         "syllabus-page h-full flex flex-col min-h-0 overflow-hidden bg-background focus:outline-none relative",
-        layout === "card" && "syllabus-gallery-layout-card",
-        layout === "magazine" && "syllabus-magazine-page",
+        boardMode && "syllabus-gallery-layout-board",
+        !boardMode && layout === "card" && "syllabus-gallery-layout-card",
+        !boardMode && layout === "magazine" && "syllabus-magazine-page",
         isAnnotationsLayout && "syllabus-gallery-annotations-page",
         density !== "expanded" && `density-${density}`,
         fileDrop.isDraggingFile && "file-drag-over",
@@ -1335,10 +1439,10 @@ export function GalleryPage({
       <div
         ref={pageRef}
         tabIndex={-1}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden focus:outline-none"
+        className="syllabus-gallery-scroller flex-1 min-h-0 overflow-y-auto overflow-x-hidden focus:outline-none"
       >
         <OsFileDropOverlay visible={fileDrop.isDraggingFile} />
-        <div className="pb-10">
+        <div className="syllabus-gallery-scroll-content pb-10">
           <div
             ref={stickyRef}
             className={twMerge(
@@ -1358,7 +1462,7 @@ export function GalleryPage({
                 showPersonalOrderSort={
                   isCollectionScope && personalOrderAvailable
                 }
-                showCheckboxes={isCollectionScope}
+                showCheckboxes={isCollectionScope && !boardCheckboxesHidden}
                 readerMode={readerMode}
                 onReaderMode={setReaderMode}
                 readerModeGlobal={readerModeGlobal}
@@ -1373,9 +1477,13 @@ export function GalleryPage({
                 sortBy={sortBy}
                 onSortBy={setSortBy}
                 sortByGlobal={sortByGlobal}
-                layout={layout}
+                layout={boardMode ? "board" : layout}
                 onLayout={setLayout}
                 layoutGlobal={layoutGlobal}
+                showBoardLayout={isCollectionScope && collectionId != null}
+                boardLanes={boardLanes}
+                onBoardLanes={setBoardLanes}
+                boardLanesGlobal={boardLanesGlobal}
                 magazinePacking={magazinePacking}
                 onMagazinePacking={setMagazinePacking}
                 magazinePackingGlobal={magazinePackingGlobal}
@@ -1437,19 +1545,25 @@ export function GalleryPage({
           <GalleryViewportProvider rootRef={pageRef}>
             <div
               className={twMerge(
-                "pt-4",
+                "syllabus-gallery-body pt-4",
                 // Feed stays in the content measure; the page-level batch bar
                 // is full-width outside this wrapper.
-                layout === "card" ||
-                  layout === "annotations" ||
-                  layout === "magazine"
+                !boardMode &&
+                  (layout === "card" ||
+                    layout === "annotations" ||
+                    layout === "magazine")
                   ? "container-padded"
                   : "px-6",
               )}
             >
-              {personalOrderMode ? renderPersonalOrderBody() : null}
+              {boardMode ? renderBoardBody() : null}
 
-              {!personalOrderMode &&
+              {!boardMode && personalOrderMode
+                ? renderPersonalOrderBody()
+                : null}
+
+              {!boardMode &&
+                !personalOrderMode &&
                 (() => {
                   const browseBody = (
                     <>
@@ -1651,15 +1765,9 @@ export function GalleryPage({
                   );
                 })()}
 
-              {canAddReading && !showReadingListEmpty ? (
-                <AddReadingButton
-                  className="mt-6"
-                  label={getString("gallery-add-items")}
-                  title={getString("gallery-add-readings-aria")}
-                  ariaLabel={getString("gallery-add-readings-aria")}
-                  onClick={handleAddItems}
-                />
-              ) : null}
+              {!boardMode && canAddReading && !showReadingListEmpty
+                ? renderAddItemsButton("mt-6")
+                : null}
             </div>
           </GalleryViewportProvider>
         </div>
@@ -2003,8 +2111,10 @@ function galleryGroupByOptions(): GallerySegmentOption<GalleryGroupBy>[] {
   ];
 }
 
-function galleryLayoutOptions(): GallerySegmentOption<GalleryLayout>[] {
-  return [
+function galleryLayoutOptions(
+  includeBoard: boolean,
+): GallerySegmentOption<GalleryLayout>[] {
+  const options: GallerySegmentOption<GalleryLayout>[] = [
     {
       mode: "card",
       label: getString("gallery-layout-card"),
@@ -2028,6 +2138,32 @@ function galleryLayoutOptions(): GallerySegmentOption<GalleryLayout>[] {
       label: getString("gallery-layout-magazine"),
       title: getString("gallery-layout-magazine-title"),
       Icon: Newspaper,
+    },
+  ];
+  if (includeBoard) {
+    options.push({
+      mode: "board",
+      label: getString("gallery-layout-board"),
+      title: getString("gallery-layout-board-title"),
+      Icon: Kanban,
+    });
+  }
+  return options;
+}
+
+function galleryBoardSourceOptions(): GallerySegmentOption<BoardLaneSource>[] {
+  return [
+    {
+      mode: "tags",
+      label: getString("gallery-board-columns-tags"),
+      title: getString("gallery-board-columns-tags-title"),
+      Icon: Tags,
+    },
+    {
+      mode: "subcollections",
+      label: getString("gallery-board-columns-subcollections"),
+      title: getString("gallery-board-columns-subcollections-title"),
+      Icon: Folder,
     },
   ];
 }
@@ -2081,6 +2217,10 @@ function GalleryPageHeader({
   layout,
   onLayout,
   layoutGlobal,
+  showBoardLayout = false,
+  boardLanes,
+  onBoardLanes,
+  boardLanesGlobal,
   magazinePacking: _magazinePacking,
   onMagazinePacking: _onMagazinePacking,
   magazinePackingGlobal: _magazinePackingGlobal,
@@ -2129,6 +2269,10 @@ function GalleryPageHeader({
   layout: GalleryLayout;
   onLayout: (mode: GalleryLayout) => void;
   layoutGlobal: GalleryGlobalSetting<GalleryLayout>;
+  showBoardLayout?: boolean;
+  boardLanes: BoardLanesConfig;
+  onBoardLanes: (next: BoardLanesConfig) => void;
+  boardLanesGlobal: GalleryGlobalSetting<BoardLanesConfig>;
   magazinePacking: MagazinePacking;
   onMagazinePacking: (packing: MagazinePacking) => void;
   magazinePackingGlobal: GalleryGlobalSetting<MagazinePacking>;
@@ -2213,7 +2357,8 @@ function GalleryPageHeader({
     };
   }, [menuOpen, tourPinned]);
 
-  const layoutOptions = galleryLayoutOptions();
+  const layoutOptions = galleryLayoutOptions(showBoardLayout);
+  const isBoard = layout === "board";
   const sortOptions = gallerySortOptions(showPersonalOrderSort);
   const quoteOrderOptions = galleryQuoteOrderOptions();
   const [quoteOrder, setQuoteOrder, quoteOrderGlobal] =
@@ -2235,7 +2380,9 @@ function GalleryPageHeader({
   });
   const layoutOption = currentGalleryOption(layoutOptions, layout);
   const sortOption = currentGalleryOption(sortOptions, sortBy);
-  const groupOption = currentGalleryOption(groupByOptions, groupBy);
+  const groupOption = isBoard
+    ? currentGalleryOption(galleryBoardSourceOptions(), boardLanes.source)
+    : currentGalleryOption(groupByOptions, groupBy);
   const LayoutIcon = layoutOption.Icon;
   const SortIcon = sortOption.Icon;
   const GroupIcon = groupOption.Icon;
@@ -2311,16 +2458,18 @@ function GalleryPageHeader({
                     options={sortOptions}
                     globalSetting={sortByGlobal}
                   />
-                  <GallerySegmentedControl
-                    label={getString("gallery-menu-group")}
-                    ariaLabel={getString("gallery-menu-group")}
-                    value={groupBy}
-                    onChange={onGroupBy}
-                    options={groupByOptions}
-                    tourPrefix="gallery-group"
-                    globalSetting={groupByGlobal}
-                  />
-                  {groupBy === "tags" || groupBy === "auto" ? (
+                  {isBoard ? null : (
+                    <GallerySegmentedControl
+                      label={getString("gallery-menu-group")}
+                      ariaLabel={getString("gallery-menu-group")}
+                      value={groupBy}
+                      onChange={onGroupBy}
+                      options={groupByOptions}
+                      tourPrefix="gallery-group"
+                      globalSetting={groupByGlobal}
+                    />
+                  )}
+                  {!isBoard && (groupBy === "tags" || groupBy === "auto") ? (
                     <GalleryPrefCheckbox
                       label={getString("gallery-include-automatic-tags")}
                       title={getString("gallery-include-automatic-tags-title")}
@@ -2330,9 +2479,22 @@ function GalleryPageHeader({
                     />
                   ) : null}
                 </div>
-                {layout === "card" || layout === "annotations" ? (
+                {isBoard ? (
                   <div className="syllabus-gallery-toolbar-section">
-                    {layout === "card" ? (
+                    <GalleryBoardColumnsControl
+                      lanes={boardLanes}
+                      onChange={onBoardLanes}
+                      globalSetting={boardLanesGlobal}
+                      showSubcollections={showSubcollections}
+                      libraryID={libraryID}
+                    />
+                  </div>
+                ) : null}
+                {layout === "card" ||
+                layout === "annotations" ||
+                layout === "board" ? (
+                  <div className="syllabus-gallery-toolbar-section">
+                    {layout === "card" || layout === "board" ? (
                       <GallerySegmentedControl
                         label={getString("settings-density")}
                         ariaLabel={getString("settings-density")}

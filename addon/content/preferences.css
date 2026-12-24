@@ -179,6 +179,12 @@
   margin-inline-start: 4px;
 }
 
+.syllabus-pref-board-tags-input {
+  flex: 1;
+  min-width: 12em;
+  margin-inline-start: 4px;
+}
+
 .syllabus-pref-link-button {
   appearance: none;
   font: inherit;

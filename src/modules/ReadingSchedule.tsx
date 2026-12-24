@@ -32,7 +32,7 @@ import { getString, getUiDir } from "../utils/locale";
 import { openItemBestAttachment } from "../utils/items";
 import { PinnedSection, usePinnedScheduleData } from "./PinnedSection";
 import { SyllabusViewMenu } from "./SyllabusViewMenu";
-import { useGalleryLayout } from "./galleryLayout";
+import { itemsLayout, useGalleryLayout } from "./galleryLayout";
 import { useMagazinePacking } from "./magazinePacking";
 import { useBooleanPref } from "./react-zotero-sync/booleanPref";
 import { READING_SCHEDULE_VIEW_KEY } from "../utils/viewScope";
@@ -52,7 +52,10 @@ const READING_SCHEDULE_LAYOUT_KEY = READING_SCHEDULE_VIEW_KEY;
 
 export function ReadingSchedule({ libraryID }: { libraryID?: number }) {
   const [density] = useItemDensity(READING_SCHEDULE_LAYOUT_KEY);
-  const [layout, setLayout] = useGalleryLayout(READING_SCHEDULE_LAYOUT_KEY);
+  const [storedLayout, setLayout] = useGalleryLayout(
+    READING_SCHEDULE_LAYOUT_KEY,
+  );
+  const layout = itemsLayout(storedLayout);
   const [magazinePacking, setMagazinePacking] = useMagazinePacking(
     READING_SCHEDULE_LAYOUT_KEY,
   );

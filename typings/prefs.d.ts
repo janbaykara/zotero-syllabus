@@ -46,6 +46,7 @@ declare namespace _ZoteroTypes {
       "galleryIncludeAutomaticTags": boolean;
       "galleryShowNotes": boolean;
       "defaultGallerySeparateDone": boolean;
+      "defaultGalleryBoardLanes": string;
       "syllabusShowClassNotes": boolean;
       "magazineTypeSize": string;
       "magazinePacking": string;

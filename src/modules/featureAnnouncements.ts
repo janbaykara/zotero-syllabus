@@ -5,6 +5,7 @@ import { getPrefKey, getPrefValue, setPref } from "../utils/prefs";
 import { isTestEnv } from "../utils/env";
 import {
   guideStepDescription,
+  guideTextDescription,
   showGuide,
   type GuideImage,
 } from "./guideContent";
@@ -16,13 +17,15 @@ import {
 } from "./optionalFeatures";
 
 /**
- * One-time "new feature" popups for optional features that ship turned off.
- * Add an entry here when releasing one; each `id` is shown at most once and
- * must never be reused or renamed (it is persisted in `seenFeatureAnnouncements`).
+ * One-time "new feature" popups for existing users (either opt-in features
+ * that ship turned off, or informational announcements when `feature` is
+ * omitted). Add an entry here when releasing one; each `id` is shown at most
+ * once and must never be reused or renamed (it is persisted in
+ * `seenFeatureAnnouncements`).
  */
 type FeatureAnnouncement = {
   id: string;
-  feature: OptionalFeatureId;
+  feature?: OptionalFeatureId;
   titleId: FluentMessageId;
   descId: FluentMessageId;
   image?: GuideImage;
@@ -35,6 +38,12 @@ const FEATURE_ANNOUNCEMENTS: FeatureAnnouncement[] = [
     titleId: "feature-announcement-curriculum-title",
     descId: "feature-announcement-curriculum-desc",
     image: "curriculum.png",
+  },
+  {
+    id: "kanban-board",
+    titleId: "feature-announcement-kanban-board-title",
+    descId: "feature-announcement-kanban-board-desc",
+    image: "board.png",
   },
 ];
 
@@ -69,24 +78,29 @@ async function showAnnouncement(
 ): Promise<void> {
   let enable = false;
   const guide = new ztoolkit.Guide();
+  const isOptIn = Boolean(announcement.feature);
   guide.addStep({
     title: getString(announcement.titleId),
-    description: guideStepDescription(
-      announcement.descId,
-      announcement.image,
-      340,
-    ),
+    description: announcement.image
+      ? guideStepDescription(announcement.descId, announcement.image, 340)
+      : guideTextDescription(announcement.descId, 300),
     position: "center",
-    showButtons: ["next", "close"],
-    nextBtnText: getString("feature-announcement-enable"),
-    closeBtnText: getString("feature-announcement-dismiss"),
-    onNextClick: () => {
-      enable = true;
-    },
+    showButtons: isOptIn ? ["next", "close"] : ["close"],
+    ...(isOptIn
+      ? {
+          nextBtnText: getString("feature-announcement-enable"),
+          closeBtnText: getString("feature-announcement-dismiss"),
+          onNextClick: () => {
+            enable = true;
+          },
+        }
+      : {
+          closeBtnText: getString("feature-announcement-got-it"),
+        }),
   });
   await showGuide(guide, win.document);
   markSeen([announcement.id]);
-  if (enable) {
+  if (enable && announcement.feature) {
     setOptionalFeatureEnabled(announcement.feature, true);
   }
 }
@@ -111,7 +125,10 @@ export async function maybeShowFeatureAnnouncements(
       if (getSeenIds().has(announcement.id)) {
         continue;
       }
-      if (isOptionalFeatureEnabled(announcement.feature)) {
+      if (
+        announcement.feature &&
+        isOptionalFeatureEnabled(announcement.feature)
+      ) {
         markSeen([announcement.id]);
         continue;
       }

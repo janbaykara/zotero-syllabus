@@ -67,7 +67,13 @@ export function SyllabusItemCard({
   onDuplicate,
   isZoteroSelected,
   isIdentifierSelected,
+  compactAttachments = false,
 }: {
+  /**
+   * Standard / Expanded: icon-only attachment buttons floated beside the
+   * title, so later title lines use the full card width (narrow columns).
+   */
+  compactAttachments?: boolean;
   className?: string;
   item: Zotero.Item;
   collectionId: number;
@@ -659,6 +665,141 @@ export function SyllabusItemCard({
     </div>
   ) : null;
 
+  const cardActions =
+    density !== "row" &&
+    (!!viewableAttachments?.length || uniqueUrls.length > 0) ? (
+      <div
+        className={twMerge(
+          "syllabus-item-actions shrink-0 inline-flex flex-row gap-1 items-center in-[.print]:hidden",
+          compactAttachments &&
+            "float-right ml-2 mb-1 [&_.syllabus-action-label]:hidden",
+        )}
+        draggable={false}
+      >
+        {/* Attachment buttons */}
+        {viewableAttachments.map((viewableAttachment) => {
+          const getAttachmentLabel = (
+            type:
+              | "pdf"
+              | "snapshot"
+              | "epub"
+              | "html"
+              | "doc"
+              | "txt"
+              | "zip"
+              | "file",
+          ) => {
+            switch (type) {
+              case "pdf":
+                return getString("attachment-pdf");
+              case "snapshot":
+                return getString("attachment-snapshot");
+              case "epub":
+                return getString("attachment-epub");
+              case "html":
+                return getString("attachment-html");
+              case "doc":
+                return getString("attachment-doc");
+              case "txt":
+                return getString("attachment-txt");
+              case "zip":
+                return getString("attachment-zip");
+              case "file":
+                return getString("attachment-file");
+              default:
+                return getString("attachment-view");
+            }
+          };
+
+          const getAttachmentIconType = (
+            type:
+              | "pdf"
+              | "snapshot"
+              | "epub"
+              | "html"
+              | "doc"
+              | "txt"
+              | "zip"
+              | "file",
+          ) => {
+            switch (type) {
+              case "pdf":
+                return "attachmentPDF";
+              case "epub":
+                return "attachmentEPUB";
+              case "snapshot":
+              case "html":
+                return "attachmentSnapshot";
+              case "doc":
+                return "attachmentDocument";
+              case "txt":
+                return "attachmentText";
+              case "zip":
+                return "attachmentZIP";
+              case "file":
+                return "attachmentFile";
+              default:
+                return "attachmentFile";
+            }
+          };
+
+          const attachmentLabel = getAttachmentLabel(viewableAttachment.type);
+          const iconType = getAttachmentIconType(viewableAttachment.type);
+
+          return (
+            <div className="focus-states-target in-[.print]:hidden">
+              <button
+                className="syllabus-action-button row flex flex-row items-center justify-center gap-2"
+                onClick={() => handleAttachmentClick(viewableAttachment)}
+                title={getString("attachment-open", {
+                  args: { label: attachmentLabel },
+                })}
+                aria-label={getString("attachment-open", {
+                  args: { label: attachmentLabel },
+                })}
+              >
+                <span
+                  className="syllabus-action-icon icon icon-css icon-attachment-type"
+                  data-item-type={iconType}
+                  aria-label={getString("attachment-open", {
+                    args: { label: attachmentLabel },
+                  })}
+                />
+                <span className="syllabus-action-label">{attachmentLabel}</span>
+              </button>
+            </div>
+          );
+        })}
+        {/* Unique URL link buttons */}
+        {uniqueUrls.map((urlInfo, index) => (
+          <div
+            key={`url-${index}`}
+            className="focus-states-target in-[.print]:hidden"
+          >
+            <button
+              className="syllabus-action-button row flex flex-row items-center justify-center gap-2"
+              onClick={urlInfo.onClick}
+              title={getString("attachment-open", {
+                args: { label: urlInfo.label },
+              })}
+              aria-label={getString("attachment-open", {
+                args: { label: urlInfo.label },
+              })}
+            >
+              <span
+                className="syllabus-action-icon icon icon-css icon-attachment-type"
+                data-item-type="attachmentLink"
+                aria-label={getString("attachment-open", {
+                  args: { label: urlInfo.label },
+                })}
+              />
+              <span className="syllabus-action-label">{urlInfo.label}</span>
+            </button>
+          </div>
+        ))}
+      </div>
+    ) : null;
+
   const selectedOnAccent = isIdentifierSelected
     ? ({
         // scheme-dark alone does not remap Zotero fill tokens — force
@@ -762,7 +903,12 @@ export function SyllabusItemCard({
           onChange={handleAssignmentStatusToggle}
           className={twMerge(
             "absolute right-full mr-1 w-4 h-4 cursor-pointer shrink-0 in-[.print]:hidden",
-            isZotero8OrLater() ? "md:mr-2!" : "mr-2!",
+            // Compact (board) cards sit the checkbox inline, so no hanging gutter.
+            compactAttachments
+              ? "static mt-[0.2rem] mr-0! ml-0"
+              : isZotero8OrLater()
+                ? "md:mr-2!"
+                : "mr-2!",
           )}
           // Pin to the icon/title band — not 50% of the card (notes/meta make rows taller).
           style={{ top: "calc(0.35rem - 1px)" }}
@@ -1071,6 +1217,7 @@ export function SyllabusItemCard({
                         : "",
                     )}
                   >
+                    {compactAttachments && cardActions}
                     {title}
                   </div>
                   {(isClassNote || !!priority) &&
@@ -1169,6 +1316,7 @@ export function SyllabusItemCard({
                         : "",
                     )}
                   >
+                    {compactAttachments && cardActions}
                     {title}
                   </div>
                 </div>
@@ -1207,141 +1355,7 @@ export function SyllabusItemCard({
             )}
           </div>
         )}
-        {density !== "row" &&
-          (!!viewableAttachments?.length || uniqueUrls.length > 0) && (
-            <div
-              className="syllabus-item-actions shrink-0 inline-flex flex-row gap-1 items-center in-[.print]:hidden"
-              draggable={false}
-            >
-              {/* Attachment buttons */}
-              {viewableAttachments.map((viewableAttachment) => {
-                const getAttachmentLabel = (
-                  type:
-                    | "pdf"
-                    | "snapshot"
-                    | "epub"
-                    | "html"
-                    | "doc"
-                    | "txt"
-                    | "zip"
-                    | "file",
-                ) => {
-                  switch (type) {
-                    case "pdf":
-                      return getString("attachment-pdf");
-                    case "snapshot":
-                      return getString("attachment-snapshot");
-                    case "epub":
-                      return getString("attachment-epub");
-                    case "html":
-                      return getString("attachment-html");
-                    case "doc":
-                      return getString("attachment-doc");
-                    case "txt":
-                      return getString("attachment-txt");
-                    case "zip":
-                      return getString("attachment-zip");
-                    case "file":
-                      return getString("attachment-file");
-                    default:
-                      return getString("attachment-view");
-                  }
-                };
-
-                const getAttachmentIconType = (
-                  type:
-                    | "pdf"
-                    | "snapshot"
-                    | "epub"
-                    | "html"
-                    | "doc"
-                    | "txt"
-                    | "zip"
-                    | "file",
-                ) => {
-                  switch (type) {
-                    case "pdf":
-                      return "attachmentPDF";
-                    case "epub":
-                      return "attachmentEPUB";
-                    case "snapshot":
-                    case "html":
-                      return "attachmentSnapshot";
-                    case "doc":
-                      return "attachmentDocument";
-                    case "txt":
-                      return "attachmentText";
-                    case "zip":
-                      return "attachmentZIP";
-                    case "file":
-                      return "attachmentFile";
-                    default:
-                      return "attachmentFile";
-                  }
-                };
-
-                const attachmentLabel = getAttachmentLabel(
-                  viewableAttachment.type,
-                );
-                const iconType = getAttachmentIconType(viewableAttachment.type);
-
-                return (
-                  <div className="focus-states-target in-[.print]:hidden">
-                    <button
-                      className="syllabus-action-button row flex flex-row items-center justify-center gap-2"
-                      onClick={() => handleAttachmentClick(viewableAttachment)}
-                      title={getString("attachment-open", {
-                        args: { label: attachmentLabel },
-                      })}
-                      aria-label={getString("attachment-open", {
-                        args: { label: attachmentLabel },
-                      })}
-                    >
-                      <span
-                        className="syllabus-action-icon icon icon-css icon-attachment-type"
-                        data-item-type={iconType}
-                        aria-label={getString("attachment-open", {
-                          args: { label: attachmentLabel },
-                        })}
-                      />
-                      <span className="syllabus-action-label">
-                        {attachmentLabel}
-                      </span>
-                    </button>
-                  </div>
-                );
-              })}
-              {/* Unique URL link buttons */}
-              {uniqueUrls.map((urlInfo, index) => (
-                <div
-                  key={`url-${index}`}
-                  className="focus-states-target in-[.print]:hidden"
-                >
-                  <button
-                    className="syllabus-action-button row flex flex-row items-center justify-center gap-2"
-                    onClick={urlInfo.onClick}
-                    title={getString("attachment-open", {
-                      args: { label: urlInfo.label },
-                    })}
-                    aria-label={getString("attachment-open", {
-                      args: { label: urlInfo.label },
-                    })}
-                  >
-                    <span
-                      className="syllabus-action-icon icon icon-css icon-attachment-type"
-                      data-item-type="attachmentLink"
-                      aria-label={getString("attachment-open", {
-                        args: { label: urlInfo.label },
-                      })}
-                    />
-                    <span className="syllabus-action-label">
-                      {urlInfo.label}
-                    </span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+        {!compactAttachments && cardActions}
       </div>
       {!isLocked && !hideHoverActions && (
         <div

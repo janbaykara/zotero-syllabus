@@ -132,6 +132,7 @@ export default defineConfig({
             { label: "Syllabus", slug: "how-to/syllabus" },
             { label: "Reading Schedule", slug: "how-to/reading-schedule" },
             { label: "Gallery", slug: "how-to/gallery" },
+            { label: "Kanban board", slug: "how-to/kanban-board" },
             { label: "Home", slug: "how-to/home" },
             { label: "Curriculum maps", slug: "how-to/curriculum" },
             { label: "Annotation Feed", slug: "how-to/annotation-feed" },

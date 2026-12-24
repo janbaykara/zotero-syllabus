@@ -6,6 +6,7 @@ import {
   coerceGalleryLayout,
   getDefaultGalleryLayout,
   getGalleryLayout,
+  itemsLayout,
   saveGalleryLayoutGlobally,
   setDefaultGalleryLayout,
   setGalleryLayout,
@@ -70,11 +71,16 @@ describe("gallery defaults", function () {
     }
   });
 
-  it("orders layouts card → cover → annotations → magazine", function () {
+  it("orders layouts card → cover → annotations → magazine → board", function () {
     assert.deepEqual(
       [...GALLERY_LAYOUT_MODES],
-      ["card", "cover", "annotations", "magazine"],
+      ["card", "cover", "annotations", "magazine", "board"],
     );
+  });
+
+  it("falls back from board to cover outside Gallery", function () {
+    assert.equal(itemsLayout("board"), "cover");
+    assert.equal(itemsLayout("magazine"), "magazine");
   });
 
   it("coerces unknown layouts to cover", function () {

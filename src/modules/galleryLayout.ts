@@ -17,9 +17,18 @@ export const GALLERY_LAYOUT_MODES = [
   "cover",
   "annotations",
   "magazine",
+  "board",
 ] as const;
 
 export type GalleryLayout = (typeof GALLERY_LAYOUT_MODES)[number];
+
+/** Layouts that render a flat or grouped item list (everything but Board). */
+export type ItemsLayout = Exclude<GalleryLayout, "board">;
+
+/** Board is Gallery-page only; other surfaces show covers instead. */
+export function itemsLayout(layout: GalleryLayout): ItemsLayout {
+  return layout === "board" ? "cover" : layout;
+}
 
 /**
  * Matches `.container-padded` / `max-w-4xl`. Cover & Magazine tile width is
@@ -129,7 +138,7 @@ export function coerceGalleryLayout(value: unknown): GalleryLayout {
 
 function coerceSyllabusLayout(value: unknown): GalleryLayout {
   const parsed = GalleryLayoutSchema.safeParse(value);
-  return parsed.success ? parsed.data : "card";
+  return parsed.success && parsed.data !== "board" ? parsed.data : "card";
 }
 
 const galleryLayoutSpec: ViewPrefSpec<GalleryLayout> = {
