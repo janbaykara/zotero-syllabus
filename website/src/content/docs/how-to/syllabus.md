@@ -10,7 +10,7 @@ Structure a collection by class (or week / session — you choose the word). Ass
 ## Open a syllabus
 
 1. Select the collection.
-2. Click **Turn into Syllabus** (first time) or **Syllabus** in the items toolbar.
+2. Click **Syllabus** in the items toolbar. The first time, clicking it asks you to confirm turning the collection into a syllabus.
 
 Auto-managed folders (Reading Schedule, class folders) use **Checklist** instead of Syllabus.
 

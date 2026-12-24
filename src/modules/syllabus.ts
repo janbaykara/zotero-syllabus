@@ -847,7 +847,7 @@ export class SyllabusManager {
     const maxAttempts = 40; // ~10s at 250ms
     const hasButtons = () =>
       !!getLibraryElement(win, "zotero-items-toolbar")?.querySelector(
-        ".syllabus-view-mode-button, #syllabus-create-syllabus-button",
+        ".syllabus-view-mode-button",
       );
 
     if (hasButtons()) {
@@ -1500,38 +1500,12 @@ export class SyllabusManager {
       group.appendChild(button);
     }
 
-    const createLabel = getString("view-tab-create-syllabus");
-    const createTooltip = getString("view-tab-create-syllabus-tooltip");
-    const createButton = ztoolkit.UI.createElement(doc, "toolbarbutton", {
-      id: "syllabus-create-syllabus-button",
-      classList: ["syllabus-create-syllabus-button"],
-      attributes: {
-        crop: "none",
-        tooltiptext: createTooltip,
-        image: "chrome://syllabus/content/icons/graduation-cap.svg",
-      },
-      properties: {
-        label: createLabel,
-        tooltiptext: createTooltip,
-      },
-      listeners: [
-        {
-          type: "click",
-          listener: (e: Event) => {
-            e.preventDefault?.();
-            void SyllabusManager.applyCollectionViewModeFromToolbar("syllabus");
-          },
-        },
-      ],
-    });
-
     const cluster = createXULElement(doc, "hbox", "syllabus-view-mode-cluster");
     cluster.setAttribute("align", "center");
     cluster.setAttribute("flex", "0");
     if (showViewRadios) {
       cluster.appendChild(group);
     }
-    cluster.appendChild(createButton);
 
     const spacerStart = createXULElement(
       doc,
@@ -1574,17 +1548,28 @@ export class SyllabusManager {
     const syllabusChrome = syllabusViewModeChrome();
     for (const button of buttons) {
       const buttonMode = button.getAttribute("data-view-mode");
-      const selected = buttonMode === mode;
+      const isUncreatedSyllabus = buttonMode === "syllabus" && !syllabusChrome;
+      const selected = !isUncreatedSyllabus && buttonMode === mode;
       button.setAttribute("data-selected", selected ? "true" : "false");
       if (selected) {
         button.setAttribute("checked", "true");
       } else {
         button.removeAttribute("checked");
       }
-      if (buttonMode === "syllabus" && syllabusChrome) {
-        button.setAttribute("label", syllabusChrome.label);
-        button.setAttribute("tooltiptext", syllabusChrome.tooltip);
-        button.label = syllabusChrome.label;
+      if (buttonMode === "syllabus") {
+        if (syllabusChrome) {
+          button.removeAttribute("data-uncreated");
+          button.setAttribute("label", syllabusChrome.label);
+          button.setAttribute("tooltiptext", syllabusChrome.tooltip);
+          button.label = syllabusChrome.label;
+        } else {
+          const label = getString("view-tab-syllabus");
+          const createTooltip = getString("view-tab-create-syllabus-tooltip");
+          button.setAttribute("data-uncreated", "true");
+          button.setAttribute("label", label);
+          button.setAttribute("tooltiptext", createTooltip);
+          button.label = label;
+        }
       }
     }
   }
@@ -1672,7 +1657,7 @@ export class SyllabusManager {
     for (const button of viewModeButtons) {
       const buttonMode = button.getAttribute("data-view-mode");
       if (buttonMode === "syllabus") {
-        button.hidden = hideAll || !syllabusChrome;
+        button.hidden = hideAll || (!syllabusChrome && !showCreate);
       } else if (buttonMode === "gallery") {
         button.hidden = hideAll || !isOptionalFeatureEnabled("gallery");
       } else {
@@ -1680,8 +1665,8 @@ export class SyllabusManager {
       }
     }
 
-    // A single radio (e.g. only Table on a non-syllabus with Gallery off) is
-    // useless — hide the group entirely. Create Syllabus can still show.
+    // A single radio (e.g. only Table when both Gallery and Syllabus are unavailable)
+    // is useless — hide the group entirely.
     const visibleRadios = viewModeButtons.filter((button) => !button.hidden);
     if (visibleRadios.length <= 1) {
       for (const button of viewModeButtons) {
@@ -1689,12 +1674,7 @@ export class SyllabusManager {
       }
     }
 
-    const createButton = doc.getElementById(
-      "syllabus-create-syllabus-button",
-    ) as XULButtonElement | null;
-    if (createButton) {
-      createButton.hidden = !showCreate;
-    }
+    SyllabusManager.updateViewModeButtons();
 
     const anyRadioVisible = viewModeButtons.some((button) => !button.hidden);
     const radioGroup = doc.getElementById(
@@ -1703,7 +1683,7 @@ export class SyllabusManager {
     if (radioGroup) {
       radioGroup.hidden = !anyRadioVisible;
     }
-    const hideChrome = hideAll || (!anyRadioVisible && !showCreate);
+    const hideChrome = hideAll || !anyRadioVisible;
     for (const id of [
       "syllabus-view-mode-cluster",
       "syllabus-view-spacer-start",

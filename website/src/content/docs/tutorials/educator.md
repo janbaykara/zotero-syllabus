@@ -9,7 +9,7 @@ Use Zotero Syllabus to maintain a living reading list in Zotero, then export or 
 
 1. Create a Zotero collection for the module (or reuse an existing one).
 2. Add the readings (and any handouts) as items.
-3. Select the collection and click **Turn into Syllabus**.
+3. Select the collection and click **Syllabus** in the items toolbar to turn it into a syllabus.
 
 ![Syllabus classes](../../../assets/images/classes.png)
 

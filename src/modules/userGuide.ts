@@ -155,16 +155,11 @@ function isVisibleToolbarTarget(el: Element | null): el is Element {
   return !!el && !(el as HTMLElement).hidden;
 }
 
-/** Turn into Syllabus when that action is shown; otherwise the Syllabus view radio. */
+/** The Syllabus view / create segment in the items toolbar. */
 function findSyllabusTourToolbarTarget(
   win: _ZoteroTypes.MainWindow,
 ): Element | null {
-  const doc = win.document;
-  const create = doc.getElementById("syllabus-create-syllabus-button");
-  if (isVisibleToolbarTarget(create)) {
-    return create;
-  }
-  const syllabus = doc.getElementById("syllabus-view-mode-syllabus");
+  const syllabus = win.document.getElementById("syllabus-view-mode-syllabus");
   if (isVisibleToolbarTarget(syllabus)) {
     return syllabus;
   }

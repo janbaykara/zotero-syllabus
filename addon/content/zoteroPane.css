@@ -56,44 +56,6 @@
   color: #fff !important;
 }
 
-.syllabus-create-syllabus-button {
-  fill: currentColor;
-  stroke: currentColor;
-  -moz-context-properties: fill, stroke, fill-opacity;
-  appearance: none !important;
-  -moz-appearance: none !important;
-  width: auto !important;
-  min-width: max-content !important;
-  margin: 0 !important;
-  margin-inline-start: 8px !important;
-  padding-block: 0 !important;
-  padding-inline: 8px !important;
-  border: none !important;
-  border-radius: 4px !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  gap: 4px;
-  list-style-image: url("chrome://syllabus/content/icons/graduation-cap.svg");
-}
-
-.syllabus-create-syllabus-button .toolbarbutton-text {
-  min-width: 0 !important;
-  max-width: none !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  padding-inline: 0 !important;
-  display: flex !important;
-}
-
-.syllabus-create-syllabus-button .toolbarbutton-icon {
-  width: 16px !important;
-  height: 16px !important;
-  display: flex !important;
-  fill: currentColor;
-  stroke: currentColor;
-  -moz-context-properties: fill, stroke, fill-opacity;
-}
-
 #syllabus-custom-view {
   height: 100%;
   min-height: 0;

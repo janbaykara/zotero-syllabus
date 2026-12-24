@@ -116,7 +116,7 @@ userGuide-gallery-vs-syllabus-desc =
     Same collection, two toolbar views. Gallery browses it as a reading list (covers and your own order). Syllabus organizes it by class or week for a course — after Turn into Syllabus. You can switch anytime; this tour continues with Syllabus.
 userGuide-syllabusButton-title = Turn into a syllabus
 userGuide-syllabusButton-desc =
-    Click Turn into Syllabus in the items toolbar to turn this collection into a course outline. The tour will switch there for you.
+    Click Syllabus in the items toolbar to turn this collection into a course outline. The tour will switch there for you.
 userGuide-addClass-title = Add a class
 userGuide-addClass-desc =
     Classes (or weeks / sessions — you can rename them later) are the sections of your syllabus. Add one to get started.

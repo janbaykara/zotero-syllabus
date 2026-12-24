@@ -14,7 +14,7 @@ Same collection, two toolbar views:
 | | **Syllabus** | **Gallery** |
 | --- | --- | --- |
 | Best for | A course (weeks / sessions) | A personal reading list |
-| Needs Turn into Syllabus? | Yes | No |
+| Needs turning into a syllabus? | Yes (click **Syllabus** and confirm) | No |
 | Organizes by | Classes, priorities, instructions | Covers, your reading order, optional description |
 
 You can use **both** on one collection (switch in the toolbar), or only Gallery if you never need classes. See [Gallery](/zotero-syllabus/how-to/gallery/) and [Personal reading order](/zotero-syllabus/concepts/personal-reading-order/).
@@ -36,4 +36,4 @@ You can use **both** on one collection (switch in the toolbar), or only Gallery 
 
 ## Creating one
 
-Select a collection → **Turn into Syllabus**. You can reverse course by removing syllabus structure from Settings if you no longer need it (items stay in the collection).
+Select a collection → click **Syllabus** beside **Table** / **Gallery** in the items toolbar and confirm. You can reverse course by removing syllabus structure from Settings if you no longer need it (items stay in the collection).

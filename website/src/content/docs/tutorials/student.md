@@ -19,7 +19,7 @@ If your university publishes lists on Talis Aspire, Leganto, KeyLinks, eReserve,
 
 Details and supported platforms: [Import a reading list](/zotero-syllabus/how-to/import-reading-lists/).
 
-If you do not have an institutional list, create a collection, add items as usual, click **Turn into Syllabus**, then [assign classes by hand](/zotero-syllabus/how-to/syllabus/).
+If you do not have an institutional list, create a collection, add items as usual, click **Syllabus** in the items toolbar to turn it into a syllabus, then [assign classes by hand](/zotero-syllabus/how-to/syllabus/).
 
 ## 3. Check classes and due dates
 
