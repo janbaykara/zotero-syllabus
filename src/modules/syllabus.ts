@@ -54,6 +54,11 @@ import {
 import { chromeSkinUrl, createXULElement } from "@janbaykara/zotero-chrome";
 import { renderComponent, unmountComponent } from "@janbaykara/zotero-preact";
 import { type MenuitemOptions, setMenuItemIcon } from "../utils/menuManager";
+import {
+  isPaneSectionRegistered,
+  registerPaneSection,
+  unregisterAllPaneSections,
+} from "../utils/itemPaneSections";
 import { ItemPane } from "./ItemPane";
 import { openAddToClassDialog } from "./openAddToClassDialog";
 import {
@@ -530,9 +535,6 @@ const myAnnotationsTabManager = new TabManager<{ libraryID: number }>({
 
 export class SyllabusManager {
   static notifierID: string | null = null;
-  static syllabusItemPaneSection: false | string | null = null;
-  static itemSharePaneSection: false | string | null = null;
-  static itemCurriculumPaneSection: false | string | null = null;
   static readingsTabPanelID: string | null = null;
 
   static readingScheduleTab = tabManager;
@@ -1068,8 +1070,7 @@ export class SyllabusManager {
     sectionAboveVisible: () => boolean,
     sectionBelowVisible: () => boolean,
   ) {
-    ztoolkit.Menu.unregister(id);
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuseparator",
       id,
       isHidden: () => !(sectionAboveVisible() && sectionBelowVisible()),
@@ -1206,6 +1207,7 @@ export class SyllabusManager {
 
   static onShutdown() {
     ztoolkit.log("SyllabusManager.onShutdown");
+    this.destroyItemPaneSection();
     unregisterOptionalFeaturesPrefObserver();
     unregisterCustomIconsPrefObserver();
     this.unregisterNotifier();
@@ -2496,63 +2498,35 @@ export class SyllabusManager {
   static registerSyllabusInfoColumn = registerSyllabusInfoColumn;
   static registerSyllabusPriorityColumn = registerSyllabusPriorityColumn;
 
+  static readonly ITEM_PANE_SECTION_IDS = {
+    syllabus: "syllabus",
+    curriculum: "syllabus-item-curriculum",
+    share: "syllabus-item-share",
+  } as const;
+
   static reloadItemPane() {
     ztoolkit.log("SyllabusManager.reloadItemPane");
-    if (!this.syllabusItemPaneSection) {
+    const ids = this.ITEM_PANE_SECTION_IDS;
+    if (!isPaneSectionRegistered(ids.syllabus)) {
       this.registerSyllabusItemPaneSection();
     }
-    if (!this.itemCurriculumPaneSection) {
+    if (!isPaneSectionRegistered(ids.curriculum)) {
       this.registerItemCurriculumPaneSection();
     }
-    if (!this.itemSharePaneSection) {
+    if (!isPaneSectionRegistered(ids.share)) {
       this.registerItemSharePaneSection();
     }
   }
 
   static destroyItemPaneSection() {
     ztoolkit.log("SyllabusManager.destroyItemPaneSection");
-    if (this.syllabusItemPaneSection) {
-      try {
-        Zotero.ItemPaneManager.unregisterSection(this.syllabusItemPaneSection);
-      } catch (e) {
-        ztoolkit.log("Error unregistering item pane section:", e);
-      }
-      this.syllabusItemPaneSection = null;
-    }
-    if (this.itemCurriculumPaneSection) {
-      try {
-        Zotero.ItemPaneManager.unregisterSection(
-          this.itemCurriculumPaneSection,
-        );
-      } catch (e) {
-        ztoolkit.log("Error unregistering item curriculum pane section:", e);
-      }
-      this.itemCurriculumPaneSection = null;
-    }
-    if (this.itemSharePaneSection) {
-      try {
-        Zotero.ItemPaneManager.unregisterSection(this.itemSharePaneSection);
-      } catch (e) {
-        ztoolkit.log("Error unregistering item share pane section:", e);
-      }
-      this.itemSharePaneSection = null;
-    }
+    unregisterAllPaneSections();
   }
 
   static registerSyllabusItemPaneSection() {
     ztoolkit.log("SyllabusManager.registerSyllabusItemPaneSection");
-    // Always unregister first to avoid duplicate registration errors
-    if (this.syllabusItemPaneSection) {
-      try {
-        Zotero.ItemPaneManager.unregisterSection(this.syllabusItemPaneSection);
-      } catch (e) {
-        ztoolkit.log("Error unregistering item pane section:", e);
-      }
-      this.syllabusItemPaneSection = null;
-    }
-
-    this.syllabusItemPaneSection = Zotero.ItemPaneManager.registerSection({
-      paneID: "syllabus",
+    registerPaneSection({
+      paneID: this.ITEM_PANE_SECTION_IDS.syllabus,
       pluginID: addon.data.config.addonID,
       header: {
         l10nID: getLocaleID("item-section-syllabus-head-text"),
@@ -2577,21 +2551,10 @@ export class SyllabusManager {
 
   static registerItemCurriculumPaneSection() {
     ztoolkit.log("SyllabusManager.registerItemCurriculumPaneSection");
-    if (this.itemCurriculumPaneSection) {
-      try {
-        Zotero.ItemPaneManager.unregisterSection(
-          this.itemCurriculumPaneSection,
-        );
-      } catch (e) {
-        ztoolkit.log("Error unregistering item curriculum pane section:", e);
-      }
-      this.itemCurriculumPaneSection = null;
-    }
-
     const curriculumIcon = `chrome://${addon.data.config.addonRef}/content/icons/curriculum.svg`;
 
-    this.itemCurriculumPaneSection = Zotero.ItemPaneManager.registerSection({
-      paneID: "syllabus-item-curriculum",
+    registerPaneSection({
+      paneID: this.ITEM_PANE_SECTION_IDS.curriculum,
       pluginID: addon.data.config.addonID,
       header: {
         l10nID: getLocaleID("item-section-curriculum-head-text"),
@@ -2631,17 +2594,8 @@ export class SyllabusManager {
 
   static registerItemSharePaneSection() {
     ztoolkit.log("SyllabusManager.registerItemSharePaneSection");
-    if (this.itemSharePaneSection) {
-      try {
-        Zotero.ItemPaneManager.unregisterSection(this.itemSharePaneSection);
-      } catch (e) {
-        ztoolkit.log("Error unregistering item share pane section:", e);
-      }
-      this.itemSharePaneSection = null;
-    }
-
-    this.itemSharePaneSection = Zotero.ItemPaneManager.registerSection({
-      paneID: "syllabus-item-share",
+    registerPaneSection({
+      paneID: this.ITEM_PANE_SECTION_IDS.share,
       pluginID: addon.data.config.addonID,
       header: {
         l10nID: getLocaleID("item-section-share-head-text"),
@@ -2801,7 +2755,6 @@ export class SyllabusManager {
   }
 
   static setupContextMenuSetPriority() {
-    ztoolkit.Menu.unregister("syllabus-set-priority-menu");
     const createPriorityHandler = (priority: string) => async () => {
       const zoteroPane = ztoolkit.getGlobal("ZoteroPane");
       const selectedCollection = getSelectedCollection();
@@ -2836,7 +2789,7 @@ export class SyllabusManager {
       return options;
     })();
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menu",
       id: "syllabus-set-priority-menu",
       label: getString("menu-set-priority"),
@@ -2868,8 +2821,7 @@ export class SyllabusManager {
   // Register the menu with dynamic children
   static setupContextMenuSetClassNumber() {
     // Unregister and re-register to update children
-    ztoolkit.Menu.unregister("syllabus-reassign-class-number-menu");
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menu",
       id: "syllabus-reassign-class-number-menu",
       icon: chromeSkinUrl("16/universal/book.svg"),
@@ -3002,7 +2954,6 @@ export class SyllabusManager {
   }
 
   static setupContextMenuSetStatus() {
-    ztoolkit.Menu.unregister("syllabus-set-status-menu");
     const createStatusHandler = (status: "done" | null) => async () => {
       const zoteroPane = ztoolkit.getGlobal("ZoteroPane");
       const selectedCollection = getSelectedCollection();
@@ -3023,7 +2974,7 @@ export class SyllabusManager {
       }
     };
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menu",
       id: "syllabus-set-status-menu",
       label: getString("menu-set-reading-status"),
@@ -3061,9 +3012,9 @@ export class SyllabusManager {
   }
 
   static setupContextMenuPersonalReadingOrder() {
-    ztoolkit.Menu.unregister("syllabus-personal-reading-order-menu");
     // Personal reading order UI is part of Gallery.
     if (!isOptionalFeatureEnabled("gallery")) {
+      ztoolkit.Menu.unregister("syllabus-personal-reading-order-menu");
       return;
     }
 
@@ -3082,7 +3033,7 @@ export class SyllabusManager {
       }
     };
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-personal-reading-order-menu",
       label: getString("personal-reading-order-menu-add"),
@@ -3140,9 +3091,6 @@ export class SyllabusManager {
   }
 
   static setupContextMenuPinned() {
-    ztoolkit.Menu.unregister("syllabus-pin-item-menu");
-    ztoolkit.Menu.unregister("syllabus-pin-collection-menu");
-
     const pinningSurfacesEnabled = () =>
       isOptionalFeatureEnabled("explorer") ||
       isOptionalFeatureEnabled("readingSchedule");
@@ -3180,7 +3128,7 @@ export class SyllabusManager {
       setMenuItemIcon(elem, unpin ? pinOffIcon : pinIcon);
     };
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-pin-item-menu",
       label: getString("pinned-menu-pin-item"),
@@ -3268,7 +3216,7 @@ export class SyllabusManager {
       },
     });
 
-    ztoolkit.Menu.register("collection", {
+    ztoolkit.Menu.replace("collection", {
       tag: "menuitem",
       id: "syllabus-pin-collection-menu",
       label: getString("pinned-menu-pin-syllabus"),
@@ -3323,8 +3271,6 @@ export class SyllabusManager {
   }
 
   static setupContextMenuOpenAnnotationFeed() {
-    ztoolkit.Menu.unregister("syllabus-item-open-annotation-feed-menu");
-
     const selectedFeedParent = (): Zotero.Item | null => {
       if (!isOptionalFeatureEnabled("annotations")) {
         return null;
@@ -3367,7 +3313,7 @@ export class SyllabusManager {
       }
     };
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-item-open-annotation-feed-menu",
       label: getString("my-annotations-open-feed"),
@@ -3384,9 +3330,6 @@ export class SyllabusManager {
   }
 
   static setupContextMenuShareItem() {
-    ztoolkit.Menu.unregister("syllabus-item-share-via-url-menu");
-    ztoolkit.Menu.unregister("syllabus-item-unpublish-menu");
-
     const selectedShareable = (): Zotero.Item | null => {
       try {
         const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
@@ -3399,7 +3342,7 @@ export class SyllabusManager {
       }
     };
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-item-share-via-url-menu",
       label: getString("item-share-via-url"),
@@ -3413,7 +3356,7 @@ export class SyllabusManager {
       },
     });
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-item-unpublish-menu",
       label: getString("item-unpublish"),
@@ -3431,9 +3374,7 @@ export class SyllabusManager {
   }
 
   static setupContextMenuShareCollection() {
-    ztoolkit.Menu.unregister("syllabus-collection-share-via-url-menu");
-
-    ztoolkit.Menu.register("collection", {
+    ztoolkit.Menu.replace("collection", {
       tag: "menuitem",
       id: "syllabus-collection-share-via-url-menu",
       label: getString("item-share-via-url"),
@@ -3468,10 +3409,10 @@ export class SyllabusManager {
   }
 
   static setupContextMenuGalleryNote() {
-    ztoolkit.Menu.unregister("syllabus-gallery-note-edit-menu");
-    ztoolkit.Menu.unregister("syllabus-gallery-note-remove-menu");
     // Personal notes are part of Gallery.
     if (!isOptionalFeatureEnabled("gallery")) {
+      ztoolkit.Menu.unregister("syllabus-gallery-note-edit-menu");
+      ztoolkit.Menu.unregister("syllabus-gallery-note-remove-menu");
       return;
     }
 
@@ -3490,7 +3431,7 @@ export class SyllabusManager {
       }
     };
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-gallery-note-edit-menu",
       label: getString("gallery-note-edit"),
@@ -3533,7 +3474,7 @@ export class SyllabusManager {
       },
     });
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menuitem",
       id: "syllabus-gallery-note-remove-menu",
       label: getString("gallery-note-remove"),
@@ -3566,12 +3507,10 @@ export class SyllabusManager {
   }
 
   static setupContextMenuAddCollectionShelf() {
-    ztoolkit.Menu.unregister("syllabus-add-collection-shelf-menu");
-
     // Same chrome://zotero pattern as pin — data/extension URLs don't show on Mac menuitems.
     const homeIcon = chromeSkinUrl("16/universal/library.svg");
 
-    ztoolkit.Menu.register("collection", {
+    ztoolkit.Menu.replace("collection", {
       tag: "menuitem",
       id: "syllabus-add-collection-shelf-menu",
       label: getString("explorer-menu-add-to-home"),
@@ -3613,10 +3552,7 @@ export class SyllabusManager {
   }
 
   static setupContextMenuAddToCurriculum() {
-    ztoolkit.Menu.unregister("syllabus-add-to-curriculum-menu");
-    ztoolkit.Menu.unregister("syllabus-add-items-to-curriculum-menu");
-
-    ztoolkit.Menu.register("collection", {
+    ztoolkit.Menu.replace("collection", {
       tag: "menu",
       id: "syllabus-add-to-curriculum-menu",
       label: getString("curriculum-menu-add-to-curriculum"),
@@ -3685,7 +3621,7 @@ export class SyllabusManager {
       },
     });
 
-    ztoolkit.Menu.register("item", {
+    ztoolkit.Menu.replace("item", {
       tag: "menu",
       id: "syllabus-add-items-to-curriculum-menu",
       label: getString("curriculum-menu-add-to-curriculum"),

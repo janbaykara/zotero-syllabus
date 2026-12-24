@@ -577,19 +577,14 @@ function registerUserGuideHelpMenu() {
     return;
   }
 
-  ztoolkit.Menu.unregister(`${config.addonRef}-menuHelp-openDocumentation`);
-  for (const { key } of communityItems) {
-    ztoolkit.Menu.unregister(`${config.addonRef}-${key}`);
-  }
-  ztoolkit.Menu.unregister(`${config.addonRef}-menuHelp-openUserGuide`);
-  ztoolkit.Menu.register("menuHelp", {
+  ztoolkit.Menu.replace("menuHelp", {
     tag: "menuitem",
     id: `${config.addonRef}-menuHelp-openDocumentation`,
     label: getString("menuHelp-openDocumentation"),
     commandListener: openDocumentation,
   });
   for (const { key, url } of communityItems) {
-    ztoolkit.Menu.register("menuHelp", {
+    ztoolkit.Menu.replace("menuHelp", {
       tag: "menuitem",
       id: `${config.addonRef}-${key}`,
       label: getString(key),
@@ -598,7 +593,7 @@ function registerUserGuideHelpMenu() {
       },
     });
   }
-  ztoolkit.Menu.register("menuHelp", {
+  ztoolkit.Menu.replace("menuHelp", {
     tag: "menuitem",
     id: `${config.addonRef}-menuHelp-openUserGuide`,
     label: getString("menuHelp-openUserGuide"),

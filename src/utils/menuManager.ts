@@ -198,6 +198,19 @@ export class MenuManager extends ManagerTool {
     }
   }
 
+  /**
+   * Remove any existing element with `options.id` (from an earlier setup or a
+   * hot reload), then register. Use for every menu that is set up more than once.
+   */
+  replace(
+    menuPopup: XUL.MenuPopup | keyof typeof MenuSelector,
+    options: MenuitemOptions & { id: string },
+    insertPosition: "before" | "after" = "after",
+  ) {
+    this.unregister(options.id);
+    return this.register(menuPopup, options, insertPosition);
+  }
+
   unregister(menuId: string) {
     for (const doc of this.mainDocuments()) {
       doc.querySelector(`#${menuId}`)?.remove();
