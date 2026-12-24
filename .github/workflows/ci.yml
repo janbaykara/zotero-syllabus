@@ -9,17 +9,11 @@ on:
       - main
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    env:
-      GITHUB_TOKEN: ${{ secrets.GitHub_TOKEN }}
-    steps:
-      - name: Setup JS
-        uses: zotero-plugin-dev/workflows/setup-js@main
-      - name: Run Lint
-        run: pnpm run lint:check
-
-  build:
+  # One job: `pnpm run build` already runs lint:check and tsc, and
+  # `zotero-plugin test` always rebuilds the plugin itself (NODE_ENV=test,
+  # no skip-build option in zotero-plugin-scaffold), so a separate lint job or
+  # a test job that downloads the build artifact would not save any work.
+  build-and-test:
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.GitHub_TOKEN }}
@@ -28,19 +22,12 @@ jobs:
         uses: zotero-plugin-dev/workflows/setup-js@main
       - name: Run Build
         run: pnpm run build
-      - name: Run unit tests
-        run: pnpm run test:unit
       - name: Upload build result
         uses: actions/upload-artifact@v4
         with:
           name: build-result
           path: .scaffold/build
-
-  test:
-    runs-on: ubuntu-latest
-    needs:
-      - build
-    steps:
-      - name: Setup JS
-        uses: zotero-plugin-dev/workflows/setup-js@main
-      - run: pnpm run test
+      - name: Run unit tests
+        run: pnpm run test:unit
+      - name: Run Zotero tests
+        run: pnpm run test

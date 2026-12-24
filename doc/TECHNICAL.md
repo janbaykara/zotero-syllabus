@@ -433,6 +433,8 @@ pnpm start
 
 Test files are type-checked too: [`test/tsconfig.json`](../test/tsconfig.json) covers `test/` and `packages/*/test` with Mocha types (`pnpm tsc -p test --noEmit`, run by `pnpm run build`). [`test/cloudflareGlobals.d.ts`](../test/cloudflareGlobals.d.ts) stubs the Worker bindings that `cloud/src` modules reference, because `@cloudflare/workers-types` is only installed under `cloud/`.
 
+CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) is one `build-and-test` job: `pnpm run build` (lint + type-checks + production bundle, uploaded as the `build-result` artifact), then `pnpm test:unit`, then `pnpm test`. `zotero-plugin test` always rebuilds the plugin in test mode, so it cannot reuse the production artifact.
+
 Use **pnpm** only (`packageManager` + `pnpm-lock.yaml`). After pulling dependency changes, run `pnpm install` so local `lint:fix` / `lint:check` match CI. Do not commit `package-lock.json`.
 
 The esbuild banner in [`zotero-plugin.config.ts`](../zotero-plugin.config.ts) installs bare `AbortController` / `AbortSignal` / `queueMicrotask` before the bundle runs. `@dnd-kit/abstract` evaluates `class ActivationController extends AbortController` at load time, and the `loadSubScript` sandbox has no window globals — without the banner (including its polyfill fallback), startup fails with `class heritage AbortController is not an object or null`.
