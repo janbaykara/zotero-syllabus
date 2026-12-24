@@ -1,10 +1,3 @@
-/**
- * Shared chrome-DnD sortable host — same markup/CSS as Personal Order Gallery.
- * DropIndicatorPlugin paints `is-drop-before` / `is-drop-after` on this node only.
- */
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import type { ComponentChildren } from "preact";
 import { twMerge } from "tailwind-merge";
 import type { Type, UniqueIdentifier } from "@dnd-kit/abstract";

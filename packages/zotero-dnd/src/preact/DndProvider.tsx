@@ -1,19 +1,3 @@
-/**
- * Preact provider for a zotero-dnd DragDropManager.
- *
- * Mirrors DragDropProvider: pass `modifiers` globally (e.g.
- * RestrictToVerticalAxis from @dnd-kit/abstract/modifiers).
- *
- * Modifiers are synced in place — do not put a fresh modifiers array in the
- * manager factory deps (that remounts the whole manager every render and
- * makes drag intermittent).
- *
- * `dropIndicator` / `sortableTransition` are create-time options (stable
- * boolean or module-level options object).
- */
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {

@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import { Folder, GraduationCap, BookOpen, Tags } from "lucide-preact";
 import { getString } from "../utils/locale";
 import type { ItemSortMode } from "../utils/items";

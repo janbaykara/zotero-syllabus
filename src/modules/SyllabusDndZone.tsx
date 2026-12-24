@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import type { ComponentChildren, JSX } from "preact";
 import { twMerge } from "tailwind-merge";
 import { useDroppable } from "@janbaykara/zotero-dnd/preact";

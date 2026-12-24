@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
 import type { JSX } from "preact";
 import { Check, X } from "lucide-preact";
 import { twMerge } from "tailwind-merge";

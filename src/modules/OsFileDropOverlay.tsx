@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import { Upload } from "lucide-preact";
 import { getString } from "../utils/locale";
 import { SYLLABUS_FILE_DROP_OVERLAY_CLASS } from "./syllabusFileDrop";

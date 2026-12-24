@@ -1,4 +1,4 @@
-import { h, type ComponentChildren } from "preact";
+import { type ComponentChildren } from "preact";
 import { renderComponent } from "./react";
 import { getPreactDeps } from "./config";
 

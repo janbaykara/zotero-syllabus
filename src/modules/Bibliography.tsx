@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
 import { twMerge } from "tailwind-merge";
 import { escapeHtml } from "../utils/printSyllabus";
 import { getString } from "../utils/locale";

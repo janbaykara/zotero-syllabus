@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
 import type { JSX } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Check, Copy, Tag, Tags, X } from "lucide-preact";

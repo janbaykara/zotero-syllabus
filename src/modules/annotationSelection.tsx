@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, createContext } from "preact";
+import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
 import {
   useCallback,

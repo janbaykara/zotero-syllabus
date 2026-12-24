@@ -66,9 +66,8 @@ export default defineConfig({
         // (Firefox 140) are a superset for the syntax we emit.
         target: "firefox115",
         outfile: `.scaffold/build/addon/content/scripts/${pkg.config.addonRef}.js`,
-        jsx: "transform",
-        jsxFactory: "h",
-        jsxFragment: "Fragment",
+        jsx: "automatic",
+        jsxImportSource: "preact",
         // Jotai (and any React-shaped imports) resolve through Preact compat.
         // Do not wrap renderComponent roots in jotai Provider — default store
         // is shared across Syllabus / ItemPane / Gallery / Explorer.
@@ -171,9 +170,8 @@ var queueMicrotask = globalThis.queueMicrotask;
         target: "es2020",
         format: "iife",
         outfile: `.scaffold/build/addon/content/scripts/publish-viewer.js`,
-        jsx: "transform",
-        jsxFactory: "h",
-        jsxFragment: "Fragment",
+        jsx: "automatic",
+        jsxImportSource: "preact",
       },
     ],
   },

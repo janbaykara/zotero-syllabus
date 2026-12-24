@@ -15,8 +15,7 @@
  *   arrow onto an existing node (plain pointer events, cycle-checked).
  */
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
+import { Fragment } from "preact";
 import {
   READ_INDICATOR_ATTR,
   readDoneAttr,

@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
+import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import { SYLLABUS_DND_ITEM_TYPE } from "./syllabusDnd";
 import { useSyllabusPageDnd } from "./SyllabusPageDnd";

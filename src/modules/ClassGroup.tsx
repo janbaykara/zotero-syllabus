@@ -1,6 +1,4 @@
 import type { ItemDensity } from "./react-zotero-sync/itemDensity";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
 import { readDoneAttr } from "../utils/readStatusMarker";
 import type { JSX } from "preact";
 import { useMemo } from "preact/hooks";

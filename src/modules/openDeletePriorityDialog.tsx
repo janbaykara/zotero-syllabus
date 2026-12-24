@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import { useState } from "preact/hooks";
 import { twMerge } from "tailwind-merge";
 import { getString, getUiDir } from "../utils/locale";

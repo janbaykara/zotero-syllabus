@@ -3,8 +3,7 @@
  * pointer drag; defers persistence to the same drop handler as HTML5 DnD.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, createContext } from "preact";
+import { createContext } from "preact";
 import { useCallback, useContext, useMemo, useRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import {

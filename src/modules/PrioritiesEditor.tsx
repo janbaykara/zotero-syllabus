@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import type { JSX } from "preact";
 import { useCallback } from "preact/hooks";
 import { twMerge } from "tailwind-merge";

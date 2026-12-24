@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import { getString } from "../utils/locale";
 import { isTestEnv } from "../utils/env";
 import {

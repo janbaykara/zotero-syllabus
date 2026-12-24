@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import type { JSX } from "preact";
 import { noteHtmlToDisplayHtml } from "../utils/noteHtml";
 import { htmlProp } from "../utils/safeHtml";

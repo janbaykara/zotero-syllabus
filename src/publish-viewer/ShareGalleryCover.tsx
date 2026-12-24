@@ -1,6 +1,3 @@
-/** GalleryCover-shaped markup for share.json items (galleryCover.css). */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
 import { shareCoverShapeClass } from "../utils/shareCoverHtml";
 import type { ShareCover, ShareItem } from "./types";
 

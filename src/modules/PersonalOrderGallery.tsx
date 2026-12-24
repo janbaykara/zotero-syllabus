@@ -1,20 +1,3 @@
-/**
- * Personal reading-order gallery — controlled multi-list Sortable.
- *
- * Blue-line (deferred) reorder:
- * - DropIndicatorPlugin paints `is-drop-before` / `is-drop-after` while dragging
- * - Lists stay put until dragend → multi-aware drop helpers
- * - Multi-select: dragging one selected item moves the whole selection
- *   (relative order preserved)
- * - Rest→rest blocked (unordered is drop-target only for unordering)
- * - Done items drag into prioritised or unprioritised, which clears done
- *
- * FLIP live-reorder remains available via `sortableTransition` on DndProvider
- * if another surface wants it.
- */
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import {
   useCallback,
   useEffect,

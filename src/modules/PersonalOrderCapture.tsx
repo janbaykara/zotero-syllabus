@@ -4,8 +4,7 @@
  * parent switches sort to personalOrder.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, createContext, Fragment } from "preact";
+import { createContext } from "preact";
 import {
   useCallback,
   useContext,

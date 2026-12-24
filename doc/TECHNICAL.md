@@ -249,6 +249,8 @@ Preact roots (Syllabus, ItemPane, Gallery, Explorer, tabs) share one Jotai **def
 
 Esbuild aliases `react` / `react-dom` to `preact/compat` so Jotai bundles against Preact.
 
+JSX uses the **automatic runtime** (`tsconfig.json` `"jsx": "react-jsx"`, `"jsxImportSource": "preact"`; both esbuild entries in [`zotero-plugin.config.ts`](../zotero-plugin.config.ts) use `jsx: "automatic"`). `.tsx` files do not import `h` / `Fragment` for JSX — use `<>…</>` for fragments and import `Fragment` only when it needs a `key`. Import `h` only for direct `h(Component, props)` calls (e.g. `renderComponent` call sites). Global XUL/custom-element JSX intrinsics are declared in [`typings/preact.d.ts`](../typings/preact.d.ts).
+
 ## Localization
 
 User-visible UI copy lives in Mozilla Fluent files under [`addon/locale/`](../addon/locale/). Zotero picks the folder that matches the app language (`de`, `pt-BR`, `es-ES`, `fr-FR`, `ar`, …). Missing strings fall back to `en-US`.

@@ -1,6 +1,5 @@
 import type { ItemDensity } from "./react-zotero-sync/itemDensity";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
+import { h } from "preact";
 import { flushSync } from "preact/compat";
 import { useState, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { JSX } from "preact";

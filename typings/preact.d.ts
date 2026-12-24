@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
-// eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference types="preact" />
 
-// This file configures TypeScript to use Preact's JSX types instead of React's
-// The JSX transform will use 'h' and 'Fragment' as specified in tsconfig.json
+// Global JSX namespace backed by Preact's types (JSX compiles through the
+// automatic runtime, `jsxImportSource: "preact"` in tsconfig.json)
 
 declare global {
   namespace JSX {
@@ -17,7 +16,4 @@ declare global {
   }
 }
 
-// Import h and Fragment so they're available for the JSX transform
-// These will be used by the build system (esbuild) when transforming JSX
-import { h, Fragment } from "preact";
-export { h, Fragment };
+export {};

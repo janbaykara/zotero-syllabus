@@ -1,5 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h } from "preact";
 import { useMemo, useRef, useEffect } from "preact/hooks";
 import { SyllabusManager } from "./syllabus";
 import { useZoteroSyllabusMetadata } from "./react-zotero-sync/syllabusMetadata";

@@ -1,6 +1,4 @@
 import type { ItemDensity } from "./react-zotero-sync/itemDensity";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { h, Fragment } from "preact";
 import { useState, useEffect, useRef } from "preact/hooks";
 import { twMerge } from "tailwind-merge";
 import { Pencil, Plus, ExternalLink, Trash2 } from "lucide-preact";
