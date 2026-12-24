@@ -20,6 +20,10 @@ function yearFromDate(date: string): number {
   return m ? Number(m[1]) : 0;
 }
 
+function shareItemPublicationYear(item: ShareItem): number {
+  return yearFromDate(item.originalDate || "") || yearFromDate(item.date);
+}
+
 export function sortShareItems(
   items: ShareItem[],
   sortBy: ShareGallerySortBy,
@@ -46,7 +50,7 @@ export function sortShareItems(
   copy.sort((a, b) => {
     if (sortBy === "date") {
       return (
-        yearFromDate(b.date) - yearFromDate(a.date) ||
+        shareItemPublicationYear(b) - shareItemPublicationYear(a) ||
         a.title.localeCompare(b.title)
       );
     }

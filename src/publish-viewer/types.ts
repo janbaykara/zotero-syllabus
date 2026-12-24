@@ -53,6 +53,7 @@ export type ShareItem = {
   title: string;
   creators: string;
   date: string;
+  originalDate?: string;
   dateAdded: string;
   itemType: string;
   itemTypeLabel: string;

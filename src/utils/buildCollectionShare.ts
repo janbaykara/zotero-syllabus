@@ -7,6 +7,7 @@ import { getString } from "./locale";
 import {
   getItemAbstractSnippet,
   getItemCreatorLine,
+  getItemOriginalDate,
   getItemTitle,
   isClassNoteItem,
 } from "./items";
@@ -204,6 +205,7 @@ async function buildShareItem(opts: {
     title: getItemTitle(item) || item.key,
     creators: getItemCreatorLine(item),
     date: String(item.getField?.("date") || "").trim(),
+    originalDate: getItemOriginalDate(item) || undefined,
     dateAdded: String(item.dateAdded || "").trim(),
     itemType,
     itemTypeLabel,

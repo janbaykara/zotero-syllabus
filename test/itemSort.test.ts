@@ -1,11 +1,14 @@
 import { assert } from "chai";
 import {
+  getItemOriginalDate,
   sortItems,
   sortItemsByCreator,
   sortItemsByDate,
   sortItemsByDateAdded,
   sortItemsByTitle,
 } from "../src/utils/items";
+import { sortShareItems } from "../src/publish-viewer/sortGroup";
+import type { ShareItem } from "../src/publish-viewer/types";
 import { compareLocale } from "../src/utils/locale";
 
 async function createBook(
@@ -13,6 +16,7 @@ async function createBook(
   options: {
     creators?: Array<{ firstName: string; lastName: string }>;
     date?: string;
+    extra?: string;
     dateAdded?: string;
   } = {},
 ): Promise<Zotero.Item> {
@@ -21,6 +25,9 @@ async function createBook(
   item.setField("title", title);
   if (options.date) {
     item.setField("date", options.date);
+  }
+  if (options.extra) {
+    item.setField("extra", options.extra);
   }
   if (options.creators) {
     item.setCreators(
@@ -160,6 +167,56 @@ describe("item sort", function () {
       assert.deepEqual(
         sortItems([older, newer], "date").map((item) => item.id),
         [newer.id, older.id],
+      );
+    });
+
+    it("prefers Original Date over Date when sorting by published date", async function () {
+      const classicReprint = await createBook("Classic Reprint", {
+        date: "2022",
+        extra: "Original Date: 1962",
+      });
+      const middle = await createBook("Middle", { date: "1995" });
+      const cslSyntax = await createBook("CSL Original Date", {
+        date: "2024",
+        extra: "original-date: 1975",
+      });
+      items.push(classicReprint, middle, cslSyntax);
+
+      assert.equal(getItemOriginalDate(classicReprint), "1962");
+      assert.equal(getItemOriginalDate(cslSyntax), "1975");
+      assert.equal(getItemOriginalDate(middle), "");
+
+      const sorted = sortItemsByDate([classicReprint, middle, cslSyntax]);
+      assert.deepEqual(
+        sorted.map((item) => item.id),
+        [middle.id, cslSyntax.id, classicReprint.id],
+      );
+    });
+
+    it("prefers originalDate in published viewer sortShareItems", function () {
+      const makeShareItem = (
+        key: string,
+        title: string,
+        date: string,
+        originalDate?: string,
+      ): ShareItem => ({
+        key,
+        title,
+        creators: "",
+        date,
+        originalDate,
+        dateAdded: "",
+        itemType: "book",
+        itemTypeLabel: "Book",
+        tags: [],
+      });
+
+      const classicReprint = makeShareItem("A", "Classic", "2022", "1962");
+      const middle = makeShareItem("B", "Middle", "1995");
+      const sorted = sortShareItems([classicReprint, middle], "date", []);
+      assert.deepEqual(
+        sorted.map((item) => item.key),
+        ["B", "A"],
       );
     });
 

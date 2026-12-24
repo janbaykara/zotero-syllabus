@@ -429,13 +429,29 @@ export function sortItemsByCreator(items: Zotero.Item[]): Zotero.Item[] {
   });
 }
 
-/** Publication date as a timestamp. Missing dates are 0. */
-function itemPublicationDate(item: Zotero.Item): number {
+/**
+ * Read Original Date from the native field (when supported by Zotero) or
+ * from Extra (`Original Date: …` / `original-date: …`).
+ */
+export function getItemOriginalDate(item: Zotero.Item): string {
+  const native = getItemField(item, "originalDate");
+  if (native) {
+    return native;
+  }
+  const extra = getItemField(item, "extra");
+  if (!extra) {
+    return "";
+  }
+  const match = extra.match(/^\s*original[\s-]?date\s*:\s*(.+)$/im);
+  return match ? match[1].trim() : "";
+}
+
+function parsePublicationDate(raw: string): number | null {
+  const date = raw.trim();
+  if (!date) {
+    return null;
+  }
   try {
-    const date = getItemField(item, "date");
-    if (!date) {
-      return 0;
-    }
     const iso = Zotero.Date.strToISO(date);
     if (iso) {
       const parsed = Date.parse(iso);
@@ -454,7 +470,19 @@ function itemPublicationDate(item: Zotero.Item): number {
   } catch {
     // Ignore unreadable date fields.
   }
-  return 0;
+  return null;
+}
+
+/**
+ * Publication date as a timestamp, preferring Original Date when available.
+ * Missing or unparseable dates return null.
+ */
+function itemPublicationDate(item: Zotero.Item): number | null {
+  const original = parsePublicationDate(getItemOriginalDate(item));
+  if (original !== null) {
+    return original;
+  }
+  return parsePublicationDate(getItemField(item, "date"));
 }
 
 function itemDateAdded(item: Zotero.Item): number {
@@ -469,20 +497,20 @@ function itemDateAdded(item: Zotero.Item): number {
   return 0;
 }
 
-/** Newest publication date first; undated items last; title as tiebreaker. */
+/** Newest publication date first (preferring Original Date); undated items last; title as tiebreaker. */
 export function sortItemsByDate(items: Zotero.Item[]): Zotero.Item[] {
   return [...items].sort((a, b) => {
     const dateA = itemPublicationDate(a);
     const dateB = itemPublicationDate(b);
-    if (dateA === 0 && dateB === 0) {
+    if (dateA === null && dateB === null) {
       const added = itemDateAdded(b) - itemDateAdded(a);
       if (added !== 0) {
         return added;
       }
       return compareLocale(getItemTitle(a), getItemTitle(b));
     }
-    if (dateA === 0) return 1;
-    if (dateB === 0) return -1;
+    if (dateA === null) return 1;
+    if (dateB === null) return -1;
     if (dateA !== dateB) {
       return dateB - dateA;
     }
