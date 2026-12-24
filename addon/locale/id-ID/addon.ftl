@@ -1030,6 +1030,7 @@ curriculum-unpublish-title = Batalkan penerbitan peta kurikulum?
 curriculum-unpublish-confirm = Hapus salinan online peta kurikulum ini? Tautan publik tidak akan berfungsi lagi.
 curriculum-unpublish-failed = Tidak dapat membatalkan penerbitan peta kurikulum
 curriculum-publish-status-button = Tautan publik
+publish-status-live = Tautan publik aktif
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

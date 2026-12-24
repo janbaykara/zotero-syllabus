@@ -1005,6 +1005,7 @@ curriculum-unpublish-title = カリキュラムマップの公開を取り消し
 curriculum-unpublish-confirm = このカリキュラムマップのオンラインコピーを削除しますか？公開リンクは使えなくなります。
 curriculum-unpublish-failed = カリキュラムマップの公開を取り消せませんでした
 curriculum-publish-status-button = 公開リンク
+publish-status-live = 公開リンクは有効です
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

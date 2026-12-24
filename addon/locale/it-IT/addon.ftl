@@ -1030,6 +1030,7 @@ curriculum-unpublish-title = Annullare la pubblicazione della mappa del curricul
 curriculum-unpublish-confirm = Rimuovere la copia online di questa mappa del curriculum? Il link pubblico smetterà di funzionare.
 curriculum-unpublish-failed = Impossibile annullare la pubblicazione della mappa del curriculum
 curriculum-publish-status-button = Link pubblico
+publish-status-live = Il link pubblico è attivo
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

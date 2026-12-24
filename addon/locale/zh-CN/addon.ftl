@@ -999,6 +999,7 @@ curriculum-unpublish-title = 取消发布课程地图？
 curriculum-unpublish-confirm = 删除此课程地图的在线副本？公开链接将失效。
 curriculum-unpublish-failed = 无法取消发布课程地图
 curriculum-publish-status-button = 公开链接
+publish-status-live = 公开链接已上线
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

@@ -33,8 +33,7 @@ import {
   User,
   UserX,
 } from "lucide-preact";
-import { PublishStatusBanner } from "./PublishStatusBanner";
-import { CollectionSaveFormatMenu } from "./CollectionSaveFormatMenu";
+import { PublishStatusPopover } from "./PublishStatusPopover";
 import {
   collectionPublishKey,
   publishStatusSetter,
@@ -290,11 +289,6 @@ export function GalleryPage({
       setStatus: publishStatusSetter(collectionPublishKey(collectionId)),
     });
   };
-
-  const hasClassNotes = useMemo(
-    () => syllabusItems.some(({ zoteroItem }) => isClassNoteItem(zoteroItem)),
-    [syllabusItems],
-  );
 
   const isSyllabus =
     collectionId != null && collectionHasSyllabusNote(collectionId);
@@ -1500,27 +1494,28 @@ export function GalleryPage({
                 activeGroupId={activeGroupId}
                 onSelectGroup={handleSelectGroup}
                 pillsRef={pillsRef}
-                showSaveMenu={isCollectionScope}
-                onPublish={() => void handlePublish(false)}
-                hasClassNotes={hasClassNotes}
+                publishControl={
+                  isCollectionScope ? (
+                    <PublishStatusPopover
+                      status={publishStatus}
+                      publishedUrl={publishedUrl}
+                      onOpen={(url) => Zotero.launchURL(url)}
+                      onCopy={(url) => copyStringToClipboard(url)}
+                      onSync={() => void handlePublish(true)}
+                      onUnpublish={() => void handleUnpublish()}
+                      onDismissStatus={() => {
+                        if (publishKey) {
+                          setPublishStatus(publishKey, { kind: "idle" });
+                        }
+                      }}
+                      onPublish={() => void handlePublish(false)}
+                      iconSize={18}
+                      className="in-[.print]:hidden"
+                      buttonClassName="w-8 h-8 rounded"
+                    />
+                  ) : null
+                }
               />
-              {isCollectionScope ? (
-                <div className="mt-2">
-                  <PublishStatusBanner
-                    status={publishStatus}
-                    publishedUrl={publishedUrl}
-                    onOpen={(url) => Zotero.launchURL(url)}
-                    onCopy={(url) => copyStringToClipboard(url)}
-                    onSync={() => void handlePublish(true)}
-                    onUnpublish={() => void handleUnpublish()}
-                    onDismissStatus={() => {
-                      if (publishKey) {
-                        setPublishStatus(publishKey, { kind: "idle" });
-                      }
-                    }}
-                  />
-                </div>
-              ) : null}
               {isCollectionScope ? (
                 <div className="syllabus-collection-description mt-3">
                   <TextInput
@@ -2237,9 +2232,7 @@ function GalleryPageHeader({
   activeGroupId,
   onSelectGroup,
   pillsRef,
-  showSaveMenu = false,
-  onPublish,
-  hasClassNotes = false,
+  publishControl,
 }: {
   title: string;
   header?: ComponentChildren;
@@ -2289,9 +2282,8 @@ function GalleryPageHeader({
   activeGroupId: string | null;
   onSelectGroup: (id: string) => void;
   pillsRef: RefObject<HTMLElement>;
-  showSaveMenu?: boolean;
-  onPublish?: () => void;
-  hasClassNotes?: boolean;
+  /** Header globe for publishing (collection Gallery only). */
+  publishControl?: ComponentChildren;
 }) {
   const [open, setOpen] = useState(false);
   const [tourPinned, setTourPinned] = useState(false);
@@ -2401,13 +2393,7 @@ function GalleryPageHeader({
           {title}
         </h1>
         <div className="syllabus-gallery-menu" ref={rootRef}>
-          {showSaveMenu && onPublish ? (
-            <CollectionSaveFormatMenu
-              onPublish={onPublish}
-              hasClassNotes={hasClassNotes}
-              compact
-            />
-          ) : null}
+          {publishControl}
           <button
             type="button"
             className="syllabus-gallery-menu-btn"

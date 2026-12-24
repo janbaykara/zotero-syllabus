@@ -1045,6 +1045,7 @@ curriculum-unpublish-title = Отменить публикацию карты у
 curriculum-unpublish-confirm = Удалить онлайн-копию этой карты учебной программы? Общедоступная ссылка перестанет работать.
 curriculum-unpublish-failed = Не удалось отменить публикацию карты учебной программы
 curriculum-publish-status-button = Публичная ссылка
+publish-status-live = Публичная ссылка активна
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

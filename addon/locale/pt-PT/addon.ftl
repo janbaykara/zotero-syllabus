@@ -1030,6 +1030,7 @@ curriculum-unpublish-title = Despublicar o mapa curricular?
 curriculum-unpublish-confirm = Remover a cópia online deste mapa curricular? A ligação pública deixará de funcionar.
 curriculum-unpublish-failed = Não foi possível despublicar o mapa curricular
 curriculum-publish-status-button = Ligação pública
+publish-status-live = A ligação pública está ativa
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

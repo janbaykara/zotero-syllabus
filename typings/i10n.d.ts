@@ -744,6 +744,7 @@ export type FluentMessageId =
   | 'publish-status-done'
   | 'publish-status-heading-busy'
   | 'publish-status-heading-unpublishing'
+  | 'publish-status-live'
   | 'publish-status-open'
   | 'publish-status-preparing'
   | 'publish-status-sync'

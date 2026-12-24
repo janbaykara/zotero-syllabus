@@ -1045,6 +1045,7 @@ curriculum-unpublish-title = Cofnąć publikację mapy programu?
 curriculum-unpublish-confirm = Usunąć kopię online tej mapy programu? Publiczny link przestanie działać.
 curriculum-unpublish-failed = Nie udało się cofnąć publikacji mapy programu
 curriculum-publish-status-button = Publiczny link
+publish-status-live = Publiczny link jest aktywny
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

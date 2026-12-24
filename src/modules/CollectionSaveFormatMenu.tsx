@@ -169,45 +169,15 @@ export function CollectionSaveFormatMenu({
   onSelect,
   onPublish,
   hasClassNotes = false,
-  /** Gallery header: globe that publishes only (no local export popover). */
-  compact = false,
 }: {
   onSelect?: (format: SyllabusExportFormat) => void;
   onPublish: () => void;
   /** When the collection has class notes, remind that they stay private. */
   hasClassNotes?: boolean;
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverStyle = useSaveFormatPopover(open, setOpen, rootRef);
-
-  // Gallery: one-click publish — no Word/PDF/Markdown/HTML menu.
-  if (compact) {
-    return (
-      <div
-        className="syllabus-save-format relative grow-0 shrink-0 in-[.print]:hidden"
-        ref={rootRef}
-      >
-        <div
-          className="syllabus-save-format-trigger"
-          title={getString("page-publish")}
-          aria-label={getString("page-publish")}
-          role="button"
-          tabIndex={0}
-          onClick={() => onPublish()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              onPublish();
-            }
-          }}
-        >
-          <Globe size={18} strokeWidth={2} aria-hidden="true" />
-        </div>
-      </div>
-    );
-  }
 
   const run = (action: SaveMenuAction) => {
     setOpen(false);

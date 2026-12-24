@@ -1005,6 +1005,7 @@ curriculum-unpublish-title = 取消發布課程地圖？
 curriculum-unpublish-confirm = 刪除此課程地圖的線上副本？公開連結將失效。
 curriculum-unpublish-failed = 無法取消發布課程地圖
 curriculum-publish-status-button = 公開連結
+publish-status-live = 公開連結已上線
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

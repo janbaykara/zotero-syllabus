@@ -58,7 +58,7 @@ import {
   runCurriculumPublish,
   runCurriculumUnpublish,
 } from "./publishCurriculum";
-import { CurriculumPublishPopover } from "./CurriculumPublishPopover";
+import { PublishStatusPopover } from "../PublishStatusPopover";
 import { copyStringToClipboard } from "../../utils/clipboard";
 import {
   curriculumPublishKey,
@@ -3848,7 +3848,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               />
             ) : null}
 
-            <CurriculumPublishPopover
+            <PublishStatusPopover
               status={publishStatus}
               publishedUrl={publishedUrl}
               onOpen={(url) => Zotero.launchURL(url)}

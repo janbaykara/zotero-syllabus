@@ -1030,6 +1030,7 @@ curriculum-unpublish-title = Veröffentlichung der Curriculum-Karte aufheben?
 curriculum-unpublish-confirm = Die Online-Kopie dieser Curriculum-Karte entfernen? Der öffentliche Link funktioniert dann nicht mehr.
 curriculum-unpublish-failed = Veröffentlichung der Curriculum-Karte konnte nicht aufgehoben werden
 curriculum-publish-status-button = Öffentlicher Link
+publish-status-live = Öffentlicher Link ist aktiv
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

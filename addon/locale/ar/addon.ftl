@@ -1041,6 +1041,7 @@ curriculum-unpublish-title = هل تريد إلغاء نشر خريطة المن
 curriculum-unpublish-confirm = هل تريد إزالة النسخة المنشورة من خريطة المنهج هذه؟ سيتوقف الرابط العام عن العمل.
 curriculum-unpublish-failed = تعذّر إلغاء نشر خريطة المنهج
 curriculum-publish-status-button = رابط عام
+publish-status-live = الرابط العام نشط
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items

@@ -59,7 +59,7 @@ import {
   Pin,
   PinOff,
 } from "lucide-preact";
-import { PublishStatusBanner } from "./PublishStatusBanner";
+import { PublishStatusPopover } from "./PublishStatusPopover";
 import { CollectionSaveFormatMenu } from "./CollectionSaveFormatMenu";
 import { TableOfContents } from "./TableOfContents";
 import {
@@ -2670,6 +2670,35 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
                     onPublish={handlePublish}
                     hasClassNotes={hasClassNotes}
                   />
+                  <PublishStatusPopover
+                    status={publishStatus}
+                    publishedUrl={publishedUrl}
+                    onOpen={(url) => Zotero.launchURL(url)}
+                    onCopy={(url) => {
+                      copyStringToClipboard(url);
+                      new ztoolkit.ProgressWindow(getString("app-name"), {
+                        closeOnClick: true,
+                        closeTime: 2000,
+                      })
+                        .createLine({
+                          text: getString("publish-status-copied"),
+                          type: "success",
+                        })
+                        .show();
+                    }}
+                    onSync={() => {
+                      void handlePublish({ skipConfirm: true });
+                    }}
+                    onUnpublish={() => {
+                      void handleUnpublish();
+                    }}
+                    onDismissStatus={() =>
+                      setPublishStatus(publishKey, { kind: "idle" })
+                    }
+                    iconSize={20}
+                    className="flex items-center in-[.print]:hidden"
+                    buttonClassName="w-8 h-8 rounded"
+                  />
                   <div
                     className={twMerge(
                       "grow-0 shrink-0 flex items-center in-[.print]:hidden",
@@ -2746,32 +2775,6 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
                     readOnly={isLocked}
                   />
                 </div>
-                <PublishStatusBanner
-                  status={publishStatus}
-                  publishedUrl={publishedUrl}
-                  onOpen={(url) => Zotero.launchURL(url)}
-                  onCopy={(url) => {
-                    copyStringToClipboard(url);
-                    new ztoolkit.ProgressWindow(getString("app-name"), {
-                      closeOnClick: true,
-                      closeTime: 2000,
-                    })
-                      .createLine({
-                        text: getString("publish-status-copied"),
-                        type: "success",
-                      })
-                      .show();
-                  }}
-                  onSync={() => {
-                    void handlePublish({ skipConfirm: true });
-                  }}
-                  onUnpublish={() => {
-                    void handleUnpublish();
-                  }}
-                  onDismissStatus={() =>
-                    setPublishStatus(publishKey, { kind: "idle" })
-                  }
-                />
               </div>
               <div className="syllabus-collection-description mt-4">
                 <TextInput

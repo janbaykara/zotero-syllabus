@@ -1005,6 +1005,7 @@ curriculum-unpublish-title = 커리큘럼 맵 게시를 취소할까요?
 curriculum-unpublish-confirm = 이 커리큘럼 맵의 온라인 사본을 삭제할까요? 공개 링크가 더 이상 작동하지 않습니다.
 curriculum-unpublish-failed = 커리큘럼 맵 게시를 취소할 수 없습니다
 curriculum-publish-status-button = 공개 링크
+publish-status-live = 공개 링크가 활성화됨
 select-collection-window =
     .title = Add collections / items
 select-collection-title = Add collections / items
