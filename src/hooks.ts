@@ -19,6 +19,14 @@ import { maybeShowFeatureAnnouncements } from "./modules/featureAnnouncements";
 import { migrateCompactModeToItemDensity } from "./modules/react-zotero-sync/itemDensity";
 import { configureWorkspacePackages } from "./utils/configurePackages";
 
+/** Local HTTP endpoints the plugin mounts on `Zotero.Server.Endpoints`. */
+const ENDPOINT_PATHS = {
+  hello: "/syllabus/hello",
+  setTalisMetadata: "/syllabus/setTalisMetadata",
+  setReadingListMetadata: "/syllabus/setReadingListMetadata",
+  stashReadingListFile: "/syllabus/stashReadingListFile",
+} as const;
+
 async function onStartup(rootURI: string) {
   await Promise.all([
     Zotero.initializationPromise,
@@ -102,8 +110,8 @@ function registerTalisMetadataEndpoint() {
     },
   };
 
-  (Zotero.Server.Endpoints as any)["/syllabus/hello"] = HelloWorld;
-  ztoolkit.log("Registered /syllabus/hello endpoint");
+  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.hello] = HelloWorld;
+  ztoolkit.log(`Registered ${ENDPOINT_PATHS.hello} endpoint`);
 
   const SetTalisMetadata = function () {};
   SetTalisMetadata.prototype = {
@@ -217,12 +225,12 @@ function registerTalisMetadataEndpoint() {
   };
 
   // Register the endpoint
-  (Zotero.Server.Endpoints as any)["/syllabus/setTalisMetadata"] =
+  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.setTalisMetadata] =
     SetTalisMetadata;
-  (Zotero.Server.Endpoints as any)["/syllabus/setReadingListMetadata"] =
+  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.setReadingListMetadata] =
     SetTalisMetadata;
   ztoolkit.log(
-    "Registered /syllabus/setTalisMetadata and /syllabus/setReadingListMetadata endpoints",
+    `Registered ${ENDPOINT_PATHS.setTalisMetadata} and ${ENDPOINT_PATHS.setReadingListMetadata} endpoints`,
   );
 
   const StashReadingListFile = function () {};
@@ -258,9 +266,19 @@ function registerTalisMetadataEndpoint() {
       ];
     },
   };
-  (Zotero.Server.Endpoints as any)["/syllabus/stashReadingListFile"] =
+  (Zotero.Server.Endpoints as any)[ENDPOINT_PATHS.stashReadingListFile] =
     StashReadingListFile;
-  ztoolkit.log("Registered /syllabus/stashReadingListFile endpoint");
+  ztoolkit.log(`Registered ${ENDPOINT_PATHS.stashReadingListFile} endpoint`);
+}
+
+/** Remove our endpoints so a reload/uninstall does not leave dead handlers. */
+function unregisterEndpoints() {
+  const endpoints = Zotero.Server?.Endpoints as
+    Record<string, unknown> | undefined;
+  if (!endpoints) return;
+  for (const path of Object.values(ENDPOINT_PATHS)) {
+    delete endpoints[path];
+  }
 }
 
 function registerStyleSheet(win: _ZoteroTypes.MainWindow) {
@@ -394,6 +412,7 @@ async function onMainWindowUnload(win: _ZoteroTypes.MainWindow): Promise<void> {
 }
 
 function onShutdown(): void {
+  unregisterEndpoints();
   SyllabusManager.onShutdown();
   zoteroCache.shutdown();
   ztoolkit.unregisterAll();
