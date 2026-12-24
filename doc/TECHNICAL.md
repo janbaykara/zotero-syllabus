@@ -434,6 +434,8 @@ The esbuild banner in [`zotero-plugin.config.ts`](../zotero-plugin.config.ts) in
 
 ## Project structure
 
+`SyllabusManager` stays the public surface that other modules and [`src/api.ts`](../src/api.ts) call. Menus, item-pane sections, change hooks and tab-bar chrome live in their own `syllabus*.ts` modules as plain functions. The class re-exposes them as statics (`static setupContextMenuPinned = setupContextMenuPinned`). Those modules call each other through `SyllabusManager.*` rather than directly, so stubs on the class still apply. Only use function declarations for anything aliased this way: the modules import `SyllabusManager` back, and only hoisted declarations are safe in that cycle.
+
 ```
 src/
 ├── addon.ts
@@ -441,7 +443,11 @@ src/
 ├── hooks.ts
 ├── index.ts
 ├── modules/
-│   ├── syllabus.ts              # Manager, view modes, columns, menus
+│   ├── syllabus.ts              # SyllabusManager: lifecycle, view modes, document API
+│   ├── syllabusMenus.ts         # Item / collection context menus
+│   ├── syllabusPaneSections.ts  # Item pane sections
+│   ├── syllabusNotifier.ts      # Notifier + item/class/collection change hooks
+│   ├── syllabusTabBar.ts        # Top tab-bar buttons and tab icon patches
 │   ├── syllabusNote.ts          # Collection note: parse/save + in-memory cache
 │   ├── classSubcollections.ts   # One-way class folders
 │   ├── migratePrefsToNotes.ts   # Legacy collectionMetadata → notes

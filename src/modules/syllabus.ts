@@ -1,109 +1,48 @@
-import slugify from "slugify";
 /**
  * Syllabus Manager - Core functionality for syllabus view and metadata
  */
 
-import { getLocaleID, getString, compareLocale } from "../utils/locale";
+import { getString, compareLocale } from "../utils/locale";
 import { renderSyllabusPage } from "./SyllabusPage";
 import { renderGalleryPage } from "./GalleryPage";
 import { CurriculumPage } from "./curriculum/CurriculumPage";
 import {
-  addCollectionsToCurriculum,
-  addItemsToCurriculum,
-  isManagedCurriculaCollection,
-  listCurricula,
   registerCurriculumNotifier,
   unregisterCurriculumNotifier,
 } from "./curriculum/curriculumNote";
 import { ExplorerPage } from "./ExplorerPage";
-import { ItemSharePane } from "./ItemSharePane";
-import { ItemCurriculumPane } from "./ItemCurriculumPane";
 import { setLastSelectedCurriculumKey } from "./curriculum/curriculumPrefs";
 import { requestOpenCurriculum } from "./react-zotero-sync/curriculum";
 import { setGalleryGroupBy } from "./galleryGroupBy";
-import {
-  toggleCollectionShelfOnHome,
-  isCollectionShelfOnHome,
-  getExplorerShelves,
-} from "./explorerConfig";
 import {
   getActiveLibraryView,
   getActiveLibraryViewKey,
   getLibraryElement,
   getSelectedCollection,
-  getSelectedCollections,
   getSelectedLibraryID,
   itemBelongsInCollection,
-  libraryIsEditable,
 } from "../utils/zotero";
 import {
   getSelectedViewScope,
   viewScopeSupportsGallery,
 } from "../utils/viewScope";
 import { getCurrentTab, confirmPrompt } from "../utils/window";
-import {
-  canShareItemViaUrl,
-  itemHasPublishedUrl,
-  shareItemViaUrl,
-  unpublishItemViaUrl,
-} from "../utils/shareItemViaUrl";
-import {
-  canShareCollectionViaUrl,
-  shareCollectionViaUrl,
-} from "../utils/shareCollectionViaUrl";
-import { chromeSkinUrl, createXULElement } from "@janbaykara/zotero-chrome";
-import { renderComponent, unmountComponent } from "@janbaykara/zotero-preact";
-import { type MenuitemOptions, setMenuItemIcon } from "../utils/menuManager";
-import {
-  isPaneSectionRegistered,
-  registerPaneSection,
-  unregisterAllPaneSections,
-} from "../utils/itemPaneSections";
-import { ItemPane } from "./ItemPane";
-import { openAddToClassDialog } from "./openAddToClassDialog";
-import {
-  addItemsToClass,
-  buildAddToClassGroups,
-  libraryIDsForAddToClass,
-  selectedAssignableItems,
-  type AddToClassGroup,
-  type AddToClassRow,
-} from "./addToClass";
+import { createXULElement } from "@janbaykara/zotero-chrome";
+import { unmountComponent } from "@janbaykara/zotero-preact";
 import { h } from "preact";
-import { uuidv7 } from "uuidv7";
 import pluralize from "pluralize";
-import { getPref } from "../utils/prefs";
 import { ReadingSchedule } from "./ReadingSchedule";
 import { MyAnnotationsPage } from "./MyAnnotationsPage";
 import { setMyAnnotationsParentItemId } from "./myAnnotationsIsolation";
-import { parseXULTemplate } from "../utils/ui";
 import { TabManager } from "@janbaykara/zotero-preact";
 import { FEATURE_FLAG } from "./featureFlags";
-import {
-  isPinnedItem,
-  isPinnedSyllabus,
-  PINNED_TAG,
-  setPinnedItem,
-  setPinnedSyllabus,
-  unpinItemWithNotePrompt,
-  notifyPinnedChanges,
-} from "./pinned";
-import {
-  deleteGalleryNote,
-  findGalleryNoteForCollection,
-  initializeGalleryNotes,
-  openGalleryNote,
-  shutdownGalleryNotes,
-} from "./galleryNote";
+import { initializeGalleryNotes, shutdownGalleryNotes } from "./galleryNote";
 import {
   initializePersonalReadingOrder,
   isAssignmentReadingDone,
   isItemReadingDone,
   mergePersonalReadingDoneKeys,
-  getPersonalReadingOrderKeys,
-  pinItemToPersonalReadingOrder,
   removeClassReadingDone,
-  removeItemFromPersonalReadingOrder,
   setAssignmentReadingDone,
   setItemReadingDone,
   shutdownPersonalReadingOrder,
@@ -146,7 +85,6 @@ import {
   getCachedPref,
   getCachedCollection,
   getCachedCollectionById,
-  getCachedCollectionByKey,
   zoteroCache,
 } from "@janbaykara/zotero-cache";
 import {
@@ -178,7 +116,6 @@ import {
   applyFurtherReadingOrderOptimistic,
   applyItemAssignmentsOptimistic,
   patchCollectionDocumentOptimistic,
-  SYLLABUS_NOTE_TAG,
 } from "./syllabusNote";
 import {
   applyClassAssignmentPlacementToDocument,
@@ -191,7 +128,6 @@ import {
   getReadingScheduleCollectionContext,
   isManagedPinnedCollection,
   isManagedReadingScheduleCollection,
-  enqueuePinnedReadingScheduleSync,
 } from "./readingScheduleCollection";
 import {
   getCollectionTreeKind,
@@ -374,19 +310,6 @@ function migrateLegacyBrowseViewMode(
   return true;
 }
 
-function isPinnedSyllabusNoteCandidate(item: Zotero.Item): boolean {
-  try {
-    return (
-      item.isNote() &&
-      item.isTopLevelItem() &&
-      !item.deleted &&
-      item.hasTag(SYLLABUS_NOTE_TAG)
-    );
-  } catch {
-    return false;
-  }
-}
-
 /** Label for the Syllabus/Checklist view radio, or null when that view is not available. */
 function syllabusViewModeChrome(): { label: string; tooltip: string } | null {
   const collection = getSelectedCollection();
@@ -459,6 +382,61 @@ import {
   registerSyllabusInfoColumn,
   registerSyllabusPriorityColumn,
 } from "./syllabusColumns";
+import {
+  registerContextualMenus,
+  contextMenuSyllabusSectionVisible,
+  contextMenuPersonalSectionVisible,
+  contextMenuPinnedSectionVisible,
+  setupContextMenuSectionSeparator,
+  setupContextMenuSetPriority,
+  setupContextMenuSetClassNumber,
+  addToClassRowMenuLabel,
+  menuChildrenForAddToClassGroup,
+  buildClassNumberChildren,
+  setupContextMenuSetStatus,
+  selectionHasRegularItem,
+  setupContextMenuPersonalReadingOrder,
+  setupContextMenuPinned,
+  setupContextMenuOpenAnnotationFeed,
+  setupContextMenuShareItem,
+  setupContextMenuShareCollection,
+  setupContextMenuGalleryNote,
+  setupContextMenuAddCollectionShelf,
+  setupContextMenuAddToCurriculum,
+} from "./syllabusMenus";
+import {
+  reloadItemPane,
+  destroyItemPaneSection,
+  registerSyllabusItemPaneSection,
+  registerItemCurriculumPaneSection,
+  registerItemSharePaneSection,
+} from "./syllabusPaneSections";
+import {
+  onNotify,
+  onItemUpdate,
+  onClassUpdate,
+  onClassListUpdate,
+  onCollectionUpdated,
+  registerNotifier,
+  unregisterNotifier,
+} from "./syllabusNotifier";
+import {
+  syncMyAnnotationsTabIcon,
+  syncReadingScheduleTabIcon,
+  unpatchReadingScheduleTabBar,
+  removeReadingScheduleTabBarButton,
+  removeMyAnnotationsTabBarButton,
+  removeCurriculumTabBarButton,
+  removeHomeTabBarButton,
+  setupHomeTabBarButton,
+  updateHomeTabBarButton,
+  setupCurriculumTabBarButton,
+  updateCurriculumTabBarButton,
+  setupMyAnnotationsTabBarButton,
+  updateMyAnnotationsTabBarButton,
+  setupReadingScheduleTabBarButton,
+  updateReadingScheduleTabBarButton,
+} from "./syllabusTabBar";
 
 function resolveAssignmentClassNumber(
   assignment: ItemSyllabusAssignment,
@@ -898,247 +876,19 @@ export class SyllabusManager {
     });
   }
 
-  /** Use Zotero's reader/item-pane annotations stack for My Annotations tabs. */
-  static syncMyAnnotationsTabIcon(win: _ZoteroTypes.MainWindow): void {
-    try {
-      const tabs = win.Zotero_Tabs;
-      let changed = false;
-      for (const tab of tabs._tabs) {
-        if (
-          tab.type === "my-annotations" &&
-          tab.data?.icon !== "attachment-annotations"
-        ) {
-          tab.data = {
-            ...tab.data,
-            icon: "attachment-annotations",
-          };
-          changed = true;
-        }
-      }
-      if (changed) {
-        tabs._update();
-      }
-    } catch (error) {
-      ztoolkit.log("Error updating My Annotations tab icon:", error);
-    }
-  }
-
-  static syncReadingScheduleTabIcon(win: _ZoteroTypes.MainWindow): void {
-    try {
-      const tabs = win.Zotero_Tabs as typeof win.Zotero_Tabs & {
-        _tabBarRef?: {
-          current?: {
-            setTabs: (tabs: unknown[]) => void;
-            _syllabusSetTabsPatched?: boolean;
-            _syllabusOriginalSetTabs?: (tabs: unknown[]) => void;
-          };
-        };
-      };
-      if (!areCustomIconsEnabled()) {
-        this.unpatchReadingScheduleTabBar(win);
-        try {
-          const existing = tabs._getTab("syllabus-reading-list-tab");
-          if (existing?.tab?.data?.icon === "calendar") {
-            const { icon: _icon, ...rest } = existing.tab.data;
-            existing.tab.data = rest;
-            tabs._update();
-          }
-        } catch {
-          // Reading schedule tab may not exist
-        }
-        return;
-      }
-      const bar = tabs._tabBarRef?.current;
-      if (bar && !bar._syllabusSetTabsPatched) {
-        const original = bar.setTabs.bind(bar);
-        bar._syllabusOriginalSetTabs = original;
-        bar._syllabusSetTabsPatched = true;
-        bar.setTabs = (list: unknown[]) => {
-          original(
-            list.map((tab) => {
-              const t = tab as { id?: string; isItemType?: boolean };
-              return t.id === "syllabus-reading-list-tab"
-                ? { ...t, isItemType: false }
-                : tab;
-            }),
-          );
-        };
-      }
-      const existing = tabs._getTab("syllabus-reading-list-tab");
-      const iconChanged =
-        !!existing?.tab && existing.tab.data?.icon !== "calendar";
-      if (iconChanged && existing?.tab) {
-        existing.tab.data = { ...existing.tab.data, icon: "calendar" };
-        tabs._update();
-        this.readingScheduleTab?.renderAllTabs(win);
-      }
-    } catch (error) {
-      ztoolkit.log("Error updating Reading Schedule tab icon:", error);
-    }
-  }
-
-  static unpatchReadingScheduleTabBar(win: _ZoteroTypes.MainWindow): void {
-    try {
-      const tabs = win.Zotero_Tabs as typeof win.Zotero_Tabs & {
-        _tabBarRef?: {
-          current?: {
-            setTabs: (tabs: unknown[]) => void;
-            _syllabusSetTabsPatched?: boolean;
-            _syllabusOriginalSetTabs?: (tabs: unknown[]) => void;
-          };
-        };
-      };
-      const bar = tabs._tabBarRef?.current;
-      if (!bar?._syllabusOriginalSetTabs) {
-        return;
-      }
-      bar.setTabs = bar._syllabusOriginalSetTabs;
-      delete bar._syllabusOriginalSetTabs;
-      delete bar._syllabusSetTabsPatched;
-      tabs._update();
-    } catch (error) {
-      ztoolkit.log("Error unpatching Reading Schedule tab bar:", error);
-    }
-  }
-
-  static registerContextualMenus() {
-    // Syllabus → Personal reading list → Global pinned (separators between).
-    // Leading separator sets Syllabus off from Zotero’s native item actions.
-    this.setupContextMenuSectionSeparator(
-      "syllabus-menu-sep-before",
-      () => true,
-      () => this.contextMenuSyllabusSectionVisible(),
-    );
-    this.setupContextMenuSetPriority();
-    this.setupContextMenuSetClassNumber();
-    this.setupContextMenuSectionSeparator(
-      "syllabus-menu-sep-personal",
-      () => this.contextMenuSyllabusSectionVisible(),
-      () => this.contextMenuPersonalSectionVisible(),
-    );
-    this.setupContextMenuSetStatus();
-    this.setupContextMenuPersonalReadingOrder();
-    this.setupContextMenuGalleryNote();
-    this.setupContextMenuSectionSeparator(
-      "syllabus-menu-sep-pinned",
-      () => this.contextMenuPersonalSectionVisible(),
-      () => this.contextMenuPinnedSectionVisible(),
-    );
-    this.setupContextMenuPinned();
-    this.setupContextMenuShareItem();
-    this.setupContextMenuOpenAnnotationFeed();
-    this.setupContextMenuShareCollection();
-    this.setupContextMenuAddCollectionShelf();
-    this.setupContextMenuAddToCurriculum();
-  }
-
-  /** Syllabus assignment chrome (priority / assign to class). */
-  static contextMenuSyllabusSectionVisible(): boolean {
-    return this.selectionHasRegularItem();
-  }
-
-  /** Personal reading list: status, reading-order pin, personal notes. */
-  static contextMenuPersonalSectionVisible(): boolean {
-    if (!this.selectionHasRegularItem()) {
-      return false;
-    }
-    // Reading status is always available for regular items.
-    return true;
-  }
-
-  /** Global pinned shelf (Explorer / Reading Schedule). */
-  static contextMenuPinnedSectionVisible(): boolean {
-    if (
-      !isOptionalFeatureEnabled("explorer") &&
-      !isOptionalFeatureEnabled("readingSchedule")
-    ) {
-      return false;
-    }
-    if (this.selectionHasRegularItem()) {
-      return true;
-    }
-    try {
-      const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-      return items.some((item) => isPinnedSyllabusNoteCandidate(item));
-    } catch {
-      return false;
-    }
-  }
-
-  static setupContextMenuSectionSeparator(
-    id: string,
-    sectionAboveVisible: () => boolean,
-    sectionBelowVisible: () => boolean,
-  ) {
-    ztoolkit.Menu.replace("item", {
-      tag: "menuseparator",
-      id,
-      isHidden: () => !(sectionAboveVisible() && sectionBelowVisible()),
-    });
-  }
-
-  static onNotify(
-    event: string,
-    type: string,
-    ids: (string | number)[],
-    extraData: { [key: string]: any },
-  ) {
-    ztoolkit.log("SyllabusManager.onNotify", { event, type, ids, extraData });
-  }
-
-  static onItemUpdate(
-    item: Zotero.Item,
-    source: "page" | "item-pane" | "context-menu" | "background",
-  ) {
-    try {
-      ztoolkit.log("SyllabusManager.onItemUpdate", source, item.id);
-    } catch {
-      // Tests run in a separate chrome window without the plugin sandbox globals.
-    }
-    // No need to call setupPage() - React stores will trigger re-render automatically
-    // if (source !== "item-pane") this.reloadItemPane();
-    // Class numbers are stored in the items, so we need to update the context menu
-    this.onClassListUpdate();
-  }
-
-  /**
-   * E.g. the class title or description has been updated
-   */
-  static onClassUpdate(classNumber: number, source: "page") {
-    try {
-      ztoolkit.log("SyllabusManager.onClassUpdate", classNumber, source);
-    } catch {
-      // Tests (and early boot) may not have ztoolkit.
-    }
-    // No need to call setupPage() - React stores will trigger re-render automatically
-    this.onClassListUpdate();
-  }
-
-  static onClassListUpdate() {
-    try {
-      ztoolkit.log("SyllabusManager.onClassListUpdate");
-      this.registerContextualMenus();
-    } catch {
-      // Menu registration needs the plugin sandbox; skip in the test runner window.
-    }
-  }
-
-  /**
-   * E.g. the description of the collection has been updated
-   */
-  static onCollectionUpdated(
-    collection: Zotero.Collection,
-    source: "page" | "background",
-    reason: string,
-  ) {
-    ztoolkit.log(
-      "SyllabusManager.onCollectionUpdated",
-      reason,
-      source,
-      collection,
-    );
-    // No need to call setupPage() - React stores will trigger re-render automatically
-  }
+  static syncMyAnnotationsTabIcon = syncMyAnnotationsTabIcon;
+  static syncReadingScheduleTabIcon = syncReadingScheduleTabIcon;
+  static unpatchReadingScheduleTabBar = unpatchReadingScheduleTabBar;
+  static registerContextualMenus = registerContextualMenus;
+  static contextMenuSyllabusSectionVisible = contextMenuSyllabusSectionVisible;
+  static contextMenuPersonalSectionVisible = contextMenuPersonalSectionVisible;
+  static contextMenuPinnedSectionVisible = contextMenuPinnedSectionVisible;
+  static setupContextMenuSectionSeparator = setupContextMenuSectionSeparator;
+  static onNotify = onNotify;
+  static onItemUpdate = onItemUpdate;
+  static onClassUpdate = onClassUpdate;
+  static onClassListUpdate = onClassListUpdate;
+  static onCollectionUpdated = onCollectionUpdated;
 
   /**
    * Zotero 11 fires this per library tab once its items/collections UI exists
@@ -1228,16 +978,8 @@ export class SyllabusManager {
     unregisterCurriculumNotifier();
   }
 
-  static registerNotifier() {
-    // Notifier registration removed - using React stores for updates
-  }
-
-  static unregisterNotifier() {
-    if (this.notifierID) {
-      Zotero.Notifier.unregisterObserver(this.notifierID);
-      this.notifierID = null;
-    }
-  }
+  static registerNotifier = registerNotifier;
+  static unregisterNotifier = unregisterNotifier;
 
   static registerPrefs() {
     Zotero.PreferencePanes.register({
@@ -1630,320 +1372,18 @@ export class SyllabusManager {
     );
   }
 
-  static removeReadingScheduleTabBarButton(
-    win?: _ZoteroTypes.MainWindow,
-  ): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win?.document;
-    if (!doc) return;
-    for (const el of Array.from(
-      doc.querySelectorAll(
-        "#syllabus-reading-schedule-tab-button, #syllabus-reading-schedule-button, #syllabus-collection-reading-schedule-button",
-      ),
-    ) as Element[]) {
-      el.remove();
-    }
-  }
-
-  static removeMyAnnotationsTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win?.document;
-    if (!doc) return;
-    for (const el of Array.from(
-      doc.querySelectorAll("#syllabus-my-annotations-tab-button"),
-    ) as Element[]) {
-      el.remove();
-    }
-  }
-
-  static removeCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win?.document;
-    if (!doc) return;
-    for (const el of Array.from(
-      doc.querySelectorAll("#syllabus-curriculum-tab-button"),
-    ) as Element[]) {
-      el.remove();
-    }
-  }
-
-  static removeHomeTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win?.document;
-    if (!doc) return;
-    for (const el of Array.from(
-      doc.querySelectorAll("#syllabus-home-tab-button"),
-    ) as Element[]) {
-      el.remove();
-    }
-  }
-
-  static setupHomeTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win.document;
-    SyllabusManager.removeHomeTabBarButton(win);
-    if (!isOptionalFeatureEnabled("explorer")) {
-      return;
-    }
-
-    const tabsToolbar = doc.getElementById("zotero-tabs-toolbar");
-    if (!tabsToolbar) return;
-    const anchor =
-      doc.getElementById("syllabus-curriculum-tab-button") ||
-      doc.getElementById("syllabus-my-annotations-tab-button") ||
-      doc.getElementById("syllabus-reading-schedule-tab-button") ||
-      doc.getElementById("zotero-tb-tabs-menu");
-
-    const tooltip = getString("toolbar-home-open");
-    const button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
-      id: "syllabus-home-tab-button",
-      classList: ["zotero-tb-button", "syllabus-tab-bar-button"],
-      attributes: {
-        crop: "none",
-        tooltiptext: tooltip,
-        image: chromeSkinUrl("16/universal/library.svg"),
-      },
-      properties: {
-        label: getString("view-tab-explorer"),
-        tooltiptext: tooltip,
-      },
-      listeners: [
-        {
-          type: "command",
-          listener: () => {
-            SyllabusManager.openHomeTabForCurrentLibrary();
-          },
-        },
-      ],
-    });
-
-    if (anchor && anchor.parentNode === tabsToolbar) {
-      tabsToolbar.insertBefore(button, anchor);
-    } else {
-      tabsToolbar.insertBefore(button, tabsToolbar.firstChild);
-    }
-    SyllabusManager.updateHomeTabBarButton(win);
-  }
-
-  static updateHomeTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const button = win?.document.getElementById("syllabus-home-tab-button");
-    if (!button) return;
-    let tabOpen = false;
-    try {
-      const libraryID =
-        getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
-      tabOpen = !!win.Zotero_Tabs?._getTab(`syllabus-home-tab-${libraryID}`)
-        ?.tab;
-    } catch {
-      // Keep false when the tab lookup fails.
-    }
-    button.setAttribute("data-tab-open", tabOpen ? "true" : "false");
-  }
-
-  static setupCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win.document;
-    SyllabusManager.removeCurriculumTabBarButton(win);
-    if (!isOptionalFeatureEnabled("curriculum")) {
-      return;
-    }
-
-    const tabsToolbar = doc.getElementById("zotero-tabs-toolbar");
-    if (!tabsToolbar) return;
-    const anchor =
-      doc.getElementById("syllabus-my-annotations-tab-button") ||
-      doc.getElementById("syllabus-reading-schedule-tab-button") ||
-      doc.getElementById("zotero-tb-tabs-menu");
-
-    const tooltip = getString("toolbar-curriculum-open");
-    const button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
-      id: "syllabus-curriculum-tab-button",
-      classList: ["zotero-tb-button", "syllabus-tab-bar-button"],
-      attributes: {
-        crop: "none",
-        tooltiptext: tooltip,
-        image: "chrome://syllabus/content/icons/curriculum.svg",
-      },
-      properties: {
-        label: getString("view-tab-curriculum"),
-        tooltiptext: tooltip,
-      },
-      listeners: [
-        {
-          type: "command",
-          listener: () => {
-            SyllabusManager.openCurriculumTabForCurrentLibrary();
-          },
-        },
-      ],
-    });
-
-    if (anchor && anchor.parentNode === tabsToolbar) {
-      tabsToolbar.insertBefore(button, anchor);
-    } else {
-      tabsToolbar.insertBefore(button, tabsToolbar.firstChild);
-    }
-    SyllabusManager.updateCurriculumTabBarButton(win);
-  }
-
-  static updateCurriculumTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const button = win?.document.getElementById(
-      "syllabus-curriculum-tab-button",
-    );
-    if (!button) return;
-    let tabOpen = false;
-    try {
-      const libraryID =
-        getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
-      tabOpen = !!win.Zotero_Tabs?._getTab(
-        `syllabus-curriculum-tab-${libraryID}`,
-      )?.tab;
-    } catch {
-      // Keep false when the tab lookup fails.
-    }
-    button.setAttribute("data-tab-open", tabOpen ? "true" : "false");
-  }
-
-  static setupMyAnnotationsTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win.document;
-    SyllabusManager.removeMyAnnotationsTabBarButton(win);
-    if (!isOptionalFeatureEnabled("annotations")) {
-      return;
-    }
-
-    const tabsToolbar = doc.getElementById("zotero-tabs-toolbar");
-    const tabsMenu = doc.getElementById("zotero-tb-tabs-menu");
-    const readingScheduleButton = doc.getElementById(
-      "syllabus-reading-schedule-tab-button",
-    );
-    if (!tabsToolbar) return;
-
-    const tooltip = getString("toolbar-my-annotations-open");
-    const button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
-      id: "syllabus-my-annotations-tab-button",
-      classList: ["zotero-tb-button", "syllabus-tab-bar-button"],
-      attributes: {
-        crop: "none",
-        tooltiptext: tooltip,
-        image: chromeSkinUrl("16/universal/attachment-annotations.svg"),
-      },
-      properties: {
-        label: getString("view-tab-my-annotations"),
-        tooltiptext: tooltip,
-      },
-      listeners: [
-        {
-          type: "command",
-          listener: () => {
-            SyllabusManager.openMyAnnotationsTabForCurrentLibrary();
-          },
-        },
-        {
-          type: "click",
-          listener: () => {
-            SyllabusManager.openMyAnnotationsTabForCurrentLibrary();
-          },
-        },
-      ],
-    });
-
-    if (
-      readingScheduleButton &&
-      readingScheduleButton.parentNode === tabsToolbar
-    ) {
-      tabsToolbar.insertBefore(button, readingScheduleButton);
-    } else if (tabsMenu && tabsMenu.parentNode === tabsToolbar) {
-      tabsToolbar.insertBefore(button, tabsMenu);
-    } else {
-      tabsToolbar.insertBefore(button, tabsToolbar.firstChild);
-    }
-    SyllabusManager.updateMyAnnotationsTabBarButton(win);
-  }
-
-  static updateMyAnnotationsTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const button = win?.document.getElementById(
-      "syllabus-my-annotations-tab-button",
-    );
-    if (!button) return;
-    let tabOpen = false;
-    try {
-      const libraryID =
-        getSelectedLibraryID() ?? Zotero.Libraries.userLibraryID;
-      tabOpen = !!win.Zotero_Tabs?._getTab(
-        `syllabus-my-annotations-tab-${libraryID}`,
-      )?.tab;
-    } catch {
-      // Keep false when the tab lookup fails.
-    }
-    button.setAttribute("data-tab-open", tabOpen ? "true" : "false");
-  }
-
-  static setupReadingScheduleTabBarButton(win?: _ZoteroTypes.MainWindow): void {
-    win = win || Zotero.getMainWindow();
-    const doc = win.document;
-    SyllabusManager.removeReadingScheduleTabBarButton(win);
-    if (
-      !FEATURE_FLAG.READING_SCHEDULE ||
-      !isOptionalFeatureEnabled("readingSchedule")
-    ) {
-      return;
-    }
-
-    const tabsToolbar = doc.getElementById("zotero-tabs-toolbar");
-    const tabsMenu = doc.getElementById("zotero-tb-tabs-menu");
-    if (!tabsToolbar) return;
-
-    const tooltip = getString("toolbar-reading-schedule-open");
-    const button = ztoolkit.UI.createElement(doc, "toolbarbutton", {
-      id: "syllabus-reading-schedule-tab-button",
-      classList: ["zotero-tb-button", "syllabus-tab-bar-button"],
-      attributes: {
-        crop: "none",
-        tooltiptext: tooltip,
-        image: "chrome://syllabus/content/icons/calendar.svg",
-      },
-      properties: {
-        label: getString("view-tab-reading-schedule"),
-        tooltiptext: tooltip,
-      },
-      listeners: [
-        {
-          type: "command",
-          listener: () => {
-            SyllabusManager.openReadingListTab();
-          },
-        },
-      ],
-    });
-
-    if (tabsMenu && tabsMenu.parentNode === tabsToolbar) {
-      tabsToolbar.insertBefore(button, tabsMenu);
-    } else {
-      tabsToolbar.insertBefore(button, tabsToolbar.firstChild);
-    }
-    SyllabusManager.updateReadingScheduleTabBarButton(win);
-  }
-
-  static updateReadingScheduleTabBarButton(
-    win?: _ZoteroTypes.MainWindow,
-  ): void {
-    win = win || Zotero.getMainWindow();
-    const button = win?.document.getElementById(
-      "syllabus-reading-schedule-tab-button",
-    );
-    if (!button) return;
-    let tabOpen = false;
-    try {
-      tabOpen = !!win.Zotero_Tabs?._getTab("syllabus-reading-list-tab")?.tab;
-    } catch {
-      // Keep false when the tab lookup fails.
-    }
-    button.setAttribute("data-tab-open", tabOpen ? "true" : "false");
-  }
+  static removeReadingScheduleTabBarButton = removeReadingScheduleTabBarButton;
+  static removeMyAnnotationsTabBarButton = removeMyAnnotationsTabBarButton;
+  static removeCurriculumTabBarButton = removeCurriculumTabBarButton;
+  static removeHomeTabBarButton = removeHomeTabBarButton;
+  static setupHomeTabBarButton = setupHomeTabBarButton;
+  static updateHomeTabBarButton = updateHomeTabBarButton;
+  static setupCurriculumTabBarButton = setupCurriculumTabBarButton;
+  static updateCurriculumTabBarButton = updateCurriculumTabBarButton;
+  static setupMyAnnotationsTabBarButton = setupMyAnnotationsTabBarButton;
+  static updateMyAnnotationsTabBarButton = updateMyAnnotationsTabBarButton;
+  static setupReadingScheduleTabBarButton = setupReadingScheduleTabBarButton;
+  static updateReadingScheduleTabBarButton = updateReadingScheduleTabBarButton;
 
   static async applyCollectionViewModeFromToolbar(
     mode: CollectionViewMode,
@@ -2498,136 +1938,11 @@ export class SyllabusManager {
   static registerSyllabusInfoColumn = registerSyllabusInfoColumn;
   static registerSyllabusPriorityColumn = registerSyllabusPriorityColumn;
 
-  static readonly ITEM_PANE_SECTION_IDS = {
-    syllabus: "syllabus",
-    curriculum: "syllabus-item-curriculum",
-    share: "syllabus-item-share",
-  } as const;
-
-  static reloadItemPane() {
-    ztoolkit.log("SyllabusManager.reloadItemPane");
-    const ids = this.ITEM_PANE_SECTION_IDS;
-    if (!isPaneSectionRegistered(ids.syllabus)) {
-      this.registerSyllabusItemPaneSection();
-    }
-    if (!isPaneSectionRegistered(ids.curriculum)) {
-      this.registerItemCurriculumPaneSection();
-    }
-    if (!isPaneSectionRegistered(ids.share)) {
-      this.registerItemSharePaneSection();
-    }
-  }
-
-  static destroyItemPaneSection() {
-    ztoolkit.log("SyllabusManager.destroyItemPaneSection");
-    unregisterAllPaneSections();
-  }
-
-  static registerSyllabusItemPaneSection() {
-    ztoolkit.log("SyllabusManager.registerSyllabusItemPaneSection");
-    registerPaneSection({
-      paneID: this.ITEM_PANE_SECTION_IDS.syllabus,
-      pluginID: addon.data.config.addonID,
-      header: {
-        l10nID: getLocaleID("item-section-syllabus-head-text"),
-        icon: chromeSkinUrl("16/universal/book.svg"),
-      },
-      sidenav: {
-        l10nID: getLocaleID("item-section-syllabus-sidenav-tooltip"),
-        icon: chromeSkinUrl("16/universal/book.svg"),
-      },
-      onRender: ({ body, editable }) => {
-        const win = Zotero.getMainWindow();
-        body.textContent = "";
-        renderComponent(
-          win,
-          body,
-          h(ItemPane, { editable }),
-          "syllabus-item-pane",
-        );
-      },
-    });
-  }
-
-  static registerItemCurriculumPaneSection() {
-    ztoolkit.log("SyllabusManager.registerItemCurriculumPaneSection");
-    const curriculumIcon = `chrome://${addon.data.config.addonRef}/content/icons/curriculum.svg`;
-
-    registerPaneSection({
-      paneID: this.ITEM_PANE_SECTION_IDS.curriculum,
-      pluginID: addon.data.config.addonID,
-      header: {
-        l10nID: getLocaleID("item-section-curriculum-head-text"),
-        icon: curriculumIcon,
-      },
-      sidenav: {
-        l10nID: getLocaleID("item-section-curriculum-sidenav-tooltip"),
-        icon: curriculumIcon,
-      },
-      onItemChange: ({ item, setEnabled }) => {
-        try {
-          if (!isOptionalFeatureEnabled("curriculum")) {
-            setEnabled(false);
-            return;
-          }
-          if (!item || item.deleted || item.isFeedItem || item.isNote?.()) {
-            setEnabled(false);
-            return;
-          }
-          setEnabled(Boolean(item.isRegularItem?.()));
-        } catch {
-          setEnabled(false);
-        }
-      },
-      onRender: ({ body }) => {
-        const win = Zotero.getMainWindow();
-        body.textContent = "";
-        renderComponent(
-          win,
-          body,
-          h(ItemCurriculumPane, {}),
-          "syllabus-item-curriculum-pane",
-        );
-      },
-    });
-  }
-
-  static registerItemSharePaneSection() {
-    ztoolkit.log("SyllabusManager.registerItemSharePaneSection");
-    registerPaneSection({
-      paneID: this.ITEM_PANE_SECTION_IDS.share,
-      pluginID: addon.data.config.addonID,
-      header: {
-        l10nID: getLocaleID("item-section-share-head-text"),
-        icon: chromeSkinUrl("16/universal/link.svg"),
-      },
-      sidenav: {
-        l10nID: getLocaleID("item-section-share-sidenav-tooltip"),
-        icon: chromeSkinUrl("16/universal/link.svg"),
-      },
-      onItemChange: ({ item, setEnabled }) => {
-        try {
-          if (!item || item.deleted || item.isFeedItem || item.isNote?.()) {
-            setEnabled(false);
-            return;
-          }
-          setEnabled(Boolean(item.isRegularItem?.() || item.isAttachment?.()));
-        } catch {
-          setEnabled(false);
-        }
-      },
-      onRender: ({ body, editable }) => {
-        const win = Zotero.getMainWindow();
-        body.textContent = "";
-        renderComponent(
-          win,
-          body,
-          h(ItemSharePane, { editable }),
-          "syllabus-item-share-pane",
-        );
-      },
-    });
-  }
+  static reloadItemPane = reloadItemPane;
+  static destroyItemPaneSection = destroyItemPaneSection;
+  static registerSyllabusItemPaneSection = registerSyllabusItemPaneSection;
+  static registerItemCurriculumPaneSection = registerItemCurriculumPaneSection;
+  static registerItemSharePaneSection = registerItemSharePaneSection;
 
   /**
    * Apply a change to the first assignment or create one if none exists
@@ -2754,949 +2069,24 @@ export class SyllabusManager {
     return isAssignmentReadingDone(collection, itemKey, assignmentId);
   }
 
-  static setupContextMenuSetPriority() {
-    const createPriorityHandler = (priority: string) => async () => {
-      const zoteroPane = ztoolkit.getGlobal("ZoteroPane");
-      const selectedCollection = getSelectedCollection();
-      if (!selectedCollection) return;
-      const items = zoteroPane.getSelectedItems();
-      for (const item of items) {
-        if (item.isRegularItem()) {
-          await this.applyToFirstAssignment(item, selectedCollection.id, {
-            priority: priority || undefined,
-          });
-          await item.saveTx();
-        }
-      }
-    };
-
-    // Get the selected collection to use collection-specific priorities
-    const selectedCollection = getSelectedCollection();
-
-    // Get collection-specific priority options if a collection is selected
-    // Otherwise use default priorities
-    const priorityOptions = (() => {
-      const priorities = selectedCollection
-        ? this.getPrioritiesForCollection(selectedCollection.id)
-        : [];
-      const options = priorities.map((p) => ({
-        value: p.id,
-        label: p.name,
-        color: p.color,
-      }));
-      // Add "(None)" option
-      options.push({ value: "", label: getString("menu-none"), color: "" });
-      return options;
-    })();
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menu",
-      id: "syllabus-set-priority-menu",
-      label: getString("menu-set-priority"),
-      icon: chromeSkinUrl("16/universal/book.svg"),
-      isHidden: () => !this.selectionHasRegularItem(),
-      children: priorityOptions
-        .map((opt) => {
-          // Separate "(None)" option with a separator before it
-          if (opt.value === "") {
-            return [
-              { tag: "menuseparator" as const },
-              {
-                tag: "menuitem" as const,
-                label: opt.label,
-                commandListener: createPriorityHandler(""),
-              },
-            ];
-          }
-          return {
-            tag: "menuitem" as const,
-            label: opt.label,
-            commandListener: createPriorityHandler(opt.value),
-          };
-        })
-        .flat(),
-    });
-  }
-
-  // Register the menu with dynamic children
-  static setupContextMenuSetClassNumber() {
-    // Unregister and re-register to update children
-    ztoolkit.Menu.replace("item", {
-      tag: "menu",
-      id: "syllabus-reassign-class-number-menu",
-      icon: chromeSkinUrl("16/universal/book.svg"),
-      label: getString("menu-assign-to-class"),
-      children: SyllabusManager.buildClassNumberChildren(),
-    });
-  }
-
-  static addToClassRowMenuLabel(row: AddToClassRow): string {
-    if (row.kind === "further-reading") {
-      return getString("menu-none");
-    }
-    if (row.kind === "new-class") {
-      return getString("menu-add-to-new-class", {
-        args: {
-          nomenclature: row.nomenclature,
-          number: row.classNumber,
-        },
-      });
-    }
-    const classTitle = this.getClassTitle(
-      row.collectionId,
-      row.classNumber as number,
-      true,
-    );
-    return (
-      classTitle ||
-      getString("menu-class-label", {
-        args: {
-          nomenclature: row.nomenclature,
-          number: row.classNumber,
-        },
-      })
-    );
-  }
-
-  static menuChildrenForAddToClassGroup(
-    group: AddToClassGroup,
-  ): MenuitemOptions[] {
-    const classRows = group.rows.filter((row) => row.kind === "class");
-    const extraRows = group.rows.filter((row) => row.kind !== "class");
-    const children: MenuitemOptions[] = classRows.map((row) => ({
-      tag: "menuitem" as const,
-      label: this.addToClassRowMenuLabel(row),
-      commandListener: () =>
-        void addItemsToClass({
-          items: selectedAssignableItems(),
-          collectionId: row.collectionId,
-          classNumber: row.classNumber,
-        }),
-    }));
-    if (classRows.length > 0 && extraRows.length > 0) {
-      children.push({ tag: "menuseparator" as const });
-    }
-    for (const [index, row] of extraRows.entries()) {
-      if (index > 0) {
-        children.push({ tag: "menuseparator" as const });
-      }
-      children.push({
-        tag: "menuitem" as const,
-        label: this.addToClassRowMenuLabel(row),
-        commandListener: () =>
-          void addItemsToClass({
-            items: selectedAssignableItems(),
-            collectionId: row.collectionId,
-            classNumber: row.classNumber,
-          }),
-      });
-    }
-    return children;
-  }
-
-  static buildClassNumberChildren() {
-    const selectedCollection = getSelectedCollection();
-    const items = selectedAssignableItems();
-    const groups = buildAddToClassGroups({
-      libraryIDs: libraryIDsForAddToClass(items),
-      currentCollectionId: selectedCollection?.id ?? null,
-    });
-    const searchItem = {
-      tag: "menuitem" as const,
-      label: getString("menu-search-classes"),
-      commandListener: () => {
-        openAddToClassDialog();
-      },
-    };
-
-    if (groups.length === 0) {
-      return [
-        {
-          tag: "menuitem" as const,
-          label: getString("add-to-class-no-syllabi"),
-          disabled: true,
-        },
-        { tag: "menuseparator" as const },
-        searchItem,
-      ];
-    }
-
-    const current = groups.find((group) => group.isCurrent);
-    const others = groups.filter((group) => !group.isCurrent);
-    const children: MenuitemOptions[] = [];
-
-    if (current) {
-      children.push(...this.menuChildrenForAddToClassGroup(current));
-    }
-    if (others.length > 0) {
-      if (children.length > 0) {
-        children.push({ tag: "menuseparator" as const });
-      }
-      for (const group of others) {
-        children.push({
-          tag: "menu" as const,
-          label: group.libraryName
-            ? getString("add-to-class-syllabus-in-library", {
-                args: {
-                  syllabus: group.collectionName,
-                  library: group.libraryName,
-                },
-              })
-            : group.collectionName,
-          children: this.menuChildrenForAddToClassGroup(group),
-        });
-      }
-    }
-
-    children.push({ tag: "menuseparator" as const });
-    children.push(searchItem);
-    return children;
-  }
-
-  static setupContextMenuSetStatus() {
-    const createStatusHandler = (status: "done" | null) => async () => {
-      const zoteroPane = ztoolkit.getGlobal("ZoteroPane");
-      const selectedCollection = getSelectedCollection();
-      if (!selectedCollection) return;
-      const items = zoteroPane.getSelectedItems();
-      for (const item of items) {
-        if (item.isRegularItem()) {
-          // Context menu: item-level (same as Gallery) so all assignments match.
-          await this.setReadingStatus(
-            item,
-            selectedCollection.id,
-            undefined,
-            status,
-            "context-menu",
-          );
-          await item.saveTx();
-        }
-      }
-    };
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menu",
-      id: "syllabus-set-status-menu",
-      label: getString("menu-set-reading-status"),
-      icon: chromeSkinUrl("16/universal/tick.svg"),
-      isHidden: () => !this.selectionHasRegularItem(),
-      children: [
-        {
-          tag: "menuitem" as const,
-          label: getString("status-done"),
-          commandListener: createStatusHandler("done"),
-        },
-        {
-          tag: "menuitem" as const,
-          label: getString("status-not-done"),
-          commandListener: createStatusHandler(null),
-        },
-      ],
-    });
-  }
-
-  /** Priority / reading-status menus only apply to regular items, not notes. */
-  static selectionHasRegularItem(): boolean {
-    try {
-      const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-      return items.some((item) => {
-        try {
-          return item.isRegularItem();
-        } catch {
-          return false;
-        }
-      });
-    } catch {
-      return false;
-    }
-  }
-
-  static setupContextMenuPersonalReadingOrder() {
-    // Personal reading order UI is part of Gallery.
-    if (!isOptionalFeatureEnabled("gallery")) {
-      ztoolkit.Menu.unregister("syllabus-personal-reading-order-menu");
-      return;
-    }
-
-    const selectedRegularItems = (): Zotero.Item[] => {
-      try {
-        const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-        return items.filter((item) => {
-          try {
-            return item.isRegularItem();
-          } catch {
-            return false;
-          }
-        });
-      } catch {
-        return [];
-      }
-    };
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-personal-reading-order-menu",
-      label: getString("personal-reading-order-menu-add"),
-      icon: chromeSkinUrl("16/universal/list-number.svg"),
-      isHidden: () => {
-        if (!isOptionalFeatureEnabled("gallery")) {
-          return true;
-        }
-        if (selectedRegularItems().length === 0) {
-          return true;
-        }
-        const collection = getSelectedCollection();
-        return !collection;
-      },
-      onShowing: (elem) => {
-        const collection = getSelectedCollection();
-        const items = selectedRegularItems();
-        if (!collection || items.length === 0) {
-          return;
-        }
-        const orderKeys = new Set(getPersonalReadingOrderKeys(collection));
-        const allInOrder = items.every((item) => orderKeys.has(item.key));
-        elem.setAttribute(
-          "label",
-          allInOrder
-            ? getString("personal-reading-order-menu-remove")
-            : getString("personal-reading-order-menu-add"),
-        );
-      },
-      commandListener: async () => {
-        if (!isOptionalFeatureEnabled("gallery")) {
-          return;
-        }
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        const items = selectedRegularItems();
-        const orderKeys = new Set(getPersonalReadingOrderKeys(collection));
-        const allInOrder = items.every((item) => orderKeys.has(item.key));
-        if (allInOrder) {
-          for (const item of items) {
-            await removeItemFromPersonalReadingOrder(collection, item.key);
-          }
-          return;
-        }
-        // Add in reverse so the first selected ends up at the top.
-        for (let i = items.length - 1; i >= 0; i--) {
-          if (!orderKeys.has(items[i].key)) {
-            await pinItemToPersonalReadingOrder(collection, items[i].key);
-          }
-        }
-      },
-    });
-  }
-
-  static setupContextMenuPinned() {
-    const pinningSurfacesEnabled = () =>
-      isOptionalFeatureEnabled("explorer") ||
-      isOptionalFeatureEnabled("readingSchedule");
-
-    const selectedRegularItems = (): Zotero.Item[] => {
-      try {
-        const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-        return items.filter((item) => {
-          try {
-            return item.isRegularItem();
-          } catch {
-            return false;
-          }
-        });
-      } catch {
-        return [];
-      }
-    };
-
-    const selectedSyllabusNotes = (): Zotero.Item[] => {
-      try {
-        const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-        return items.filter((item) => isPinnedSyllabusNoteCandidate(item));
-      } catch {
-        return [];
-      }
-    };
-
-    const pinIcon = chromeSkinUrl("16/universal/pin.svg");
-    // Data URI: extension chrome:// SVGs often fail as menuitem list-style-image.
-    const pinOffIcon = `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.45442 0.747313C8.91526 0.208154 7.99526 0.446553 7.78579 1.1797L7.07966 3.65115L0.896869 6.74255C0.286372 7.04779 0.154333 7.86144 0.636975 8.34408L3.79293 11.5L0 15.2929L9.87947e-05 16L0.707182 16L4.50004 12.2071L7.65592 15.363C8.13856 15.8457 8.9522 15.7136 9.25745 15.1031L12.3488 8.92033L14.8203 8.21421C15.5534 8.00474 15.7918 7.08473 15.2527 6.54558L9.45442 0.747313ZM8.74732 1.45442L14.5456 7.25268L11.8626 8.01924L11.6512 8.07966L11.5528 8.27639L8.36302 14.6559L1.34408 7.63697L7.72361 4.44721L7.92034 4.34885L7.98076 4.13736L8.74732 1.45442Z" fill="context-fill"/><path d="M1.4 2.8 2.8 1.4 14.6 13.2 13.2 14.6Z" fill="context-fill"/></svg>`,
-    )}`;
-    const setPinMenuIcon = (elem: Element, unpin: boolean) => {
-      setMenuItemIcon(elem, unpin ? pinOffIcon : pinIcon);
-    };
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-pin-item-menu",
-      label: getString("pinned-menu-pin-item"),
-      icon: pinIcon,
-      isHidden: () => {
-        if (!pinningSurfacesEnabled()) {
-          return true;
-        }
-        return (
-          selectedRegularItems().length === 0 &&
-          selectedSyllabusNotes().length === 0
-        );
-      },
-      onShowing: (elem) => {
-        const regular = selectedRegularItems();
-        if (regular.length > 0) {
-          const allPinned = regular.every((item) => isPinnedItem(item));
-          elem.setAttribute(
-            "label",
-            allPinned
-              ? getString("pinned-menu-unpin-item")
-              : getString("pinned-menu-pin-item"),
-          );
-          setPinMenuIcon(elem, allPinned);
-          return;
-        }
-        const notes = selectedSyllabusNotes();
-        if (notes.length > 0) {
-          const allPinned = notes.every((item) => {
-            try {
-              return item.hasTag(PINNED_TAG);
-            } catch {
-              return false;
-            }
-          });
-          elem.setAttribute(
-            "label",
-            allPinned
-              ? getString("pinned-menu-unpin-syllabus")
-              : getString("pinned-menu-pin-syllabus"),
-          );
-          setPinMenuIcon(elem, allPinned);
-        }
-      },
-      commandListener: async () => {
-        const regular = selectedRegularItems();
-        if (regular.length > 0) {
-          const allPinned = regular.every((item) => isPinnedItem(item));
-          if (allPinned) {
-            for (const item of regular) {
-              await unpinItemWithNotePrompt(item);
-            }
-          } else {
-            for (const item of regular) {
-              if (!isPinnedItem(item)) {
-                await setPinnedItem(item, true);
-              }
-            }
-          }
-          enqueuePinnedReadingScheduleSync();
-          return;
-        }
-
-        const notes = selectedSyllabusNotes();
-        if (notes.length === 0) {
-          return;
-        }
-        const allPinned = notes.every((item) => {
-          try {
-            return item.hasTag(PINNED_TAG);
-          } catch {
-            return false;
-          }
-        });
-        for (const note of notes) {
-          if (allPinned) {
-            note.removeTag(PINNED_TAG);
-          } else if (!note.hasTag(PINNED_TAG)) {
-            note.addTag(PINNED_TAG);
-          }
-          await note.saveTx({ skipSelect: true });
-        }
-        notifyPinnedChanges();
-        enqueuePinnedReadingScheduleSync();
-      },
-    });
-
-    ztoolkit.Menu.replace("collection", {
-      tag: "menuitem",
-      id: "syllabus-pin-collection-menu",
-      label: getString("pinned-menu-pin-syllabus"),
-      icon: pinIcon,
-      isHidden: () => {
-        if (!pinningSurfacesEnabled()) {
-          return true;
-        }
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return true;
-        }
-        // Managed folders and class subcollections are not pin targets —
-        // pin the syllabus root (or turn a plain collection into one).
-        if (
-          isManagedReadingScheduleCollection(collection.id) ||
-          isAutoManagedCollection(collection.id) ||
-          getClassSubcollectionContext(collection)
-        ) {
-          return true;
-        }
-        return false;
-      },
-      onShowing: (elem) => {
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        const pinned = isPinnedSyllabus(collection);
-        elem.setAttribute(
-          "label",
-          pinned
-            ? getString("pinned-menu-unpin-syllabus")
-            : getString("pinned-menu-pin-syllabus"),
-        );
-        setPinMenuIcon(elem, pinned);
-      },
-      commandListener: async () => {
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        const pinned = isPinnedSyllabus(collection);
-        const ok = await setPinnedSyllabus(collection, !pinned);
-        if (!ok) {
-          ztoolkit.log("Could not update pinned collection");
-          return;
-        }
-        enqueuePinnedReadingScheduleSync();
-      },
-    });
-  }
-
-  static setupContextMenuOpenAnnotationFeed() {
-    const selectedFeedParent = (): Zotero.Item | null => {
-      if (!isOptionalFeatureEnabled("annotations")) {
-        return null;
-      }
-      try {
-        const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-        if (items.length !== 1) {
-          return null;
-        }
-        const item = items[0];
-        try {
-          if (item.deleted || item.isAnnotation?.()) {
-            return null;
-          }
-        } catch {
-          return null;
-        }
-        // Attachments → parent work; regular items are the parent.
-        try {
-          if (item.isAttachment?.()) {
-            const parent = item.parentItem;
-            if (parent && !parent.deleted) {
-              return parent;
-            }
-            return null;
-          }
-        } catch {
-          // Fall through to treating as a regular item.
-        }
-        try {
-          if (item.isRegularItem?.()) {
-            return item;
-          }
-        } catch {
-          return null;
-        }
-        return null;
-      } catch {
-        return null;
-      }
-    };
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-item-open-annotation-feed-menu",
-      label: getString("my-annotations-open-feed"),
-      icon: chromeSkinUrl("16/universal/attachment-annotations.svg"),
-      isHidden: () => !selectedFeedParent(),
-      commandListener: () => {
-        const item = selectedFeedParent();
-        if (!item) {
-          return;
-        }
-        this.openMyAnnotationsTab(item.libraryID, item.id);
-      },
-    });
-  }
-
-  static setupContextMenuShareItem() {
-    const selectedShareable = (): Zotero.Item | null => {
-      try {
-        const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-        if (items.length !== 1) return null;
-        const item = items[0];
-        if (canShareItemViaUrl(item)) return item;
-        return null;
-      } catch {
-        return null;
-      }
-    };
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-item-share-via-url-menu",
-      label: getString("item-share-via-url"),
-      icon: chromeSkinUrl("16/universal/link.svg"),
-      isHidden: () => !selectedShareable(),
-      commandListener: () => {
-        const item = selectedShareable();
-        if (item) {
-          void shareItemViaUrl(item);
-        }
-      },
-    });
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-item-unpublish-menu",
-      label: getString("item-unpublish"),
-      isHidden: () => {
-        const item = selectedShareable();
-        return !item || !itemHasPublishedUrl(item);
-      },
-      commandListener: () => {
-        const item = selectedShareable();
-        if (item) {
-          void unpublishItemViaUrl(item);
-        }
-      },
-    });
-  }
-
-  static setupContextMenuShareCollection() {
-    ztoolkit.Menu.replace("collection", {
-      tag: "menuitem",
-      id: "syllabus-collection-share-via-url-menu",
-      label: getString("item-share-via-url"),
-      icon: chromeSkinUrl("16/universal/link.svg"),
-      isHidden: () => {
-        const collection = getSelectedCollection();
-        if (!canShareCollectionViaUrl(collection)) return true;
-        // Managed folders / class subcollections are not share targets.
-        if (
-          collection &&
-          (isManagedReadingScheduleCollection(collection.id) ||
-            isAutoManagedCollection(collection.id) ||
-            getClassSubcollectionContext(collection))
-        ) {
-          return true;
-        }
-        return false;
-      },
-      commandListener: () => {
-        const collection = getSelectedCollection();
-        if (!collection || !canShareCollectionViaUrl(collection)) return;
-        const mode = SyllabusManager.getCollectionViewMode();
-        const initialKind =
-          mode === "syllabus"
-            ? "syllabus"
-            : mode === "gallery"
-              ? "gallery"
-              : undefined;
-        void shareCollectionViaUrl(collection, { initialKind });
-      },
-    });
-  }
-
-  static setupContextMenuGalleryNote() {
-    // Personal notes are part of Gallery.
-    if (!isOptionalFeatureEnabled("gallery")) {
-      ztoolkit.Menu.unregister("syllabus-gallery-note-edit-menu");
-      ztoolkit.Menu.unregister("syllabus-gallery-note-remove-menu");
-      return;
-    }
-
-    const selectedRegularItems = (): Zotero.Item[] => {
-      try {
-        const items = ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-        return items.filter((item) => {
-          try {
-            return item.isRegularItem();
-          } catch {
-            return false;
-          }
-        });
-      } catch {
-        return [];
-      }
-    };
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-gallery-note-edit-menu",
-      label: getString("gallery-note-edit"),
-      icon: chromeSkinUrl("16/universal/note.svg"),
-      isHidden: () => {
-        if (!isOptionalFeatureEnabled("gallery")) {
-          return true;
-        }
-        const collection = getSelectedCollection();
-        return !collection || selectedRegularItems().length === 0;
-      },
-      onShowing: (elem) => {
-        const collection = getSelectedCollection();
-        const items = selectedRegularItems();
-        if (!collection || items.length === 0) {
-          return;
-        }
-        const allHave = items.every(
-          (item) => findGalleryNoteForCollection(item, collection.id) != null,
-        );
-        elem.setAttribute(
-          "label",
-          allHave
-            ? getString("gallery-note-edit")
-            : getString("gallery-note-add"),
-        );
-      },
-      commandListener: async () => {
-        if (!isOptionalFeatureEnabled("gallery")) {
-          return;
-        }
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        const items = selectedRegularItems();
-        for (const item of items) {
-          await openGalleryNote(item, collection);
-        }
-      },
-    });
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menuitem",
-      id: "syllabus-gallery-note-remove-menu",
-      label: getString("gallery-note-remove"),
-      icon: chromeSkinUrl("16/universal/trash.svg"),
-      isHidden: () => {
-        if (!isOptionalFeatureEnabled("gallery")) {
-          return true;
-        }
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return true;
-        }
-        return !selectedRegularItems().some(
-          (item) => findGalleryNoteForCollection(item, collection.id) != null,
-        );
-      },
-      commandListener: async () => {
-        if (!isOptionalFeatureEnabled("gallery")) {
-          return;
-        }
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        for (const item of selectedRegularItems()) {
-          await deleteGalleryNote(item, collection.id);
-        }
-      },
-    });
-  }
-
-  static setupContextMenuAddCollectionShelf() {
-    // Same chrome://zotero pattern as pin — data/extension URLs don't show on Mac menuitems.
-    const homeIcon = chromeSkinUrl("16/universal/library.svg");
-
-    ztoolkit.Menu.replace("collection", {
-      tag: "menuitem",
-      id: "syllabus-add-collection-shelf-menu",
-      label: getString("explorer-menu-add-to-home"),
-      icon: homeIcon,
-      isHidden: () => {
-        if (!isOptionalFeatureEnabled("explorer")) {
-          return true;
-        }
-        return !getSelectedCollection();
-      },
-      onShowing: (elem) => {
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        const onHome = isCollectionShelfOnHome(
-          getExplorerShelves(),
-          collection.libraryID,
-          collection.key,
-        );
-        elem.setAttribute(
-          "label",
-          getString(
-            onHome
-              ? "explorer-menu-remove-from-home"
-              : "explorer-menu-add-to-home",
-          ),
-        );
-        setMenuItemIcon(elem, homeIcon);
-      },
-      commandListener: () => {
-        const collection = getSelectedCollection();
-        if (!collection) {
-          return;
-        }
-        toggleCollectionShelfOnHome(collection.libraryID, collection.key);
-      },
-    });
-  }
-
-  static setupContextMenuAddToCurriculum() {
-    ztoolkit.Menu.replace("collection", {
-      tag: "menu",
-      id: "syllabus-add-to-curriculum-menu",
-      label: getString("curriculum-menu-add-to-curriculum"),
-      popupId: "syllabus-add-to-curriculum-popup",
-      isHidden: (elem, ev) => {
-        if (!isOptionalFeatureEnabled("curriculum")) {
-          return true;
-        }
-        const selected = getSelectedCollections().filter(
-          (col) =>
-            col &&
-            !isManagedCurriculaCollection(col.id) &&
-            !isManagedReadingScheduleCollection(col.id) &&
-            !isAutoManagedCollection(col.id),
-        );
-        if (selected.length === 0) {
-          return true;
-        }
-        const libraryID = selected[0].libraryID;
-        if (
-          selected.some((col) => col.libraryID !== libraryID) ||
-          !libraryIsEditable(libraryID)
-        ) {
-          return true;
-        }
-        const curricula = listCurricula(libraryID);
-        if (curricula.length === 0) {
-          return true;
-        }
-        // Only rebuild submenu items when the parent collection menu opens,
-        // not when the submenu itself fires popupshowing.
-        if (ev.target === elem.parentNode) {
-          const doc = elem.ownerDocument;
-          const popup = elem.querySelector("menupopup");
-          if (doc && popup) {
-            while (popup.firstChild) {
-              popup.firstChild.remove();
-            }
-            const selectedKeys = selected.map((col) => col.key);
-            for (const curriculum of curricula) {
-              const existingKeys = new Set(
-                curriculum.document.nodes
-                  .filter((node) => node.kind === "collection")
-                  .map((node) => node.collectionKey),
-              );
-              const toAdd = selectedKeys.filter(
-                (key) => !existingKeys.has(key),
-              );
-              const item = doc.createXULElement("menuitem");
-              item.setAttribute("label", curriculum.name);
-              if (toAdd.length === 0) {
-                item.setAttribute("disabled", "true");
-                item.setAttribute("type", "checkbox");
-                item.setAttribute("checked", "true");
-              } else {
-                const { noteKey } = curriculum;
-                item.addEventListener("command", () => {
-                  void addCollectionsToCurriculum(libraryID, noteKey, toAdd);
-                });
-              }
-              popup.appendChild(item);
-            }
-          }
-        }
-        return false;
-      },
-    });
-
-    ztoolkit.Menu.replace("item", {
-      tag: "menu",
-      id: "syllabus-add-items-to-curriculum-menu",
-      label: getString("curriculum-menu-add-to-curriculum"),
-      popupId: "syllabus-add-items-to-curriculum-popup",
-      isHidden: (elem, ev) => {
-        if (!isOptionalFeatureEnabled("curriculum")) {
-          return true;
-        }
-        let selected: Zotero.Item[];
-        try {
-          const items =
-            ztoolkit.getGlobal("ZoteroPane").getSelectedItems() || [];
-          selected = items.filter((item) => {
-            try {
-              return item && item.isRegularItem();
-            } catch {
-              return false;
-            }
-          });
-        } catch {
-          return true;
-        }
-        if (selected.length === 0) {
-          return true;
-        }
-        const libraryID = selected[0].libraryID;
-        if (
-          selected.some((item) => item.libraryID !== libraryID) ||
-          !libraryIsEditable(libraryID)
-        ) {
-          return true;
-        }
-        const curricula = listCurricula(libraryID);
-        if (curricula.length === 0) {
-          return true;
-        }
-        // Only rebuild submenu items when the parent item menu opens,
-        // not when the submenu itself fires popupshowing.
-        if (ev.target === elem.parentNode) {
-          const doc = elem.ownerDocument;
-          const popup = elem.querySelector("menupopup");
-          if (doc && popup) {
-            while (popup.firstChild) {
-              popup.firstChild.remove();
-            }
-            const selectedKeys = selected.map((item) => item.key);
-            for (const curriculum of curricula) {
-              const existingKeys = new Set(
-                curriculum.document.nodes
-                  .filter((node) => node.kind === "item")
-                  .map((node) => node.itemKey),
-              );
-              const toAdd = selectedKeys.filter(
-                (key) => !existingKeys.has(key),
-              );
-              const menuItem = doc.createXULElement("menuitem");
-              menuItem.setAttribute("label", curriculum.name);
-              if (toAdd.length === 0) {
-                menuItem.setAttribute("disabled", "true");
-                menuItem.setAttribute("type", "checkbox");
-                menuItem.setAttribute("checked", "true");
-              } else {
-                const { noteKey } = curriculum;
-                menuItem.addEventListener("command", () => {
-                  void addItemsToCurriculum(libraryID, noteKey, toAdd);
-                });
-              }
-              popup.appendChild(menuItem);
-            }
-          }
-        }
-        return false;
-      },
-    });
-  }
+  static setupContextMenuSetPriority = setupContextMenuSetPriority;
+  static setupContextMenuSetClassNumber = setupContextMenuSetClassNumber;
+  static addToClassRowMenuLabel = addToClassRowMenuLabel;
+  static menuChildrenForAddToClassGroup = menuChildrenForAddToClassGroup;
+  static buildClassNumberChildren = buildClassNumberChildren;
+  static setupContextMenuSetStatus = setupContextMenuSetStatus;
+  static selectionHasRegularItem = selectionHasRegularItem;
+  static setupContextMenuPersonalReadingOrder =
+    setupContextMenuPersonalReadingOrder;
+  static setupContextMenuPinned = setupContextMenuPinned;
+  static setupContextMenuOpenAnnotationFeed =
+    setupContextMenuOpenAnnotationFeed;
+  static setupContextMenuShareItem = setupContextMenuShareItem;
+  static setupContextMenuShareCollection = setupContextMenuShareCollection;
+  static setupContextMenuGalleryNote = setupContextMenuGalleryNote;
+  static setupContextMenuAddCollectionShelf =
+    setupContextMenuAddCollectionShelf;
+  static setupContextMenuAddToCurriculum = setupContextMenuAddToCurriculum;
 
   static setCollectionTitle(
     collectionId: number,
