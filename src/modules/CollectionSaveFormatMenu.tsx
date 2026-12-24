@@ -13,7 +13,7 @@ import {
 import { getString, getUiDir } from "../utils/locale";
 import type { SyllabusExportFormat } from "../utils/exportSyllabus";
 
-function useSaveFormatPopover(
+export function useSaveFormatPopover(
   open: boolean,
   setOpen: (open: boolean) => void,
   rootRef: { current: HTMLDivElement | null },
@@ -64,6 +64,89 @@ function useSaveFormatPopover(
   }, [open, rootRef]);
 
   return popoverStyle;
+}
+
+export type ExportFormatOption<F extends string> = {
+  format: F;
+  label: string;
+  Icon: typeof FileText;
+};
+
+function ExportFormatOptionItems<F extends string>({
+  options,
+  onSelect,
+}: {
+  options: ExportFormatOption<F>[];
+  onSelect: (format: F) => void;
+}) {
+  return (
+    <>
+      {options.map(({ format, label, Icon }) => (
+        <li key={format}>
+          <button
+            type="button"
+            role="menuitem"
+            className="syllabus-save-format-option"
+            onClick={() => onSelect(format)}
+          >
+            <Icon size={16} strokeWidth={2} aria-hidden="true" />
+            {label}
+          </button>
+        </li>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Trigger + popover listing export formats. `renderTrigger` draws the
+ * clickable control so each header can keep its own toolbar styling.
+ */
+export function ExportFormatMenu<F extends string>({
+  label,
+  options,
+  onSelect,
+  renderTrigger,
+}: {
+  label: string;
+  options: ExportFormatOption<F>[];
+  onSelect: (format: F) => void;
+  renderTrigger: (props: {
+    open: boolean;
+    toggle: () => void;
+    label: string;
+  }) => JSX.Element;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const popoverStyle = useSaveFormatPopover(open, setOpen, rootRef);
+
+  return (
+    <div
+      className="syllabus-save-format relative grow-0 shrink-0"
+      ref={rootRef}
+    >
+      {renderTrigger({ open, toggle: () => setOpen((v) => !v), label })}
+      {open ? (
+        <div
+          className="syllabus-explorer-configure-popover syllabus-save-format-popover"
+          role="menu"
+          aria-label={label}
+          style={popoverStyle}
+        >
+          <ul className="syllabus-explorer-configure-list">
+            <ExportFormatOptionItems
+              options={options}
+              onSelect={(format) => {
+                setOpen(false);
+                onSelect(format);
+              }}
+            />
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 const SAVE_FORMAT_OPTIONS: {
@@ -165,19 +248,16 @@ export function CollectionSaveFormatMenu({
           style={popoverStyle}
         >
           <ul className="syllabus-explorer-configure-list">
-            {SAVE_FORMAT_OPTIONS.map(({ format, labelKey, Icon }) => (
-              <li key={format}>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="syllabus-save-format-option"
-                  onClick={() => run({ kind: "export", format })}
-                >
-                  <Icon size={16} strokeWidth={2} aria-hidden="true" />
-                  {getString(labelKey)}
-                </button>
-              </li>
-            ))}
+            <ExportFormatOptionItems
+              options={SAVE_FORMAT_OPTIONS.map(
+                ({ format, labelKey, Icon }) => ({
+                  format,
+                  label: getString(labelKey),
+                  Icon,
+                }),
+              )}
+              onSelect={(format) => run({ kind: "export", format })}
+            />
             <li>
               <button
                 type="button"

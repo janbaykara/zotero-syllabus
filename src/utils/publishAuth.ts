@@ -506,7 +506,7 @@ export async function putPublishObject(opts: {
     itemType?: string;
     /** Item / collection shares: "y" | "n". */
     annotations?: string;
-    /** Collection shares: "syllabus" | "gallery". */
+    /** Collection shares: "syllabus" | "gallery"; curriculum maps: "curriculum". */
     shareKind?: string;
     /** "y" when published from a development plugin build. */
     dev?: string;

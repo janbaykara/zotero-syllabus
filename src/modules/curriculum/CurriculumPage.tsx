@@ -18,6 +18,10 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h, Fragment } from "preact";
 import {
+  READ_INDICATOR_ATTR,
+  readDoneAttr,
+} from "../../utils/readStatusMarker";
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -27,7 +31,11 @@ import {
 } from "preact/hooks";
 import type { JSX } from "preact";
 import {
+  CodeXml,
+  Download,
   ExternalLink,
+  FileText,
+  Globe,
   Maximize2,
   Pencil,
   Plus,
@@ -36,6 +44,20 @@ import {
   ZoomOut,
 } from "lucide-preact";
 import { GalleryCover } from "../GalleryCover";
+import { ExportFormatMenu } from "../CollectionSaveFormatMenu";
+import {
+  exportCurriculum,
+  snapshotCurriculumMap,
+  type CurriculumExportFormat,
+} from "./exportCurriculum";
+import {
+  getPublishedCurriculumUrl,
+  runCurriculumPublish,
+  runCurriculumUnpublish,
+} from "./publishCurriculum";
+import { PublishStatusBanner } from "../PublishStatusBanner";
+import { copyStringToClipboard } from "../../utils/clipboard";
+import type { CollectionPublishUiStatus } from "../../utils/runCollectionPublish";
 import { GalleryTile } from "../GalleryTile";
 import { TabManager } from "@janbaykara/zotero-preact";
 import {
@@ -304,6 +326,7 @@ function PortButton({
     <button
       type="button"
       data-curriculum-interactive="true"
+      data-export-hide="true"
       data-curriculum-anchor-port={anchorPort ? "true" : undefined}
       title={label}
       aria-label={label}
@@ -925,6 +948,7 @@ function CollectionNodeCard(props: NodeCardProps) {
     <div
       data-curriculum-interactive="true"
       data-curriculum-node={layoutNode.id}
+      {...readDoneAttr(!isHoverActive && isCompleted)}
       data-curriculum-host={hostCurriculumKey}
       data-curriculum-anchors={!isCompact && collection ? "true" : undefined}
       style={{
@@ -1054,6 +1078,7 @@ function CollectionNodeCard(props: NodeCardProps) {
             </span>
           )}
           <div
+            data-export-hide="true"
             className={
               isCompact
                 ? "flex items-center rounded bg-white/90 dark:bg-neutral-900/90 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
@@ -1130,6 +1155,7 @@ function CollectionNodeCard(props: NodeCardProps) {
             syllabusProgress &&
             syllabusProgress.total > 0 ? (
               <div
+                {...READ_INDICATOR_ATTR}
                 className="flex items-center gap-2"
                 title={getString("pinned-syllabus-progress", {
                   args: {
@@ -1347,6 +1373,7 @@ function ItemNodeCard(props: NodeCardProps) {
     <div
       data-curriculum-interactive="true"
       data-curriculum-node={layoutNode.id}
+      {...readDoneAttr(!isHoverActive && isCompleted)}
       data-curriculum-host={hostCurriculumKey}
       style={{
         position: "absolute",
@@ -1436,6 +1463,7 @@ function ItemNodeCard(props: NodeCardProps) {
             />
           </div>
           <div
+            data-export-hide="true"
             className="flex items-center shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
             style={{ flex: "0 0 auto" }}
           >
@@ -1499,6 +1527,7 @@ function ItemNodeCard(props: NodeCardProps) {
 
         {progress ? (
           <div
+            {...READ_INDICATOR_ATTR}
             className="syllabus-gallery-progress"
             title={getString("gallery-page-of", {
               args: { page: progress.page, total: progress.total },
@@ -1596,6 +1625,7 @@ function EmbeddedFrameNode(props: NodeCardProps) {
         {targetRecord ? (
           <button
             type="button"
+            data-export-hide="true"
             className={NODE_ICON_BUTTON}
             title={getString("curriculum-zoom-to-frame")}
             aria-label={getString("curriculum-zoom-to-frame")}
@@ -1606,6 +1636,7 @@ function EmbeddedFrameNode(props: NodeCardProps) {
         ) : null}
         <button
           type="button"
+          data-export-hide="true"
           className={NODE_ICON_BUTTON}
           title={getString("curriculum-remove-node")}
           aria-label={getString("curriculum-remove-node")}
@@ -2603,6 +2634,17 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  // While exporting, render at full scale so covers mount regardless of zoom.
+  const [exporting, setExporting] = useState(false);
+  const exportReadyRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (exporting) {
+      exportReadyRef.current?.();
+      exportReadyRef.current = null;
+    }
+  }, [exporting]);
   const panStateRef = useRef<{
     startX: number;
     startY: number;
@@ -2640,6 +2682,22 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
   }, [curricula]);
 
   const activeRecord = activeKey ? (recordsByKey.get(activeKey) ?? null) : null;
+
+  const [publishStatus, setPublishStatus] = useState<CollectionPublishUiStatus>(
+    { kind: "idle" },
+  );
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setPublishedUrl(
+      activeRecord
+        ? getPublishedCurriculumUrl(
+            activeRecord.libraryID,
+            activeRecord.noteKey,
+          )
+        : null,
+    );
+    setPublishStatus({ kind: "idle" });
+  }, [activeRecord?.libraryID, activeRecord?.noteKey]);
 
   useEffect(() => {
     const title =
@@ -3162,6 +3220,86 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
     }));
   }, []);
 
+  const takeSnapshot = useCallback(
+    async (opts?: { stripReadStatus?: boolean }) => {
+      await new Promise<void>((resolve) => {
+        exportReadyRef.current = resolve;
+        setExporting(true);
+      });
+      try {
+        // Let covers mount and node bodies re-measure at full scale.
+        const win = viewportRef.current?.ownerDocument.defaultView;
+        for (let i = 0; i < 3; i++) {
+          await new Promise<void>((resolve) =>
+            win ? win.requestAnimationFrame(() => resolve()) : resolve(),
+          );
+        }
+        const frameEl = frameRef.current?.firstElementChild as
+          HTMLElement | null | undefined;
+        if (!frameEl || !pageRef.current) {
+          throw new Error("Curriculum frame not rendered");
+        }
+        return await snapshotCurriculumMap(
+          frameEl,
+          pageRef.current,
+          { width: frameEl.offsetWidth, height: frameEl.offsetHeight },
+          opts,
+        );
+      } finally {
+        setExporting(false);
+      }
+    },
+    [],
+  );
+
+  const handlePublish = useCallback(
+    async (options?: { sync?: boolean }) => {
+      if (!activeRecord || !layout) {
+        return;
+      }
+      await runCurriculumPublish({
+        libraryID: activeRecord.libraryID,
+        noteKey: activeRecord.noteKey,
+        title: activeRecord.name,
+        sync: options?.sync,
+        takeSnapshot: () => takeSnapshot({ stripReadStatus: true }),
+        setStatus: setPublishStatus,
+        onPublishedUrl: setPublishedUrl,
+      });
+    },
+    [activeRecord, layout, takeSnapshot],
+  );
+
+  const handleUnpublish = useCallback(async () => {
+    if (!activeRecord) {
+      return;
+    }
+    await runCurriculumUnpublish({
+      libraryID: activeRecord.libraryID,
+      noteKey: activeRecord.noteKey,
+      setStatus: setPublishStatus,
+      onCleared: () => setPublishedUrl(null),
+    });
+  }, [activeRecord]);
+
+  const handleExport = useCallback(
+    (action: CurriculumExportFormat | "publish") => {
+      if (!activeRecord || !layout) {
+        return;
+      }
+      if (action === "publish") {
+        void handlePublish();
+        return;
+      }
+      void exportCurriculum({
+        format: action,
+        title: activeRecord.name,
+        takeSnapshot: () => takeSnapshot(),
+      });
+    },
+    [activeRecord, layout, takeSnapshot, handlePublish],
+  );
+
   const breadcrumbs =
     (focusedKey && framePaths.get(focusedKey)) ||
     (activeRecord && framePaths.get(activeRecord.noteKey)) ||
@@ -3169,6 +3307,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
 
   return (
     <div
+      ref={pageRef}
       className="syllabus-page syllabus-curriculum-page bg-background text-neutral-900 dark:text-neutral-100"
       style={{
         display: "flex",
@@ -3345,6 +3484,45 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               </div>
             ) : null}
 
+            {activeRecord && layout && layout.nodes.length > 0 ? (
+              <ExportFormatMenu<CurriculumExportFormat | "publish">
+                label={getString("curriculum-export")}
+                options={[
+                  {
+                    format: "pdf",
+                    label: getString("curriculum-export-pdf"),
+                    Icon: FileText,
+                  },
+                  {
+                    format: "html",
+                    label: getString("curriculum-export-html"),
+                    Icon: CodeXml,
+                  },
+                  {
+                    format: "publish",
+                    label: getString("page-publish"),
+                    Icon: Globe,
+                  },
+                ]}
+                onSelect={handleExport}
+                renderTrigger={({ open, toggle, label }) => (
+                  <button
+                    type="button"
+                    className={TOOLBAR_BUTTON}
+                    style={{ margin: 0 }}
+                    title={label}
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    disabled={exporting}
+                    onClick={toggle}
+                  >
+                    <Download size={13} />
+                    {label}
+                  </button>
+                )}
+              />
+            ) : null}
+
             {activeRecord ? (
               <button
                 type="button"
@@ -3361,6 +3539,34 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
           </div>
         </div>
       </div>
+
+      {publishStatus.kind !== "idle" || publishedUrl ? (
+        <div
+          className="px-3 py-2 border-b border-neutral-200 dark:border-neutral-800"
+          style={{ flex: "0 0 auto" }}
+        >
+          <PublishStatusBanner
+            status={publishStatus}
+            publishedUrl={publishedUrl}
+            onOpen={(url) => Zotero.launchURL(url)}
+            onCopy={(url) => {
+              copyStringToClipboard(url);
+              new ztoolkit.ProgressWindow(getString("app-name"), {
+                closeOnClick: true,
+                closeTime: 2000,
+              })
+                .createLine({
+                  text: getString("publish-status-copied"),
+                  type: "success",
+                })
+                .show();
+            }}
+            onSync={() => void handlePublish({ sync: true })}
+            onUnpublish={() => void handleUnpublish()}
+            onDismissStatus={() => setPublishStatus({ kind: "idle" })}
+          />
+        </div>
+      ) : null}
 
       {breadcrumbs.length > 1 ? (
         <div
@@ -3447,6 +3653,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
           </div>
         ) : (
           <div
+            ref={frameRef}
             className="cursor-grab active:cursor-grabbing"
             style={{
               transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
@@ -3463,7 +3670,7 @@ export function CurriculumPage({ libraryID }: { libraryID: number }) {
               expandedNodeIds={expandedNodeIds}
               onToggleExpand={handleToggleExpand}
               onMeasureBody={handleMeasureBody}
-              effectiveScale={camera.scale}
+              effectiveScale={exporting ? 1 : camera.scale}
               recordsByKey={recordsByKey}
               onDeleteNode={handleDeleteNode}
               onDeleteEdge={handleDeleteEdge}

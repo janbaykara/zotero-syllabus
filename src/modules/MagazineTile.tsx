@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h } from "preact";
+import { readDoneAttr } from "../utils/readStatusMarker";
 import { memo } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
@@ -248,6 +249,7 @@ const MagazineTileInner = memo(function MagazineTileInner({
       data-item-id={item.id}
       data-role={role}
       data-print-url={printUrl}
+      {...readDoneAttr(done)}
       className={twMerge(
         "syllabus-magazine-tile group min-w-0 cursor-pointer outline-none select-none relative",
         selected && "is-selected",

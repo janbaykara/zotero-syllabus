@@ -26,7 +26,7 @@ export type CollectionPublishUiStatus =
   | { kind: "done"; url: string }
   | { kind: "error"; message: string };
 
-async function ensurePublishSignedIn(
+export async function ensurePublishSignedIn(
   setStatus: (s: CollectionPublishUiStatus) => void,
 ): Promise<boolean> {
   if (getPublishSession()) return true;

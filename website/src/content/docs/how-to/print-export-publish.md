@@ -3,7 +3,7 @@ title: Print, export, and publish
 description: Save a syllabus or reading list as PDF, Word, Markdown, or HTML, or publish a public link.
 ---
 
-On Syllabus, the printer icon in the header opens a format menu (PDF, Word, Markdown, HTML, or publish online). On Gallery, the globe icon publishes online only. You can also right-click a collection → **Share via URL**. Collection descriptions (Syllabus note blurb, or Gallery’s **Add a description…** on the Personal Reading Order note) appear at the top of the exported or published page.
+On Syllabus, the printer icon in the header opens a format menu (PDF, Word, Markdown, HTML, or publish online). On Gallery, the globe icon publishes online only. You can also right-click a collection → **Share via URL**. Curriculum maps have their own **Export** menu (PDF, HTML, or publish online without attachments). See [Exporting and publishing a map](/zotero-syllabus/how-to/curriculum/#exporting-and-publishing-a-map). Collection descriptions (Syllabus note blurb, or Gallery’s **Add a description…** on the Personal Reading Order note) appear at the top of the exported or published page.
 
 ## Save locally
 
@@ -45,3 +45,5 @@ These stay private and are never included on print or publish:
 - [Class notes](/zotero-syllabus/concepts/class-notes/)
 - Reader-mode checkboxes and done / read status
 - [Gallery notes](/zotero-syllabus/how-to/gallery/#gallery-notes) on items
+
+Curriculum map PDF and HTML files are the exception for read status. They show the map exactly as it looks in Zotero, including read ticks and dimmed completed collections. A published curriculum map leaves read status out like every other published page.

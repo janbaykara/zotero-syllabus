@@ -1730,9 +1730,13 @@ function withTimeout<T>(
 
 const SAVE_TO_PDF_PRINTER = "Mozilla Save to PDF";
 
+/** Custom PDF page size in inches; defaults to US Letter. */
+export type PdfPaperSize = { widthIn: number; heightIn: number };
+
 function createSilentPdfSettings(
   win: Window,
   pdfPath: string,
+  paperSize?: PdfPaperSize,
 ): Record<string, unknown> {
   const ps = Ci.nsIPrintSettings;
   const zWin = win as PrintUtilsWindow;
@@ -1779,7 +1783,15 @@ function createSilentPdfSettings(
   settings.paperSizeUnit = ps.kPaperSizeInches;
   settings.paperWidth = 8.5;
   settings.paperHeight = 11;
-  settings.usePageRuleSizeAsPaperSize = false;
+  if (paperSize) {
+    settings.paperWidth = paperSize.widthIn;
+    settings.paperHeight = paperSize.heightIn;
+    settings.marginTop = 0;
+    settings.marginLeft = 0;
+    settings.marginBottom = 0;
+    settings.marginRight = 0;
+  }
+  settings.usePageRuleSizeAsPaperSize = !!paperSize;
   settings.unwriteableMarginTop = 0;
   settings.unwriteableMarginLeft = 0;
   settings.unwriteableMarginBottom = 0;
@@ -1865,8 +1877,9 @@ async function printBrowsingContextToPdf(
   win: Window,
   browsingContext: PrintBrowsingContext,
   pdfPath: string,
+  paperSize?: PdfPaperSize,
 ): Promise<void> {
-  const settings = createSilentPdfSettings(win, pdfPath);
+  const settings = createSilentPdfSettings(win, pdfPath, paperSize);
   ztoolkit.log(
     "Silent PDF export",
     String(settings.printerName || ""),
@@ -1892,7 +1905,7 @@ async function printBrowsingContextToPdf(
     ztoolkit.log("File PDF export failed, trying memory stream:", error);
   }
 
-  const streamSettings = createSilentPdfSettings(win, pdfPath);
+  const streamSettings = createSilentPdfSettings(win, pdfPath, paperSize);
   const pdfBytes = await withTimeout(
     printToStream(browsingContext, streamSettings),
     45000,
@@ -1918,7 +1931,10 @@ async function writeTempPrintHtml(html: string): Promise<{
   return { path: file.path, uri: Zotero.File.pathToFileURI(file.path) };
 }
 
-function preparePrintBrowser(browser: HiddenBrowserHandle): void {
+function preparePrintBrowser(
+  browser: HiddenBrowserHandle,
+  paperSize?: PdfPaperSize,
+): void {
   // HiddenBrowser defaults to display:none, which clips print to one viewport.
   // Start tall enough that the first layout includes the whole syllabus; html
   // and body are height:auto so extra widget height does not become blank pages.
@@ -1927,15 +1943,18 @@ function preparePrintBrowser(browser: HiddenBrowserHandle): void {
   style.position = "fixed";
   style.left = "-20000px";
   style.top = "0";
-  style.width = "8.5in";
-  style.height = "80in";
-  style.minHeight = "80in";
+  style.width = `${paperSize?.widthIn ?? 8.5}in`;
+  style.height = `${Math.max(80, paperSize?.heightIn ?? 0)}in`;
+  style.minHeight = style.height;
   style.border = "none";
   style.background = "#fff";
   style.overflow = "visible";
 }
 
-async function loadHtmlInHiddenBrowser(html: string): Promise<{
+async function loadHtmlInHiddenBrowser(
+  html: string,
+  paperSize?: PdfPaperSize,
+): Promise<{
   browser: HiddenBrowserHandle;
   tempPath: string;
 }> {
@@ -1955,14 +1974,14 @@ async function loadHtmlInHiddenBrowser(html: string): Promise<{
     const browser = new HiddenBrowser({ useHiddenFrame: false });
     try {
       await browser._createdPromise;
-      preparePrintBrowser(browser);
+      preparePrintBrowser(browser, paperSize);
       const ok = await browser.load(source);
       if (!ok) {
         ztoolkit.log("HiddenBrowser.load failed for", source.slice(0, 80));
         browser.destroy();
         return null;
       }
-      preparePrintBrowser(browser);
+      preparePrintBrowser(browser, paperSize);
       try {
         await browser.waitForDocument();
       } catch (error) {
@@ -2009,6 +2028,7 @@ export async function openSyllabusPrintDialog(
   html: string,
   defaultFilename: string,
   onReady?: () => void,
+  paperSize?: PdfPaperSize,
 ): Promise<boolean> {
   const win = Zotero.getMainWindow();
   if (!win) {
@@ -2040,7 +2060,7 @@ export async function openSyllabusPrintDialog(
   let tempPath: string | undefined;
 
   try {
-    const loaded = await loadHtmlInHiddenBrowser(html);
+    const loaded = await loadHtmlInHiddenBrowser(html, paperSize);
     browser = loaded.browser;
     tempPath = loaded.tempPath;
 
@@ -2049,7 +2069,7 @@ export async function openSyllabusPrintDialog(
       throw new Error("Unable to print to PDF");
     }
 
-    await printBrowsingContextToPdf(win, browsingContext, pdfPath);
+    await printBrowsingContextToPdf(win, browsingContext, pdfPath, paperSize);
     saving.close();
     try {
       Zotero.File.pathToFile(pdfPath).reveal();

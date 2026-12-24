@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h, Fragment } from "preact";
+import { READ_INDICATOR_ATTR, readDoneAttr } from "../utils/readStatusMarker";
 import { memo } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
@@ -235,6 +236,7 @@ const GalleryTileInner = memo(function GalleryTileInner({
       ) : null}
       {progress ? (
         <div
+          {...READ_INDICATOR_ATTR}
           className="syllabus-gallery-progress"
           title={getString("gallery-page-of", {
             args: { page: progress.page, total: progress.total },
@@ -252,7 +254,10 @@ const GalleryTileInner = memo(function GalleryTileInner({
         </div>
       ) : null}
       {readStatus ? (
-        <div className="text-[11px] text-secondary truncate uppercase tracking-wide">
+        <div
+          {...READ_INDICATOR_ATTR}
+          className="text-[11px] text-secondary truncate uppercase tracking-wide"
+        >
           {readStatus.icon} {readStatus.name}
         </div>
       ) : null}
@@ -296,6 +301,7 @@ const GalleryTileInner = memo(function GalleryTileInner({
       data-item-id={item.id}
       data-syllabus-identifier={syllabusIdentifier || undefined}
       data-print-url={printUrl}
+      {...readDoneAttr(done)}
       className={twMerge(
         "syllabus-gallery-tile group min-w-0 select-none relative",
         interactive && "cursor-pointer outline-none",

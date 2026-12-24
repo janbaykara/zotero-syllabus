@@ -1,6 +1,7 @@
 import type { ItemDensity } from "./react-zotero-sync/itemDensity";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h, Fragment } from "preact";
+import { readDoneAttr } from "../utils/readStatusMarker";
 import type { JSX } from "preact";
 import { useMemo } from "preact/hooks";
 import { twMerge } from "tailwind-merge";
@@ -678,6 +679,7 @@ export function ClassGroupComponent({
             ? "null"
             : String(classNumber)
       }
+      {...readDoneAttr(readerMode && classIsDone)}
       className={twMerge(
         "syllabus-class-group group/class in-[.print]:scheme-light",
         readerMode && classIsDone ? "opacity-40" : "",

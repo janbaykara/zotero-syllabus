@@ -55,6 +55,16 @@ A collection with a syllabus is marked **Syllabus**, with its course code and in
 
 Tick items as read straight from the map, or tick a whole class. A collection's round tick turns green once every item in it is read. You can also click the tick to mark a collection read or unread yourself; completed collections are dimmed. That choice is saved in the map, so you can follow your progress across a whole course.
 
+## Exporting and publishing a map
+
+Click **Export** in the toolbar and choose:
+
+- **PDF**: the whole map on a single page, sized to fit it. Wide maps get a landscape page.
+- **HTML**: a single self-contained web page that opens in any browser, with covers and icons built in.
+- **Publish online…**: uploads that same web page to a public link, just like [publishing a syllabus](/zotero-syllabus/how-to/print-export-publish/#publish-online). You may be asked to sign in with your Zotero account the first time. Only the map page is uploaded. Attached files (PDFs, EPUBs, and so on) are not uploaded, and nothing on the map links to them. After publishing, a banner under the toolbar shows the public link, with **Sync changes** to upload the current map again and **Unpublish** to remove it.
+
+Each export shows the whole active map, including any nested maps, as it looks right now: in the current display mode (**Compact**, **Card**, or **Cover**), with the nodes you have expanded, at full size whatever your zoom. Buttons, ports, and other editing controls are left out, and the export always uses the light theme. PDF and HTML files show your read ticks and dimmed completed collections as they are on the map. A published map never shows reading progress: tick boxes, progress bars, reading-list status, and done fading or strike-through are all removed.
+
 ## Where maps are stored
 
 Each map is a note inside a `Curricula` collection in your library, so it syncs like any other note. Opening the note shows a readable list of its steps and connections. Don't edit the "Plugin data" block at the bottom.

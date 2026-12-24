@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h, Fragment } from "preact";
+import { READ_INDICATOR_ATTR, readDoneAttr } from "../utils/readStatusMarker";
 import { useState, useMemo, useEffect, useCallback } from "preact/hooks";
 import type { JSX } from "preact";
 import { twMerge } from "tailwind-merge";
@@ -721,6 +722,9 @@ export function SyllabusItemCard({
         dropEdge === "after" && "is-drop-after",
         className,
       )}
+      {...readDoneAttr(
+        readerMode && !isClassNote && assignmentStatus === "done",
+      )}
       data-item-id={item.id}
       data-density={density === "row" ? "row" : undefined}
       data-syllabus-identifier={identifier}
@@ -863,6 +867,7 @@ export function SyllabusItemCard({
             <div className="flex flex-row items-baseline gap-2 min-w-0 w-full">
               <div className="flex flex-row items-baseline gap-2 min-w-0 grow overflow-hidden">
                 <div
+                  {...readDoneAttr(readerMode && assignmentStatus === "done")}
                   className={twMerge(
                     "syllabus-item-title text-[14px] font-medium truncate min-w-0 grow leading-snug",
                     (author || year) && "min-w-[40%]",
@@ -1055,6 +1060,7 @@ export function SyllabusItemCard({
           </div>
         ) : (
           <div
+            {...readDoneAttr(readerMode && assignmentStatus === "done")}
             className={twMerge(
               "syllabus-item-text grow min-w-0 flex flex-col",
               density === "standard" ? "gap-0.5" : !slim ? "gap-1" : "gap-0.25",
@@ -1160,6 +1166,7 @@ export function SyllabusItemCard({
                 </div>
                 <div className="syllabus-item-title-row">
                   <div
+                    {...readDoneAttr(readerMode && assignmentStatus === "done")}
                     className={twMerge(
                       "syllabus-item-title",
                       !slim ? "text-xl font-medium" : "text-lg font-medium",
@@ -1653,7 +1660,10 @@ function ReadStatusIcon({ readStatusName }: { readStatusName: string }) {
   );
   if (!readStatus) return null;
   return (
-    <span className="uppercase font-semibold tracking-wide inline-flex flex-row gap-2 items-baseline rounded-md px-1 py-0.25 in-[.print]:hidden">
+    <span
+      {...READ_INDICATOR_ATTR}
+      className="uppercase font-semibold tracking-wide inline-flex flex-row gap-2 items-baseline rounded-md px-1 py-0.25 in-[.print]:hidden"
+    >
       <span className="w-3 h-3 rounded-full inline-block">
         {readStatus.icon}
       </span>

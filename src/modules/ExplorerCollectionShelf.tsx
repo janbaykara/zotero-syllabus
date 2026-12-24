@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h, Fragment } from "preact";
+import { readDoneAttr } from "../utils/readStatusMarker";
 import { useMemo } from "preact/hooks";
 import { twMerge } from "tailwind-merge";
 import { getCachedItem } from "@janbaykara/zotero-cache";
@@ -415,6 +416,7 @@ function ExplorerClassSegmentSection({
     : undefined;
   return (
     <section
+      {...readDoneAttr(done)}
       className={twMerge(
         "syllabus-explorer-class-segment",
         done ? "is-done" : null,

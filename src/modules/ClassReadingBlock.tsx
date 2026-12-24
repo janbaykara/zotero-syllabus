@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { h, Fragment } from "preact";
+import { readDoneAttr } from "../utils/readStatusMarker";
 import { useMemo } from "preact/hooks";
 import { twMerge } from "tailwind-merge";
 import { ChevronLeft } from "lucide-preact";
@@ -343,7 +344,10 @@ export function ClassReadingBlock({
   );
 
   return (
-    <div className={twMerge(classIsDone ? "opacity-40" : "")}>
+    <div
+      {...readDoneAttr(classIsDone)}
+      className={twMerge(classIsDone ? "opacity-40" : "")}
+    >
       <div
         className={twMerge(
           stickyHeading
@@ -385,6 +389,7 @@ export function ClassReadingBlock({
             }
           />
           <div
+            {...readDoneAttr(classIsDone)}
             className={twMerge(
               "flex-1 syllabus-class-reading-heading",
               inset

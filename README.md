@@ -78,7 +78,7 @@ The plugin has six surfaces (toggle in **Preferences → Zotero Syllabus → Vie
 2. **Reading Schedule** — due dates across all your syllabi.
 3. **Gallery** — browse a collection as a reading list (covers, cards, or a preview) with your own reading order. Items you mark done can sit in a separate Done section, most recently finished first.
 4. **Home** — library shelves for what to open next (pinned, recently read, annotations, deadlines, and more), opened from the top bar in its own tab.
-5. **Curriculum maps** — connect collections and nested curricula into a branching map, opened from the top bar in its own tab.
+5. **Curriculum maps** — connect collections and nested curricula into a branching map, opened from the top bar in its own tab. Export a map as PDF or HTML, or publish it online as a public link (map page only, no attachments).
 6. **Annotation Feed** — your highlights and area-annotation images in one timeline (optional single-item isolation; save filter/order combos as reusable views).
 
 Shared tools: pinning, Gallery notes, [publishing a collection](https://janbaykara.github.io/zotero-syllabus/how-to/print-export-publish/) (syllabus or reading list), and [importing a reading list](https://janbaykara.github.io/zotero-syllabus/how-to/import-reading-lists/) from the browser. Start with the [student](https://janbaykara.github.io/zotero-syllabus/tutorials/student/), [educator](https://janbaykara.github.io/zotero-syllabus/tutorials/educator/), or [researcher](https://janbaykara.github.io/zotero-syllabus/tutorials/researcher/) tutorial.

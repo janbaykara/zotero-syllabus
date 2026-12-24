@@ -81,7 +81,7 @@ export function encodeMetaHeader(value: string): string {
 
 function sanitizeShareKind(raw: string | null | undefined): string {
   const v = sanitizeMetaField(raw).toLowerCase();
-  if (v === "syllabus" || v === "gallery") return v;
+  if (v === "syllabus" || v === "gallery" || v === "curriculum") return v;
   return "";
 }
 
@@ -141,7 +141,11 @@ export function customMetadataFromSyllabusMeta(
   if (meta.annotations === "y" || meta.annotations === "n") {
     out[SYLLABUS_META_ANNOTATIONS] = meta.annotations;
   }
-  if (meta.shareKind === "syllabus" || meta.shareKind === "gallery") {
+  if (
+    meta.shareKind === "syllabus" ||
+    meta.shareKind === "gallery" ||
+    meta.shareKind === "curriculum"
+  ) {
     out[SYLLABUS_META_SHARE_KIND] = meta.shareKind;
   }
   if (meta.dev === "y") {

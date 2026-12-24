@@ -733,6 +733,7 @@ function typeLabel(row: PublishedShare | ShareKind): string {
   }
   if (row.kind === "item") return "Item";
   if (row.shareKind === "gallery") return "Reading list";
+  if (row.shareKind === "curriculum") return "Curriculum";
   return "Syllabus";
 }
 
@@ -979,15 +980,10 @@ export function renderAdminHtml(report: AdminReport): string {
         const typeClass =
           r.kind === "item"
             ? "item"
-            : r.shareKind === "gallery"
-              ? "gallery"
+            : r.shareKind === "gallery" || r.shareKind === "curriculum"
+              ? r.shareKind
               : "syllabus";
-        const typeSort =
-          r.kind === "item"
-            ? "item"
-            : r.shareKind === "gallery"
-              ? "gallery"
-              : "syllabus";
+        const typeSort = typeClass;
         const typePills = `<span class="type-pill type-${typeClass}">${escapeHtml(type)}</span>`;
         const devCell = r.dev
           ? `<span class="type-pill type-dev" title="Published from a development plugin build">Dev</span>`
@@ -1214,6 +1210,10 @@ ${trs}
     .type-pill.type-gallery {
       color: #6b21a8;
       background: #f3e8ff;
+    }
+    .type-pill.type-curriculum {
+      color: #065f46;
+      background: #d1fae5;
     }
     .type-pill.type-dev {
       color: #92400e;
