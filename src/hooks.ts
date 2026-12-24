@@ -25,6 +25,7 @@ import {
   registerEndpoint,
   unregisterEndpoints,
 } from "./utils/localEndpoints";
+import { cancelPendingTimers } from "./utils/timing";
 
 /** Local HTTP endpoints the plugin mounts on `Zotero.Server.Endpoints`. */
 const ENDPOINT_PATHS = {
@@ -367,6 +368,7 @@ async function onMainWindowUnload(win: _ZoteroTypes.MainWindow): Promise<void> {
 function onShutdown(): void {
   unregisterEndpoints(Object.values(ENDPOINT_PATHS));
   SyllabusManager.onShutdown();
+  cancelPendingTimers();
   zoteroCache.shutdown();
   ztoolkit.unregisterAll();
   addon.data.dialog?.window?.close();

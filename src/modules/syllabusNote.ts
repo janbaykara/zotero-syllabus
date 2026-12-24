@@ -6,6 +6,7 @@
 import { config } from "../../package.json";
 import { uuidv7 } from "uuidv7";
 import { getString } from "../utils/locale";
+import { coalesce } from "../utils/timing";
 import { confirmPrompt } from "../utils/window";
 import {
   getGlobalDefaultPriorities,
@@ -1733,18 +1734,8 @@ function doneClassIdsForNote(
 
 /** Last done-class set per syllabus ref, so folder ✅ only re-syncs on change. */
 const classFolderDoneSignatures = new Map<string, string>();
-let classFolderDoneTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribeClassFolderDone: (() => void) | null = null;
-
-function scheduleClassFolderDoneSync(): void {
-  if (classFolderDoneTimer) {
-    return;
-  }
-  classFolderDoneTimer = setTimeout(() => {
-    classFolderDoneTimer = null;
-    syncClassFolderDoneSuffixes();
-  }, 250);
-}
+const scheduleClassFolderDoneSync = coalesce(syncClassFolderDoneSuffixes, 250);
 
 /** Rename class folders whose ✅ suffix is stale after reading progress changed. */
 function syncClassFolderDoneSuffixes(): void {
@@ -3415,10 +3406,7 @@ export function shutdownSyllabusNotes(): void {
   unregisterReadingSchedulePrefObserver();
   unsubscribeClassFolderDone?.();
   unsubscribeClassFolderDone = null;
-  if (classFolderDoneTimer) {
-    clearTimeout(classFolderDoneTimer);
-    classFolderDoneTimer = null;
-  }
+  scheduleClassFolderDoneSync.cancel();
   classFolderDoneSignatures.clear();
   syllabusNoteDetachedHandler = null;
   documentCache.clear();

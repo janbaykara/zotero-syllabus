@@ -28,6 +28,7 @@ import { DEFAULT_HIGHLIGHT_COLOR } from "@janbaykara/zotero-annotations";
 import { copyStringToClipboard } from "../utils/clipboard";
 import { getItemCitationKey } from "../utils/citeKey";
 import { getString } from "../utils/locale";
+import { debounce } from "../utils/timing";
 import { annotationActivityGap, formatRelativeTimestamp } from "../utils/dates";
 import { getPrefValue } from "../utils/prefs";
 import {
@@ -182,26 +183,17 @@ const COPY_FLASH_MS = 900;
 /** Brief “Copied” flash after a successful clipboard write. */
 export function useCopyFlash() {
   const [flashed, setFlashed] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearFlash = useMemo(
+    () => debounce(() => setFlashed(false), COPY_FLASH_MS),
+    [],
+  );
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current != null) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
+  useEffect(() => clearFlash.cancel, [clearFlash]);
 
   const flash = useCallback(() => {
     setFlashed(true);
-    if (timerRef.current != null) {
-      clearTimeout(timerRef.current);
-    }
-    timerRef.current = setTimeout(() => {
-      setFlashed(false);
-      timerRef.current = null;
-    }, COPY_FLASH_MS);
-  }, []);
+    clearFlash();
+  }, [clearFlash]);
 
   return [flashed, flash] as const;
 }

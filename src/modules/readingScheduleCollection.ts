@@ -20,6 +20,7 @@ import {
 } from "../utils/dates";
 import { getPrefValue, setPref, subscribePluginPref } from "../utils/prefs";
 import { itemBelongsInCollection, libraryIsEditable } from "../utils/zotero";
+import { debounce } from "../utils/timing";
 
 export const READING_SCHEDULE_COLLECTION_NAME = "Reading Schedule";
 /** Stored top-level folder for pinned items. Do not localize. */
@@ -54,13 +55,15 @@ let syncHoldDepth = 0;
 let syncHoldLatched = false;
 let unsubscribeGeneratePref: (() => void) | null = null;
 let unsubscribePinnedPref: (() => void) | null = null;
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingGetDesired: (() => ReadingScheduleDesiredByLibrary) | null = null;
 /** Last successful desired getter so pin toggles can re-sync without a new note write. */
 let lastGetDesired: (() => ReadingScheduleDesiredByLibrary) | null = null;
 /** When true, flush also runs pinned-folder sync (or erase). */
 let pendingPinnedSync = false;
 let debounceWaiters: Array<() => void> = [];
+const scheduleFlush = debounce(() => {
+  void flushReadingScheduleCollectionSync();
+}, SYNC_DEBOUNCE_MS);
 
 export type ReadingScheduleDesiredItems = Map<string, number[]>;
 export type ReadingScheduleDesiredByLibrary = Map<
@@ -649,10 +652,7 @@ function forgetManagedMaps(): void {
 }
 
 export function clearManagedReadingScheduleCollection(): void {
-  if (debounceTimer != null) {
-    clearTimeout(debounceTimer);
-    debounceTimer = null;
-  }
+  scheduleFlush.cancel();
   pendingGetDesired = null;
   pendingPinnedSync = false;
   const waiters = debounceWaiters;
@@ -1273,13 +1273,7 @@ export function enqueueReadingScheduleCollectionSync(
   }
   return new Promise((resolve) => {
     debounceWaiters.push(resolve);
-    if (debounceTimer != null) {
-      clearTimeout(debounceTimer);
-    }
-    debounceTimer = setTimeout(() => {
-      debounceTimer = null;
-      flushReadingScheduleCollectionSync();
-    }, SYNC_DEBOUNCE_MS);
+    scheduleFlush();
   });
 }
 
@@ -1299,21 +1293,12 @@ export function enqueuePinnedReadingScheduleSync(
   }
   return new Promise((resolve) => {
     debounceWaiters.push(resolve);
-    if (debounceTimer != null) {
-      clearTimeout(debounceTimer);
-    }
-    debounceTimer = setTimeout(() => {
-      debounceTimer = null;
-      flushReadingScheduleCollectionSync();
-    }, SYNC_DEBOUNCE_MS);
+    scheduleFlush();
   });
 }
 
 function flushReadingScheduleCollectionSync(): Promise<void> {
-  if (debounceTimer != null) {
-    clearTimeout(debounceTimer);
-    debounceTimer = null;
-  }
+  scheduleFlush.cancel();
   const getDesired = pendingGetDesired;
   const runPinned = pendingPinnedSync;
   const waiters = debounceWaiters;

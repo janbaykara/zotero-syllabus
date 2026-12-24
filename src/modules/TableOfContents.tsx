@@ -4,6 +4,7 @@ import { useZoteroSyllabusMetadata } from "./react-zotero-sync/syllabusMetadata"
 import { formatReadingDate } from "../utils/dates";
 import { useSyllabusClassGroups } from "./classGroups";
 import { getString } from "../utils/locale";
+import { nextFrame } from "../utils/timing";
 
 interface TableOfContentsProps {
   collectionId: number;
@@ -90,8 +91,8 @@ export function TableOfContents({
       return;
     }
 
-    // Use a small delay to ensure DOM is ready
-    setTimeout(() => {
+    // Measure after the dropdown's close render has painted.
+    void nextFrame(element.ownerDocument.defaultView).then(() => {
       // Calculate total height of all sticky headers
       let stickyOffset = 0;
 
@@ -122,7 +123,7 @@ export function TableOfContents({
         top: Math.max(0, targetScroll),
         behavior: "smooth",
       });
-    }, 10);
+    });
 
     onClose();
   };

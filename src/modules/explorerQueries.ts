@@ -17,7 +17,7 @@ import {
   syntheticFulltextStreamId,
 } from "../utils/fulltextParagraphs";
 import { savedSearchShelfKey, type ExplorerShelf } from "./explorerConfig";
-import { createDebouncedReload } from "../utils/debounceReload";
+import { debounce } from "../utils/timing";
 import { atomFamilyFromExternal } from "@janbaykara/zotero-jotai-state";
 
 export const EXPLORER_MEDIA_LIMIT = 10;
@@ -1355,9 +1355,9 @@ const explorerQueryAtomFamily = atomFamilyFromExternal(
           bump(next);
         };
 
-        const debounced = createDebouncedReload(reload);
+        const debounced = debounce(() => void reload(), 250);
         const notifierID = Zotero.Notifier.registerObserver(
-          { notify: () => debounced.schedule() },
+          { notify: () => debounced() },
           ["item", "collection", "feed", "collection-item", "search"],
         );
         void reload();
@@ -1439,9 +1439,9 @@ const myAnnotatedRecentlyReadAtomFamily = atomFamilyFromExternal(
           bump(next);
         };
 
-        const debounced = createDebouncedReload(reload);
+        const debounced = debounce(() => void reload(), 250);
         const notifierID = Zotero.Notifier.registerObserver(
-          { notify: () => debounced.schedule() },
+          { notify: () => debounced() },
           ["item"],
         );
         void reload();
@@ -1598,9 +1598,9 @@ const myAnnotationsStreamAtomFamily = atomFamilyFromExternal(
       initial: 0,
       subscribe: (onStoreChange: () => void) => {
         notify = onStoreChange;
-        const debounced = createDebouncedReload(() => reload("refresh"));
+        const debounced = debounce(() => void reload("refresh"), 250);
         const notifierID = Zotero.Notifier.registerObserver(
-          { notify: () => debounced.schedule() },
+          { notify: () => debounced() },
           ["item"],
         );
         void reload("initial");

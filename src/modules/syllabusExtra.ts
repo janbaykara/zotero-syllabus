@@ -7,6 +7,7 @@ import {
 } from "../utils/schemas";
 import { getCachedCollectionByKey } from "@janbaykara/zotero-cache";
 import { isSyllabusMemberItem, getViewableAttachmentIds } from "../utils/items";
+import { debounce } from "../utils/timing";
 import {
   collectionLibraryIsEditable,
   itemBelongsInCollection,
@@ -195,7 +196,9 @@ const READING_LIST_CATALOGS = new Set([
 ]);
 const FILE_LOOKUP_DEBOUNCE_MS = 2500;
 const pendingFileLookupIds = new Set<number>();
-let fileLookupTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleFileLookup = debounce(() => {
+  void lookupQueuedAvailableFiles();
+}, FILE_LOOKUP_DEBOUNCE_MS);
 
 function isReadingListCatalogItem(item: Zotero.Item): boolean {
   try {
@@ -234,13 +237,7 @@ function queueAvailableFileLookup(items: Zotero.Item[]): void {
   if (!pendingFileLookupIds.size) {
     return;
   }
-  if (fileLookupTimer) {
-    clearTimeout(fileLookupTimer);
-  }
-  fileLookupTimer = setTimeout(() => {
-    fileLookupTimer = null;
-    void lookupQueuedAvailableFiles();
-  }, FILE_LOOKUP_DEBOUNCE_MS);
+  scheduleFileLookup();
 }
 
 async function lookupQueuedAvailableFiles(): Promise<void> {

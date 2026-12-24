@@ -35,6 +35,7 @@ import { useSyllabusPageSelection } from "./react-zotero-sync/selectedIdentifier
 import { useItemDensity } from "./react-zotero-sync/itemDensity";
 import { useReaderMode } from "./react-zotero-sync/readerMode";
 import { isZotero8OrLater } from "../utils/zotero";
+import { nextFrame } from "../utils/timing";
 import {
   isClassNoteItem,
   isSyllabusAssignableItem,
@@ -1549,8 +1550,7 @@ function CollectionSyllabusPage({ collectionId }: SyllabusPageProps) {
 
   useEffect(() => {
     return subscribePendingClassScroll(() => {
-      const win = Zotero.getMainWindow();
-      win.setTimeout(() => tryPendingClassScroll(), 0);
+      void nextFrame().then(tryPendingClassScroll);
     });
   }, [tryPendingClassScroll]);
 
