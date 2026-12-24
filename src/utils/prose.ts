@@ -4,6 +4,7 @@
  */
 
 import MarkdownIt from "markdown-it";
+import { markSafeHtml, type SafeHtml } from "./safeHtml";
 
 export type ProseParagraph = string[];
 
@@ -98,14 +99,14 @@ export function splitProse(text: string | null | undefined): ProseParagraph[] {
  * Soft breaks (single newlines) become &lt;br&gt;; blank lines become paragraphs.
  * Supports emphasis, strong, inline code, links, lists, and blockquotes.
  */
-export function proseToDisplayHtml(text: string | null | undefined): string {
+export function proseToDisplayHtml(text: string | null | undefined): SafeHtml {
   const normalized = stripUnsafeMarkdownLinks(
     (text || "").replace(/\r\n/g, "\n").trim(),
   );
   if (!normalized) {
-    return "";
+    return markSafeHtml("", "sanitizer");
   }
-  return displayMarkdown.render(normalized).trim();
+  return markSafeHtml(displayMarkdown.render(normalized).trim(), "sanitizer");
 }
 
 /**

@@ -1,5 +1,8 @@
 import { assert } from "chai";
-import { noteHtmlToDisplayHtml } from "../src/utils/noteHtml";
+import {
+  noteHtmlToDisplayHtml,
+  truncateNoteHtmlForPreview,
+} from "../src/utils/noteHtml";
 
 describe("noteHtml", function () {
   it("keeps headings, quotes, and self-closed breaks", function () {
@@ -46,5 +49,22 @@ describe("noteHtml", function () {
       "",
     );
     assert.equal(noteHtmlToDisplayHtml(""), "");
+  });
+
+  it("drops event handlers, styles, and non-allowlisted elements", function () {
+    const html = noteHtmlToDisplayHtml(
+      '<p onclick="alert(1)" style="color:red">hi <img src="x" onerror="alert(2)"><iframe src="https://evil.example"></iframe><a href="data:text/html,x">d</a></p>',
+    );
+    assert.notMatch(html, /onclick|onerror|style=|<img|<iframe|data:/i);
+    assert.match(html, /<p>hi\s*d<\/p>/);
+  });
+
+  it("truncated previews stay sanitized", function () {
+    const html = truncateNoteHtmlForPreview(
+      `<p onmouseover="x()">${"word ".repeat(200)}</p><script>alert(1)</script>`,
+      40,
+    );
+    assert.notMatch(html, /onmouseover|<script/i);
+    assert.isAtMost(html.replace(/<[^>]+>/g, "").length, 40);
   });
 });

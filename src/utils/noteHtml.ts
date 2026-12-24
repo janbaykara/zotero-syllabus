@@ -5,6 +5,8 @@
  * `innerHTML` rejects HTML-only entities like `&nbsp;`.
  */
 
+import { markSafeHtml, type SafeHtml } from "./safeHtml";
+
 function isAllowedNoteTag(tag: string): boolean {
   switch (tag) {
     case "A":
@@ -114,7 +116,13 @@ function serializeXhtmlFragment(wrap: Element): string {
  * Unwraps the Zotero `data-schema-version` root; keeps emphasis, links,
  * lists, headings, quotes, and code.
  */
-export function noteHtmlToDisplayHtml(html: string | null | undefined): string {
+export function noteHtmlToDisplayHtml(
+  html: string | null | undefined,
+): SafeHtml {
+  return markSafeHtml(sanitizeNoteHtml(html), "sanitizer");
+}
+
+function sanitizeNoteHtml(html: string | null | undefined): string {
   const normalized = String(html || "").trim();
   if (!normalized) {
     return "";
@@ -146,6 +154,14 @@ export function noteHtmlToDisplayHtml(html: string | null | undefined): string {
 export function truncateNoteHtmlForPreview(
   html: string | null | undefined,
   maxChars = 360,
+): SafeHtml {
+  // Truncates already-sanitized markup; copies only tag names and hrefs.
+  return markSafeHtml(truncateSanitizedHtml(html, maxChars), "sanitizer");
+}
+
+function truncateSanitizedHtml(
+  html: string | null | undefined,
+  maxChars: number,
 ): string {
   const sanitized = noteHtmlToDisplayHtml(html);
   if (!sanitized) {

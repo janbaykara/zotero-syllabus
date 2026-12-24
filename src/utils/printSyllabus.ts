@@ -11,6 +11,7 @@ import {
 } from "./zoteroAttachmentIcons";
 import { PUBLISH_COVER_CSS } from "./publishCoverStyles.generated";
 import { proseToDisplayHtml } from "./prose";
+import { setInnerHtml } from "./safeHtml";
 import { buildPublishCreditHtml } from "./publishCredit";
 
 export { buildPublishCreditHtml };
@@ -726,7 +727,10 @@ function copyFormValues(source: HTMLElement, clone: HTMLElement): void {
 function setPrintOnlyProse(sibling: Element, text: string): void {
   // Match TextInput's textarea print mirror: render Markdown instead of
   // stuffing raw newlines into textContent (HTML collapses them).
-  sibling.innerHTML = `<div class="syllabus-prose">${proseToDisplayHtml(text)}</div>`;
+  const prose = sibling.ownerDocument.createElement("div");
+  prose.className = "syllabus-prose";
+  setInnerHtml(prose, proseToDisplayHtml(text));
+  sibling.replaceChildren(prose);
 }
 
 function syncPrintOnlyTextFromInputs(root: ParentNode): void {
@@ -772,7 +776,7 @@ function replaceFormControlsWithText(root: ParentNode): void {
     const div = el.ownerDocument.createElement("div");
     if (tagNameUpper(el) === "TEXTAREA") {
       div.className = "syllabus-prose";
-      div.innerHTML = proseToDisplayHtml(text);
+      setInnerHtml(div, proseToDisplayHtml(text));
     } else {
       div.textContent = text;
     }
@@ -1088,7 +1092,7 @@ function linkItemTitles(
     const icon = doc.createElement("span");
     icon.className = "syllabus-publish-file-icon";
     icon.setAttribute("aria-hidden", "true");
-    icon.innerHTML = svgForPublishHrefKind(iconKind);
+    setInnerHtml(icon, svgForPublishHrefKind(iconKind));
     const titleLine = title.parentElement;
     if (titleLine && titleLine !== host) {
       titleLine.classList.add("syllabus-publish-title-line");

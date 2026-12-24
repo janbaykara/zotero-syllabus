@@ -2,6 +2,7 @@
 import { h } from "preact";
 import type { JSX } from "preact";
 import { proseToDisplayHtml } from "../utils/prose";
+import { htmlProp } from "../utils/safeHtml";
 
 /**
  * Renders Markdown prose (emphasis, links, lists, blockquotes, soft breaks).
@@ -24,8 +25,7 @@ export function ProseText({
   return (
     <div
       className={className ? `syllabus-prose ${className}` : "syllabus-prose"}
-      // Sanitized: markdown-it html:false + protocol allowlist in prose.ts
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={htmlProp(html)}
       onClick={onClick}
     />
   );

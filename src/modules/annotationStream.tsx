@@ -36,6 +36,7 @@ import {
   highlightSearchInHtml,
   type SearchHighlightSegment,
 } from "../utils/searchHighlight";
+import { htmlProp, markSafeHtml } from "../utils/safeHtml";
 import { CoverStreamRow } from "./coverStream";
 import { ExplorerCoverItem } from "./ExplorerMagazineRail";
 import { MagazineBlurb } from "./MagazineCoverBlurb";
@@ -497,10 +498,12 @@ export function AnnotationStreamBody({
   const commentHtml = entry.comment
     ? annotationCommentToDisplayHtml(entry.comment)
     : "";
-  const commentDisplayHtml =
+  const commentDisplayHtml = markSafeHtml(
     richText && query && commentHtml
       ? highlightSearchInHtml(commentHtml, query)
-      : commentHtml;
+      : commentHtml,
+    "sanitizer",
+  );
 
   return (
     <div
@@ -718,7 +721,7 @@ export function AnnotationStreamBody({
             }}
             onKeyDown={onOpenKeyDown}
             // Sanitized annotation comment HTML (+ optional search marks).
-            dangerouslySetInnerHTML={{ __html: commentDisplayHtml }}
+            dangerouslySetInnerHTML={htmlProp(commentDisplayHtml)}
           />
         ) : null}
         {!isFulltext && entry.related.length > 0 ? (

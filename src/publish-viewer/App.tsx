@@ -38,6 +38,7 @@ import type {
 } from "./types";
 import { ShareGalleryCover, ShareGalleryTile } from "./ShareGalleryCover";
 import { svgForPublishHrefKind } from "../utils/zoteroAttachmentIcons";
+import { htmlProp, markSafeHtml } from "../utils/safeHtml";
 
 function useMenuPopover(
   open: boolean,
@@ -142,9 +143,9 @@ function CardOpeners({
             <span
               className="sv-card-opener-icon"
               aria-hidden="true"
-              dangerouslySetInnerHTML={{
-                __html: svgForPublishHrefKind(opener.kind),
-              }}
+              dangerouslySetInnerHTML={htmlProp(
+                svgForPublishHrefKind(opener.kind),
+              )}
             />
           </a>
         );
@@ -199,7 +200,9 @@ function ShareProse({ html, className }: { html: string; className?: string }) {
     return (
       <div
         className={className ? `sv-prose ${className}` : "sv-prose"}
-        dangerouslySetInnerHTML={{ __html: trimmed }}
+        dangerouslySetInnerHTML={htmlProp(
+          markSafeHtml(trimmed, "publish-payload"),
+        )}
       />
     );
   }
@@ -569,9 +572,12 @@ function AnnotationsLayout({
                           {ann.commentHtml ? (
                             <div
                               className="ann-comment"
-                              dangerouslySetInnerHTML={{
-                                __html: ann.commentHtml,
-                              }}
+                              dangerouslySetInnerHTML={htmlProp(
+                                markSafeHtml(
+                                  ann.commentHtml,
+                                  "publish-payload",
+                                ),
+                              )}
                             />
                           ) : null}
                         </div>
@@ -1353,14 +1359,20 @@ export function App({ doc }: { doc: CollectionShareDocument }) {
       {doc.bibliographyHtml ? (
         <section className="sv-bib">
           <h2>{doc.strings.bibliography}</h2>
-          <div dangerouslySetInnerHTML={{ __html: doc.bibliographyHtml }} />
+          <div
+            dangerouslySetInnerHTML={htmlProp(
+              markSafeHtml(doc.bibliographyHtml, "publish-payload"),
+            )}
+          />
         </section>
       ) : null}
 
       <footer className="sv-footer">
         <div
           className="sv-credit"
-          dangerouslySetInnerHTML={{ __html: doc.strings.credit }}
+          dangerouslySetInnerHTML={htmlProp(
+            markSafeHtml(doc.strings.credit, "publish-payload"),
+          )}
         />
       </footer>
     </div>

@@ -42,6 +42,14 @@ describe("prose markdown", function () {
     assert.notInclude(html.toLowerCase(), "javascript:");
   });
 
+  it("escapes inline event handlers and blocks images / data urls", function () {
+    const html = proseToDisplayHtml(
+      '<img src=x onerror="alert(1)"> ![pic](https://example.edu/a.png) [d](data:text/html,x)',
+    );
+    assert.notInclude(html, "<img");
+    assert.notMatch(html, /href="data:/i);
+  });
+
   it("expands soft breaks for Zotero notes", function () {
     const html = proseToHtml("Line one\nLine two");
     assert.notInclude(html, "<br");

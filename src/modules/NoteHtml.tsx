@@ -2,6 +2,7 @@
 import { h } from "preact";
 import type { JSX } from "preact";
 import { noteHtmlToDisplayHtml } from "../utils/noteHtml";
+import { htmlProp } from "../utils/safeHtml";
 
 /**
  * Renders a Zotero note’s stored HTML (emphasis, links, lists, headings).
@@ -24,8 +25,7 @@ export function NoteHtml({
   return (
     <div
       className={className ? `syllabus-prose ${className}` : "syllabus-prose"}
-      // Sanitized: allowlist + protocol check in noteHtml.ts
-      dangerouslySetInnerHTML={{ __html: sanitized }}
+      dangerouslySetInnerHTML={htmlProp(sanitized)}
       onClick={onClick}
     />
   );
