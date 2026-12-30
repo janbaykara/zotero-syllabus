@@ -78,7 +78,7 @@
     "@zotero-plugin/eslint-config": "^0.6.10",
     "chai": "^6.3.0",
     "concurrently": "^10.0.5",
-    "eslint": "^9.39.2",
+    "eslint": "^10.17.0",
     "mocha": "^11.7.5",
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
